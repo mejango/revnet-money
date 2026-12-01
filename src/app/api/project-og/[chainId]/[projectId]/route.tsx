@@ -1,5 +1,5 @@
-import { getProject } from "@/app/[slug]/getProject";
-import { getSuckerGroup } from "@/app/[slug]/getSuckerGroup";
+import { getPreviewProject } from "@/app/[slug]/getProject";
+import { getPreviewSuckerGroup } from "@/app/[slug]/getSuckerGroup";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
@@ -91,11 +91,11 @@ async function render(request: NextRequest, { params }: Context): Promise<Respon
   ) {
     return new Response(null, { status: 400 });
   }
-  const project = await getProject(projectId, chainId);
+  const project = await getPreviewProject(projectId, chainId);
   if (!project) return new Response(null, { status: 404 });
 
   const suckerGroup = project.suckerGroupId
-    ? await getSuckerGroup(project.suckerGroupId, chainId, projectId)
+    ? await getPreviewSuckerGroup(project.suckerGroupId, chainId, projectId)
     : null;
   const deployments = suckerGroup?.projects?.items ?? [];
   const balance = formatProjectPreviewBalance(deployments);

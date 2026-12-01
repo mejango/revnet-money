@@ -6,8 +6,8 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ project: vi.fn() }));
-vi.mock("@/app/[slug]/getProject", () => ({ getProject: mocks.project }));
-vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getSuckerGroup: vi.fn() }));
+vi.mock("@/app/[slug]/getProject", () => ({ getPreviewProject: mocks.project }));
+vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getPreviewSuckerGroup: vi.fn() }));
 
 /** A project read that stays pending until the test settles it. */
 function pendingRead() {
