@@ -1,5 +1,11 @@
 import { getProject } from "@/app/[slug]/getProject";
 import { ipfsMediaGatewayUrls, ipfsUriToAppUrl } from "@/lib/ipfs";
+import {
+  createGate,
+  OG_MAX_IN_FLIGHT,
+  SHED_RETRY_AFTER_SECONDS,
+  turnedAway,
+} from "@/lib/request-limits";
 import { decodeSafeDataImage } from "@/lib/safe-data-image";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
 import type { NextRequest } from "next/server";
@@ -36,10 +42,18 @@ async function fetchMetadata(uri: string | null): Promise<ProjectMetadata | null
   return null;
 }
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ chainId: string; projectId: string }> },
-) {
+const gate = createGate(OG_MAX_IN_FLIGHT);
+
+type Context = { params: Promise<{ chainId: string; projectId: string }> };
+
+// Every answer here is already buffered, so the gate holds the whole lookup.
+export async function GET(request: NextRequest, context: Context) {
+  return (
+    (await gate(() => image(context), request.signal)) ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS)
+  );
+}
+
+async function image({ params }: Context): Promise<Response> {
   const raw = await params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);

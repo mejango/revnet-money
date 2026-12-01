@@ -3,6 +3,12 @@ import { getSuckerGroup } from "@/app/[slug]/getSuckerGroup";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
+import {
+  createGate,
+  OG_MAX_IN_FLIGHT,
+  SHED_RETRY_AFTER_SECONDS,
+  turnedAway,
+} from "@/lib/request-limits";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import sharp from "sharp";
@@ -59,10 +65,21 @@ function statFontSize(balance: string, payments: string): number {
   return Math.max(32, Math.min(60, fitted));
 }
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ chainId: string; projectId: string }> },
-) {
+const gate = createGate(OG_MAX_IN_FLIGHT);
+
+type Context = { params: Promise<{ chainId: string; projectId: string }> };
+
+export async function GET(request: NextRequest, context: Context) {
+  const response = await gate(async () => {
+    const card = await render(request, context);
+    // ImageResponse draws while its body streams, so the body is read here to
+    // keep the render inside the gate.
+    return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
+  }, request.signal);
+  return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+}
+
+async function render(request: NextRequest, { params }: Context): Promise<Response> {
   const raw = await params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);
