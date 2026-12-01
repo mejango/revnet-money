@@ -221,7 +221,7 @@ describe("the published example draft", () => {
   // /skill.md and /llms.txt send agents to this file, so it has to keep importing.
   const source = readFileSync("public/examples/revnet.jb", "utf8");
 
-  it("imports every value it states and needs only an operator and a split recipient", () => {
+  it("imports every value it states and needs only a split recipient", () => {
     const file = JSON.parse(source);
     const parsed = readJbDraftFile(source);
     const written = toJbDraft(parsed);
@@ -234,7 +234,6 @@ describe("the published example draft", () => {
     expect(result.success ? [] : result.error.issues.map((issue) => issue.path.join("."))).toEqual([
       "stages.0.splits.0.defaultBeneficiary",
       "stages.1.splits.0.defaultBeneficiary",
-      "operator",
     ]);
   });
 });

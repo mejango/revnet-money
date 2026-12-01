@@ -273,6 +273,7 @@ export default function Page() {
         timestamp,
         salt,
         creationFee,
+        sender: address,
       });
 
       // Fail-closed: block the launch when any JBPrices pair the terminal

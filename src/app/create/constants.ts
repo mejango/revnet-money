@@ -19,7 +19,8 @@ export const defaultStoreData: StoreFormData = {
 };
 
 export const defaultStageData: StageData = {
-  initialOperator: PERMANENTLY_DISABLED_OPERATOR,
+  // Empty means the wallet that sends the launch.
+  initialOperator: "",
   initialIssuance: "10000",
 
   priceCeilingIncreasePercentage: "0",

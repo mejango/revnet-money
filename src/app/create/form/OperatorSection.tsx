@@ -34,13 +34,13 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
   // Drafts written before this section existed carry the operator on stage 1. Reading it here
   // keeps an imported `.jb` showing the operator it was saved with.
   const fromStage = values.stages[0]?.initialOperator?.trim() ?? "";
-  const namedInStage = fromStage !== "" && !isDisabled(fromStage);
 
   // The answer to "is there an operator?" is a question about the revnet, not about any chain,
   // so the section holds it rather than deriving it from the address rows. Chains are picked in
   // an earlier section, but the reader can answer this one before going back for them.
-  const [controlsEnabled, setControlsEnabled] = useState(
-    () => namedInStage || (operators.length > 0 && !operators.every((e) => isDisabled(e.address))),
+  // On unless it was turned off: an unnamed operator is the wallet that sends the launch.
+  const [controlsEnabled, setControlsEnabled] = useState(() =>
+    operators.length > 0 ? !operators.every((e) => isDisabled(e.address)) : !isDisabled(fromStage),
   );
 
   const entryFor = (chainId: JBChainId) =>
@@ -132,8 +132,9 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
       );
     }
     setControlsEnabled(enabled);
-    if (values.stages.length > 0 && !enabled) {
-      setFieldValue("stages.0.initialOperator", PERMANENTLY_DISABLED_OPERATOR);
+    // The first stage's stand-in agrees with the answer, so it never contradicts an empty row.
+    if (values.stages.length > 0 && isDisabled(fromStage) === enabled) {
+      setFieldValue("stages.0.initialOperator", enabled ? "" : PERMANENTLY_DISABLED_OPERATOR);
     }
   };
 
@@ -192,7 +193,6 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
               className={inputClassName}
               placeholder="0x"
               disabled={disabled}
-              required
               value={perChain ? "" : (entryFor(sortedChains[0])?.address ?? "")}
               // One address is the common case; the per-chain rows below are the exception, so
               // typing here sets it on every chain at once.
@@ -232,13 +232,13 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
                       className={inputClassName}
                       placeholder="0x"
                       disabled={disabled}
-                      required
                       value={entryFor(chain)?.address ?? ""}
                       onChange={(event) => setAddress(chain, event.target.value)}
                     />
                   </div>
                 ))
               : null}
+            <p className="mt-2 text-sm text-zinc-500">Leave empty to use your connected wallet.</p>
           </div>
         ) : (
           <p className="mt-3 text-sm text-zinc-500">No one will have these controls.</p>
