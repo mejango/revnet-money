@@ -99,10 +99,9 @@ export const createSchema = schema<RevnetFormData>((input) => {
       )) {
         issue(issues, ["operator", index, "chainId"], "Invalid chain");
       }
-      const address = String(operator.address ?? "");
-      if (!address) {
-        issue(issues, ["operator", index, "address"], "Address is required");
-      } else if (!isAddress(address, { strict: false })) {
+      // Empty means the wallet that sends the launch.
+      const address = String(operator.address ?? "").trim();
+      if (address && !isAddress(address, { strict: false })) {
         issue(issues, ["operator", index, "address"], "Invalid address");
       }
     });
@@ -187,10 +186,10 @@ export const createSchema = schema<RevnetFormData>((input) => {
       );
       const effectiveOperator = isRecord(perChainOperator)
         ? perChainOperator.address
-        : firstStage.initialOperator;
+        : (firstStage.initialOperator ?? "");
       if (
         typeof effectiveOperator !== "string" ||
-        !isAddress(effectiveOperator, { strict: false })
+        (effectiveOperator.trim() !== "" && !isAddress(effectiveOperator.trim(), { strict: false }))
       ) {
         if (!isRecord(perChainOperator)) {
           issue(issues, ["operator"], `Set a valid revnet operator for chain ${chainId}`);

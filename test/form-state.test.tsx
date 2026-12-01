@@ -272,10 +272,10 @@ describe("explicit form validators", () => {
     }
   });
 
-  it("requires an effective operator and selected chain for every encoded stage action", () => {
+  it("requires a valid operator when one is named, and a selected chain for every encoded stage action", () => {
     const invalid = validRevnetForm();
     invalid.operator = [];
-    invalid.stages[0].initialOperator = "";
+    invalid.stages[0].initialOperator = "not-an-address";
     invalid.stages[0].autoIssuance[0].chainId = 8453;
 
     const result = createSchema.safeParse(invalid);

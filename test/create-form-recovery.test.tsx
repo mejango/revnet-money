@@ -135,12 +135,13 @@ describe("importing a .jb on a fresh page", () => {
     expect(screen.getByLabelText("Base operator address")).toHaveValue(TEST_BENEFICIARY);
   });
 
-  it("clears the operator answer when a later draft has none", async () => {
+  it("clears the named operator when a later draft has none, leaving the launching wallet", async () => {
     render(<CreateForm />);
     await importDraft(revDraft());
     await importDraft(revDraft({ operator: [] }));
 
-    expect(controls()).not.toBeChecked();
+    expect(controls()).toBeChecked();
+    expect(formValues().operator.every((entry) => entry.address === "")).toBe(true);
   });
 
   it("shows an operator an older draft saved on its first stage", async () => {
@@ -238,7 +239,7 @@ describe("the browser draft", () => {
     render(<CreateForm />);
     expect(nameField()).toHaveValue("");
     expect(formValues().stages).toEqual([]);
-    expect(controls()).not.toBeChecked();
+    expect(formValues().operator.every((entry) => entry.address === "")).toBe(true);
 
     fireEvent.click(await screen.findByRole("button", { name: "Restore draft" }));
     expect(nameField()).toHaveValue("Kept");

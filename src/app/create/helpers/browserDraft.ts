@@ -1,5 +1,5 @@
 import { parseRevnetDraft } from "@/lib/revnet-draft";
-import { DEFAULT_FORM_DATA, PERMANENTLY_DISABLED_OPERATOR } from "../constants";
+import { DEFAULT_FORM_DATA } from "../constants";
 import type { RevnetFormData } from "../types";
 
 const STORAGE_KEY = "revnet:create-draft:v1";
@@ -11,14 +11,12 @@ export type BrowserDraft = {
   mediaMissing: boolean;
 };
 
-/** The form minus what it fills in by itself on opening: a default chain and its unset operator. */
+/** The form minus what it fills in by itself on opening: a default chain and its unnamed operator. */
 const authored = (values: RevnetFormData) =>
   JSON.stringify({
     ...values,
     chainIds: [],
-    operator: values.operator.filter(
-      (entry) => entry.address.trim().toLowerCase() !== PERMANENTLY_DISABLED_OPERATOR,
-    ),
+    operator: values.operator.filter((entry) => entry.address.trim() !== ""),
   });
 
 export function saveBrowserDraft(values: RevnetFormData): void {

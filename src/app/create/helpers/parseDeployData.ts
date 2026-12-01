@@ -52,15 +52,19 @@ export function parseDeployData(
     timestamp: number;
     salt: `0x${string}`;
     creationFee: bigint;
+    /** The wallet sending the launch. It operates the revnet when no operator is named. */
+    sender?: Address;
   },
 ): DeployRevnetRequest {
   // hack: stringfy numbers
   const formData: RevnetFormData = JSON.parse(JSON.stringify(_formData), (_, value) =>
     typeof value === "number" ? String(value) : value,
   );
+  // A chain's own entry speaks for it, as the form's validation reads it. Empty means the sender.
+  const entry = formData.operator.find((c) => Number(c.chainId) === Number(extra.chainId));
   const operator =
-    formData?.operator.find((c) => Number(c.chainId) === Number(extra.chainId))?.address ||
-    formData.stages[0].initialOperator;
+    (entry ? entry.address.trim() : formData.stages[0].initialOperator?.trim()) || extra.sender;
+  if (!operator) throw new Error("Connect a wallet to launch.");
 
   // Accounting-context currencies are ALWAYS token-keyed:
   // `uint32(uint160(token))`, native = 61166. The well-known ETH/USD ids

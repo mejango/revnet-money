@@ -82,6 +82,8 @@ function toggle() {
   return screen.getByRole("checkbox", { name: /enable limited operator controls/i });
 }
 
+const SENDER = "0x4444444444444444444444444444444444444444";
+
 function deployOperatorFor(form: RevnetFormData, chainId: number) {
   const request = parseDeployData(form, {
     metadataCid: "bafy-metadata",
@@ -90,16 +92,27 @@ function deployOperatorFor(form: RevnetFormData, chainId: number) {
     timestamp: TEST_TIMESTAMP,
     salt: TEST_SALT,
     creationFee: 123n,
+    sender: SENDER,
   });
   return (request.args[1] as { operator: string }).operator;
 }
 
 describe("OperatorSection", () => {
-  it("starts with no operator, and offers no address inputs until controls are enabled", () => {
+  it("starts with the wallet that sends the launch as operator", () => {
     render(<Harness initialValues={operatorForm()} />);
 
-    expect(toggle()).not.toBeChecked();
-    expect(screen.queryByLabelText("Sepolia operator address")).not.toBeInTheDocument();
+    expect(toggle()).toBeChecked();
+    expect(screen.getByLabelText("Revnet operator address")).toHaveValue("");
+    expect(screen.getByText("Leave empty to use your connected wallet.")).toBeInTheDocument();
+
+    const form = { ...operatorForm(), operator: operatorState() };
+    expect(form.operator).toEqual([
+      { chainId: String(sepolia.id), address: "" },
+      { chainId: String(baseSepolia.id), address: "" },
+    ]);
+    expect(createSchema.safeParse(form).success).toBe(true);
+    expect(deployOperatorFor(form, sepolia.id)).toBe(SENDER);
+    expect(deployOperatorFor(form, baseSepolia.id)).toBe(SENDER);
   });
 
   it("can be answered before the chains are picked, and fills in once they are", () => {
@@ -109,6 +122,7 @@ describe("OperatorSection", () => {
     form.chainIds = [];
     render(<Harness initialValues={form} picks={[sepolia.id]} />);
 
+    fireEvent.click(toggle());
     fireEvent.click(toggle());
     expect(toggle()).toBeChecked();
 
@@ -120,8 +134,7 @@ describe("OperatorSection", () => {
   it("encodes 0xdead on every chain when limited controls are switched off", () => {
     render(<Harness initialValues={operatorForm()} />);
 
-    fireEvent.click(toggle()); // on
-    fireEvent.click(toggle()); // off again
+    fireEvent.click(toggle()); // off
 
     expect(operatorState()).toEqual([
       { chainId: String(sepolia.id), address: PERMANENTLY_DISABLED_OPERATOR },
@@ -137,6 +150,7 @@ describe("OperatorSection", () => {
     // The stage carries the disabled sentinel, which is what parseDeployData falls back to when
     // a chain has no entry of its own. Without a seeded entry, checking the box would read as
     // "operator enabled" and still deploy with nobody holding the controls.
+    // An empty entry is the sender's, whatever the stage still says.
     const form = operatorForm();
     form.stages[0].initialOperator = PERMANENTLY_DISABLED_OPERATOR;
     render(<Harness initialValues={form} />);
@@ -147,12 +161,12 @@ describe("OperatorSection", () => {
       { chainId: String(sepolia.id), address: "" },
       { chainId: String(baseSepolia.id), address: "" },
     ]);
-    expect(createSchema.safeParse({ ...form, operator: operatorState() }).success).toBe(false);
+    expect(createSchema.safeParse({ ...form, operator: operatorState() }).success).toBe(true);
+    expect(deployOperatorFor({ ...form, operator: operatorState() }, sepolia.id)).toBe(SENDER);
   });
 
   it("sets one operator on every chain unless asked for per-chain addresses", () => {
     render(<Harness initialValues={operatorForm()} />);
-    fireEvent.click(toggle());
 
     fireEvent.change(screen.getByLabelText("Revnet operator address"), {
       target: { value: TEST_ACCOUNT },
@@ -172,7 +186,6 @@ describe("OperatorSection", () => {
         picksAgain={[baseSepolia.id, sepolia.id]}
       />,
     );
-    fireEvent.click(toggle());
     fireEvent.change(screen.getByLabelText("Revnet operator address"), {
       target: { value: TEST_ACCOUNT },
     });
@@ -192,7 +205,6 @@ describe("OperatorSection", () => {
 
   it("binds each typed address to the chain it is rendered beside, not the selection index", () => {
     render(<Harness initialValues={operatorForm()} />);
-    fireEvent.click(toggle());
     fireEvent.click(screen.getByLabelText(/Use a different operator on each chain/i));
 
     fireEvent.change(screen.getByLabelText("Sepolia operator address"), {
