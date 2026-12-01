@@ -3,7 +3,12 @@ import { getSuckerGroup } from "@/app/[slug]/getSuckerGroup";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
-import { createGate, gatedResponse, OG_MAX_IN_FLIGHT, unlessAborted } from "@/lib/request-limits";
+import {
+  createGate,
+  OG_MAX_IN_FLIGHT,
+  SHED_RETRY_AFTER_SECONDS,
+  turnedAway,
+} from "@/lib/request-limits";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import sharp from "sharp";
@@ -23,10 +28,10 @@ const LOGO_FETCH_TIMEOUT_MS = 6_000;
  * complete rendered the same. Converting here covers every format sharp reads
  * and keeps the card independent of the renderer's own network reach.
  */
-async function logoDataUri(url: string, signal: AbortSignal): Promise<string | null> {
+async function logoDataUri(url: string): Promise<string | null> {
   try {
     const response = await fetch(url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(LOGO_FETCH_TIMEOUT_MS)]),
+      signal: AbortSignal.timeout(LOGO_FETCH_TIMEOUT_MS),
       next: { revalidate: 60 * 60 * 24 },
     });
     if (!response.ok) return null;
@@ -64,25 +69,17 @@ const gate = createGate(OG_MAX_IN_FLIGHT);
 
 type Context = { params: Promise<{ chainId: string; projectId: string }> };
 
-export function GET(request: NextRequest, context: Context) {
-  return gatedResponse(gate, request.signal, async (signal) => {
-    const card = await render(request, context, signal);
+export async function GET(request: NextRequest, context: Context) {
+  const response = await gate(async () => {
+    const card = await render(request, context);
     // ImageResponse draws while its body streams, so the body is read here to
     // keep the render inside the gate.
     return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
-  });
+  }, request.signal);
+  return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
 }
 
-/**
- * The indexer reads are shared with every other visitor and are not ours to
- * cancel, so an aborted request stops waiting on them. The logo fetch is this
- * request's own and is cancelled. Nothing is drawn for a client that has gone.
- */
-async function render(
-  request: NextRequest,
-  { params }: Context,
-  signal: AbortSignal,
-): Promise<Response> {
+async function render(request: NextRequest, { params }: Context): Promise<Response> {
   const raw = await params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);
@@ -94,11 +91,11 @@ async function render(
   ) {
     return new Response(null, { status: 400 });
   }
-  const project = await unlessAborted(getProject(projectId, chainId), signal);
+  const project = await getProject(projectId, chainId);
   if (!project) return new Response(null, { status: 404 });
 
   const suckerGroup = project.suckerGroupId
-    ? await unlessAborted(getSuckerGroup(project.suckerGroupId, chainId, projectId), signal)
+    ? await getSuckerGroup(project.suckerGroupId, chainId, projectId)
     : null;
   const deployments = suckerGroup?.projects?.items ?? [];
   const balance = formatProjectPreviewBalance(deployments);
@@ -116,9 +113,7 @@ async function render(
     (await logoDataUri(
       ipfsUriToAppUrl(project.logoUri) ??
         new URL(`/api/project-image/${chainId}/${projectId}`, origin).href,
-      signal,
     )) ?? new URL(`/api/project-image/${chainId}/${projectId}`, origin).href;
-  signal.throwIfAborted();
   const payments = paymentsCount.toLocaleString("en-US");
   const statSize = statFontSize(balance, payments);
 
