@@ -28,7 +28,8 @@ export function requirePriceBasedShopVoting(data: Hex, to?: Address, operation =
         ? decoded.args[4].baseline721HookConfiguration.tiersConfig.tiers
         : [];
   for (const tier of tiers) {
-    if (tier.flags.useVotingUnits)
+    // Explicit units of zero carry no voting power: how a paid item joins a shop that locks voting items.
+    if (tier.flags.useVotingUnits && Number(tier.votingUnits) !== 0)
       throw new ReviewRefusal(
         "Saved shop items use custom voting power. Rebuild the items to use price-based voting.",
       );

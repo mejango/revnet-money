@@ -65,6 +65,7 @@ it("refuses a saved custom-vote shop call before opening the current wallet", as
   const tiers = buildTierConfigs([{ ...newDraftItem(), price: "1" }], 6);
   if (typeof tiers === "string") throw new Error(tiers);
   tiers[0].flags.useVotingUnits = true;
+  tiers[0].votingUnits = 7;
   const data = encodeFunctionData({
     abi: jb721TiersHookAbi,
     functionName: "adjustTiers",

@@ -87,8 +87,8 @@ export function tierConfigsForDestination(
   configs.forEach((tier) => {
     if (shop.configFlags?.noNewTiersWithReserves && tier.reserveFrequency > 0)
       throw new Error(`Reserves are locked on chain ${chainId}.`);
-    if (shop.configFlags?.noNewTiersWithVotes && tier.price > 0n)
-      throw new Error(`Voting items are locked on chain ${chainId}.`);
+    // Voting items are locked here: a paid item joins with explicit voting units of zero.
+    if (shop.configFlags?.noNewTiersWithVotes && tier.price > 0n) tier.flags.useVotingUnits = true;
     if (shop.configFlags?.noNewTiersWithOwnerMinting && tier.flags.allowOwnerMint)
       throw new Error(`Owner minting is locked on chain ${chainId}.`);
     if (tier.flags.transfersPausable && shop.fixedTierTransferability !== true)

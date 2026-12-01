@@ -422,8 +422,7 @@ export function ItemDraftFields({
 
           {limits.noNewTiersWithVotes ? (
             <p className="text-xs text-zinc-500">
-              Voting power: this collection only accepts free items because new voting power is
-              locked.
+              Voting power: none. This collection locks new voting items.
             </p>
           ) : null}
 
