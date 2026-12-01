@@ -2,7 +2,7 @@ import { SuckerGroupOperation } from "@/lib/bendystraw/operations";
 import { PREVIEW_READ, queryBendystraw } from "@/lib/bendystraw/query.server";
 import type { SuckerGroupQuery } from "@/lib/bendystraw/types";
 import { indexedGroupStatus, type IndexedReadResult } from "@/lib/projectIndexStatus";
-import { cachedIndexedDisplay } from "@/lib/server/projectDisplayCache";
+import { cachedIndexedDisplay, displayFamily } from "@/lib/server/projectDisplayCache";
 import { cache } from "react";
 
 // Share successful display reads briefly; failed/incomplete reads remain retryable.
@@ -15,7 +15,7 @@ async function readIndexedSuckerGroup(
   if (!suckerGroupId) return { data: null, status: "not-checked" };
   try {
     return await cachedIndexedDisplay(
-      [preview ? "preview-group" : "group", chainId, suckerGroupId, projectId],
+      [displayFamily("group", preview), chainId, suckerGroupId, projectId],
       async () => {
         const result = await queryBendystraw(
           chainId,

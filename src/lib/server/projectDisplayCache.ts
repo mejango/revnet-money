@@ -11,9 +11,25 @@ const displayCache = new QueryClient({
   },
 });
 
+/**
+ * Each display read is kept once for pages and once for the gated preview
+ * routes, whose indexer reads are not retried. Every key is built by
+ * `displayFamily` and invalidation reads `FAMILY_VARIANTS`, so the preview
+ * entries are evicted with the page's and a further variant cannot be left out.
+ */
+const FAMILY_VARIANTS = ["", "preview-"] as const;
+type Family = "project" | "group";
+type Variant = (typeof FAMILY_VARIANTS)[number];
+
+export const displayFamily = <F extends Family>(family: F, preview: boolean) =>
+  `${preview ? "preview-" : ""}${family}` as `${Variant}${F}`;
+
+const isFamily = (key: unknown, family: Family) =>
+  FAMILY_VARIANTS.some((variant) => key === `${variant}${family}`);
+
 type DisplayKey =
-  | readonly ["project" | "preview-project", number, number]
-  | readonly ["group" | "preview-group", number, string, number | undefined];
+  | readonly [`${Variant}project`, number, number]
+  | readonly [`${Variant}group`, number, string, number | undefined];
 
 class IncompleteIndexedRead extends Error {
   constructor(readonly result: IndexedReadResult<unknown>) {
@@ -72,21 +88,23 @@ export type ProjectDisplayRef = { chainId: number; projectId: number; groupId?: 
 export function invalidateProjectDisplay(refs: readonly ProjectDisplayRef[]): void {
   const groupIds = new Set(refs.flatMap((ref) => (ref.groupId ? [ref.groupId] : [])));
   for (const ref of refs) {
-    const cached = displayCache.getQueryData<IndexedReadResult<{ suckerGroupId: string }>>([
-      "project",
-      ref.chainId,
-      ref.projectId,
-    ]);
-    if (cached?.data?.suckerGroupId) groupIds.add(cached.data.suckerGroupId);
+    for (const variant of FAMILY_VARIANTS) {
+      const cached = displayCache.getQueryData<IndexedReadResult<{ suckerGroupId: string }>>([
+        `${variant}project`,
+        ref.chainId,
+        ref.projectId,
+      ]);
+      if (cached?.data?.suckerGroupId) groupIds.add(cached.data.suckerGroupId);
+    }
   }
 
   displayCache.removeQueries({
     predicate: (query) => {
       const [family, chainId, id, requestedProjectId] = query.queryKey;
-      if (family === "project") {
+      if (isFamily(family, "project")) {
         return refs.some((ref) => ref.chainId === chainId && ref.projectId === id);
       }
-      if (family !== "group") return false;
+      if (!isFamily(family, "group")) return false;
       // The requested tuple scopes pending groups before membership is known.
       // Never cancel unrelated visitors' in-flight reads to refresh one project.
       if (

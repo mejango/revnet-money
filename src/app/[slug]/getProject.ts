@@ -3,7 +3,7 @@ import { PREVIEW_READ, queryBendystraw } from "@/lib/bendystraw/query.server";
 import type { ProjectQuery } from "@/lib/bendystraw/types";
 import { indexedProjectStatus, type IndexedReadResult } from "@/lib/projectIndexStatus";
 import { fillIndexedMetadata } from "@/lib/projectMetadataFill.server";
-import { cachedIndexedDisplay } from "@/lib/server/projectDisplayCache";
+import { cachedIndexedDisplay, displayFamily } from "@/lib/server/projectDisplayCache";
 import { cache } from "react";
 
 async function readIndexedProject(
@@ -13,7 +13,7 @@ async function readIndexedProject(
 ): Promise<IndexedReadResult<NonNullable<ProjectQuery["project"]>>> {
   try {
     return await cachedIndexedDisplay(
-      [preview ? "preview-project" : "project", chainId, projectId],
+      [displayFamily("project", preview), chainId, projectId],
       async () => {
         const result = await queryBendystraw(
           chainId,
