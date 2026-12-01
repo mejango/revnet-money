@@ -15,6 +15,7 @@ it("refuses historical custom voting calldata only when new authorization is req
     });
   expect(() => requirePriceBasedShopVoting(data())).not.toThrow();
   configs[0].flags.useVotingUnits = true;
+  configs[0].votingUnits = 7;
   const historical = data();
   expect(() => requirePriceBasedShopVoting(historical)).toThrow(/Rebuild/);
   expect(data()).toBe(historical);
@@ -42,6 +43,7 @@ it("checks recognized Safe MultiSendCallOnly batches using the shared SDK decode
   const configs = buildTierConfigs([{ ...newDraftItem(), price: "2" }], 6);
   if (typeof configs === "string") throw new Error(configs);
   configs[0].flags.useVotingUnits = true;
+  configs[0].votingUnits = 7;
   const data = encodeFunctionData({
     abi: jb721TiersHookAbi,
     functionName: "adjustTiers",
@@ -84,6 +86,7 @@ it("checks a Safe execution containing a MultiSend batch and forwarded historica
   const tiers = buildTierConfigs([{ ...newDraftItem(), price: "1" }], 6);
   if (typeof tiers === "string") throw new Error(tiers);
   tiers[0].flags.useVotingUnits = true;
+  tiers[0].votingUnits = 7;
   const custom = encodeFunctionData({
     abi: jb721TiersHookAbi,
     functionName: "adjustTiers",
@@ -133,5 +136,6 @@ it("checks historical launch tier bytes without rewriting them", async () => {
   expect(() => requirePriceBasedShopVoting(data())).not.toThrow();
   if (request.args.length !== 6) throw new Error("Expected shop launch");
   request.args[4].baseline721HookConfiguration.tiersConfig.tiers[0].flags.useVotingUnits = true;
+  request.args[4].baseline721HookConfiguration.tiersConfig.tiers[0].votingUnits = 7;
   expect(() => requirePriceBasedShopVoting(data())).toThrow(/Rebuild/);
 });

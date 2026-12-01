@@ -73,7 +73,6 @@ describe("selected-chain shop add requests", () => {
       { reserveFrequency: "2", reserveBeneficiary: owner },
       "Reserves are locked",
     ],
-    ["noNewTiersWithVotes", { votingUnits: "2" }, "Voting items are locked"],
     ["noNewTiersWithOwnerMinting", { allowOwnerMint: true }, "Owner minting is locked"],
   ] as const)("enforces the peer's %s flag", (flag, patch, message) => {
     expect(() =>
@@ -97,6 +96,14 @@ describe("selected-chain shop add requests", () => {
         destination,
       ),
     ).toThrow("non-transferability is unavailable");
+  });
+
+  it("adds a paid tier with no voting power to a peer that forbids new voting tiers", () => {
+    const tiers = tierConfigsForDestination([{ ...newDraftItem(), price: "1", votingUnits: "2" }], {
+      ...destination,
+      shop: { ...destination.shop, configFlags: { ...flags, noNewTiersWithVotes: true } },
+    });
+    expect(tiers[0]).toMatchObject({ votingUnits: 0, flags: { useVotingUnits: true } });
   });
 
   it("allows free price-based tiers on a peer that forbids new voting tiers", () => {
