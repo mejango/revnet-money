@@ -2049,3 +2049,21 @@ Runtime and deployment-policy checks pass under verified Node26.13.1. All non-ro
 - **Evidence and unknowns:** The image is glibc bookworm-slim with no arena cap or heap cap, and `NODE_OPTIONS` is defined only in the Dockerfile base stage; the share of the growth owed to arenas, the V8 heap and libvips was not measured separately, and a Railway `NODE_OPTIONS` variable would override the image value.
 - **Verification:** The repository's deployment definition check, lint, typecheck, tests and build, a local `docker build` reading the runner environment, then CI's container smoke test; production memory is confirmed only after the owner merges.
 - **Resource budget:** One small pull request per client, no rate limiting or image caching, and replan only if a gate rejects the runner `NODE_OPTIONS`.
+
+## 2026-12-01: Crawler defence, ported from juicebox-money#202 (R1)
+
+- [x] R1a `src/lib/request-limits.ts` and `test/request-limits.test.ts` are byte-identical copies of juicebox-money's: per-client token bucket (burst 240, refill 4 per second, at most 10,000 tracked clients) keyed on Railway's `X-Real-IP`, and an in-flight gate of 8.
+- [x] R1b `src/proxy.ts` calls `clientLimit` first, then does its existing double-encoded-handle and legacy-path work unchanged.
+- [x] R1c The project card and project image routes each run inside a gate and answer 503 with `Retry-After` past 8 in flight.
+- [x] R1d Repository checks, then a localhost burst: one client limited with 429, a second untouched.
+
+## Plan refinement
+
+- **Objective:** One client can no longer take most of this server, with the same rule, thresholds and file as juicebox-money#202 so every Railway web client is built the same way (owner, 2026-12-01); visitors, wallets, link-preview bots and search engines see no change at ordinary rates.
+- **System fit:** Railway's edge reaches the container directly and does not rate limit, so the app's proxy is the only place a per-client rule can run; `src/lib/request-limits.ts` owns every threshold and the path exclusions, the proxy and routes only call it, and pages, other API routes and the container definition are unaffected.
+- **Reuse and simplicity:** The module and its test are copied unchanged from juicebox-money rather than rewritten, with no dependency; the shared SDK is not the home for now by the owner's decision, and no route is gated that does not render images or fetch per-request media.
+- **Evidence and unknowns:** Thresholds come from juicebox-money's measured page views (9 to 16 proxied requests each, about 0.13 req/s per idle tab) and are not re-measured here; Railway documents `X-Real-IP` as the client address, a missing or malformed value is not limited, and the buckets live in one process so more replicas multiply the allowance.
+- **Verification:** The copied Vitest file, this repository's lint, typecheck, tests and build, and a localhost burst from two `X-Real-IP` values where the app can run without secrets; production behaviour is confirmed only after the owner merges, since merging redeploys.
+- **Resource budget:** One copied module, one copied test, the proxy and gated routes, one pull request; replan only if this toolchain forces the module to differ from the other copies.
+
+Review (R1, port): module and test are byte-identical to juicebox-money#202. Localhost standalone: 400 requests at 40 parallel from one address gave 244 answers of 200 and 156 of 429, a second address 200, the legacy redirect and double-encoded-handle 404 unchanged; 40 simultaneous card renders gave 32 answers of 503 and 40 image lookups gave 25.
