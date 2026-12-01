@@ -1,11 +1,6 @@
 import { getProject } from "@/app/[slug]/getProject";
 import { ipfsMediaGatewayUrls, ipfsUriToAppUrl } from "@/lib/ipfs";
-import {
-  createGate,
-  OG_MAX_IN_FLIGHT,
-  SHED_RETRY_AFTER_SECONDS,
-  turnedAway,
-} from "@/lib/request-limits";
+import { createGate, gatedResponse, OG_MAX_IN_FLIGHT, unlessAborted } from "@/lib/request-limits";
 import { decodeSafeDataImage } from "@/lib/safe-data-image";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
 import type { NextRequest } from "next/server";
@@ -18,12 +13,16 @@ type ProjectMetadata = {
   logoUri?: unknown;
 };
 
-async function fetchMetadata(uri: string | null): Promise<ProjectMetadata | null> {
+async function fetchMetadata(
+  uri: string | null,
+  signal: AbortSignal,
+): Promise<ProjectMetadata | null> {
   for (const url of ipfsMediaGatewayUrls(uri)) {
+    signal.throwIfAborted();
     try {
       const response = await fetch(url, {
         cache: "no-store",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
       });
       if (!response.ok) {
         await response.body?.cancel();
@@ -47,11 +46,13 @@ const gate = createGate(OG_MAX_IN_FLIGHT);
 type Context = { params: Promise<{ chainId: string; projectId: string }> };
 
 // Every answer here is already buffered, so the gate holds the whole lookup.
-export async function GET(_request: NextRequest, context: Context) {
-  return (await gate(() => image(context))) ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+export function GET(request: NextRequest, context: Context) {
+  return gatedResponse(gate, request.signal, (signal) => image(context, signal));
 }
 
-async function image({ params }: Context): Promise<Response> {
+// The indexer read is shared and not ours to cancel; the metadata fetches are
+// this request's own and stop with it.
+async function image({ params }: Context, signal: AbortSignal): Promise<Response> {
   const raw = await params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);
@@ -64,10 +65,10 @@ async function image({ params }: Context): Promise<Response> {
     return Response.json({ error: "invalid project" }, { status: 400 });
   }
 
-  const project = await getProject(projectId, chainId);
+  const project = await unlessAborted(getProject(projectId, chainId), signal);
   if (!project) return new Response(null, { status: 404 });
 
-  const metadata = await fetchMetadata(project.metadataUri);
+  const metadata = await fetchMetadata(project.metadataUri, signal);
   const source = metadata?.logoUri ?? metadata?.image ?? project.logoUri;
   const inline = decodeSafeDataImage(source);
   if (inline) {
