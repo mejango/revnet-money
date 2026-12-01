@@ -7,6 +7,10 @@ import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import sharp from "sharp";
 
+// One libvips thread and no operation cache: this route runs per request.
+sharp.concurrency(1);
+sharp.cache(false);
+
 export const runtime = "nodejs";
 
 const LOGO_MAX_BYTES = 8 * 1024 * 1024;
