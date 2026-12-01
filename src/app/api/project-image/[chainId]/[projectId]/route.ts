@@ -1,4 +1,4 @@
-import { getProject } from "@/app/[slug]/getProject";
+import { getPreviewProject } from "@/app/[slug]/getProject";
 import { ipfsMediaGatewayUrls, ipfsUriToAppUrl } from "@/lib/ipfs";
 import {
   createGate,
@@ -66,7 +66,7 @@ async function image({ params }: Context): Promise<Response> {
     return Response.json({ error: "invalid project" }, { status: 400 });
   }
 
-  const project = await getProject(projectId, chainId);
+  const project = await getPreviewProject(projectId, chainId);
   if (!project) return new Response(null, { status: 404 });
 
   const metadata = await fetchMetadata(project.metadataUri);

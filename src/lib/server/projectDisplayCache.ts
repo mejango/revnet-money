@@ -12,7 +12,8 @@ const displayCache = new QueryClient({
 });
 
 type DisplayKey =
-  readonly ["project", number, number] | readonly ["group", number, string, number | undefined];
+  | readonly ["project" | "preview-project", number, number]
+  | readonly ["group" | "preview-group", number, string, number | undefined];
 
 class IncompleteIndexedRead extends Error {
   constructor(readonly result: IndexedReadResult<unknown>) {

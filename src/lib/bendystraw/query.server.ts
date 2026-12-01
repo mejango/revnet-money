@@ -23,10 +23,20 @@ function configuredGraphqlUrl(chainId: number): string {
   }
 }
 
+/**
+ * The gated preview routes (project card, project image) hold a render slot
+ * while they read, so their indexer reads are asked once (15 seconds) instead
+ * of retried (up to 46). Such a read is cached under its own key: it never
+ * joins a page's retrying read, and a page never receives its single attempt.
+ */
+export const PREVIEW_READ = { retryDelaysMs: [] } as const;
+
 export async function queryBendystraw<TResult, TVariables extends Record<string, unknown>>(
   chainId: number,
   operation: BendystrawOperation<TResult, TVariables>,
   variables: TVariables,
+  /** The waits before each retry; the SDK's default retries twice. */
+  { retryDelaysMs }: { retryDelaysMs?: readonly number[] } = {},
 ): Promise<TResult> {
   const registered = getRegisteredQuery(operation.id);
   if (!registered) {
@@ -52,6 +62,7 @@ export async function queryBendystraw<TResult, TVariables extends Record<string,
           return response;
         },
         operationName: documentContract.operationName ?? registered.operationName,
+        retryDelaysMs,
         validateData: (value) =>
           documentContract.validateData(value) && operation.validateData(value),
         validateVariables: (value) =>
