@@ -193,7 +193,7 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
             aria-expanded={configOpen}
             className="text-sm font-medium text-teal-700 hover:text-teal-900"
           >
-            Store settings {configOpen ? "▾" : "▸"}
+            Shop settings {configOpen ? "▾" : "▸"}
           </button>
           {configOpen ? (
             <div className="mt-4 space-y-5 border border-zinc-200 p-4">
@@ -208,7 +208,7 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                   <Input
                     value={store.collectionName}
                     onChange={(event) => setStore({ collectionName: event.target.value })}
-                    placeholder={values.name ? `${values.name} Store` : "Collection name"}
+                    placeholder={`${values.name || "Revnet"} Shop`}
                     disabled={disabled}
                     className="mt-1 h-11 bg-white"
                   />
@@ -218,7 +218,7 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                   <Input
                     value={store.collectionSymbol}
                     onChange={(event) => setStore({ collectionSymbol: event.target.value })}
-                    placeholder={`${values.tokenSymbol || "TOKEN"}STORE`}
+                    placeholder={`${values.tokenSymbol || "TOKEN"}SHOP`}
                     disabled={disabled}
                     className="mt-1 h-11 bg-white"
                   />
@@ -265,8 +265,8 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                   </label>
                 ))}
                 <p className="bg-zinc-50 px-3 py-2 text-xs leading-relaxed text-zinc-600">
-                  Store items cannot be exchanged for the revnet&apos;s reserves. Only its tokens
-                  can cash out.
+                  Shop items cannot be exchanged for the revnet&apos;s balance sheet. Only{" "}
+                  {revnetTokenSymbol} can cash out.
                 </p>
               </div>
 
