@@ -1,4 +1,4 @@
-import { buildTierConfigs, newDraftItem } from "@/components/shop/itemDraft";
+import { buildTierConfigs, itemSplitHooks, newDraftItem } from "@/components/shop/itemDraft";
 import { describe, expect, it } from "vitest";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
@@ -36,6 +36,34 @@ describe("shop item split recipients", () => {
     const wallet = [{ percent: "10", beneficiary: WALLET, perChain: { 10: OTHER } }];
     expect(splitsOn(wallet, 1)[0]).toMatchObject({ projectId: 0n, beneficiary: WALLET });
     expect(splitsOn(wallet, 10)[0].beneficiary).toBe(OTHER);
+  });
+
+  it("adds to a project's balance without a token beneficiary", () => {
+    const [split] = splitsOn(
+      [{ percent: "10", kind: "project", projectId: "7", beneficiary: "", addToBalance: true }],
+      1,
+    );
+    expect(split).toMatchObject({ projectId: 7n, preferAddToBalance: true });
+  });
+
+  it("sends a share to a split hook, with an optional project and recipient", () => {
+    const bare = splitsOn([{ percent: "10", kind: "hook", hook: OTHER, beneficiary: "" }], 1)[0];
+    expect(bare).toMatchObject({ hook: OTHER, projectId: 0n, preferAddToBalance: false });
+    const full = splitsOn(
+      [{ percent: "10", kind: "hook", hook: OTHER, projectId: "7", beneficiary: WALLET }],
+      10,
+    )[0];
+    expect(full).toMatchObject({ hook: OTHER, projectId: 7n, beneficiary: WALLET });
+    expect(
+      itemSplitHooks(item([{ percent: "10", kind: "hook", hook: OTHER, beneficiary: "" }])),
+    ).toEqual([OTHER]);
+    expect(
+      buildTierConfigs(
+        item([{ percent: "10", kind: "hook", hook: "0x12", beneficiary: "" }]),
+        18,
+        1,
+      ),
+    ).toMatch(/hook address/u);
   });
 
   it("refuses a project row with no project or no token beneficiary", () => {

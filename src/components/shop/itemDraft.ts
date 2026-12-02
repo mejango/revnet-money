@@ -18,12 +18,16 @@ import { Address, Hex, isAddress, parseUnits, zeroAddress } from "viem";
  */
 export interface DraftSplit {
   percent: string;
-  /** A wallet row's recipient. A project row's token beneficiary. */
+  /** A wallet row's recipient. A project row's token beneficiary. Optional on a hook row. */
   beneficiary: string;
   /** Absent reads as a wallet row (drafts from before project rows). */
-  kind?: "address" | "project";
-  /** A project row's recipient. */
+  kind?: "address" | "project" | "hook";
+  /** A project row's recipient. Optional on a hook row. */
   projectId?: string;
+  /** A project row adds to the project's balance instead of paying it, so no tokens issue. */
+  addToBalance?: boolean;
+  /** A hook row's split hook contract, the same address on every chain. */
+  hook?: string;
   /** Per-chain overrides of the recipient: a wallet, or a project id. A project's id differs by chain. */
   perChain?: Record<number, string>;
 }
@@ -134,24 +138,59 @@ type TierConfig = {
  *   the trap at the root by requiring an explicit per-tier beneficiary for
  *   every reserved tier (`useReserveBeneficiaryAsDefault` stays false).
  */
+type SplitRecipient = {
+  projectId: bigint;
+  beneficiary: Address;
+  preferAddToBalance: boolean;
+  hook: Address;
+};
+
+/** The split hooks a set of items names by address, for the contract-code check. */
+export function itemSplitHooks(items: DraftItem[]): Address[] {
+  return items.flatMap((item) =>
+    item.splits.flatMap((split) => {
+      const hook = split.hook?.trim() ?? "";
+      return split.kind === "hook" && isAddress(hook) ? [hook] : [];
+    }),
+  );
+}
+
 /** Who one split row pays on one chain, or what is wrong with the row. */
-function splitRecipient(
-  split: DraftSplit,
-  chainId?: JBChainId,
-): { projectId: bigint; beneficiary: Address } | string {
+function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient | string {
   const override = (chainId !== undefined && split.perChain?.[chainId]?.trim()) || "";
   const beneficiary = split.beneficiary.trim();
+  const plain = { preferAddToBalance: false, hook: zeroAddress };
+  const projectIdOf = (id: string) => BigInt(id.replace("#", ""));
+  if (split.kind === "hook") {
+    const hook = split.hook?.trim() ?? "";
+    const id = split.projectId?.trim() ?? "";
+    if (!isAddress(hook)) return "needs a valid hook address.";
+    if (id && !PROJECT_ID.test(id)) return "needs a valid project ID, or none.";
+    if (beneficiary && !isAddress(beneficiary)) return "needs a valid recipient address, or none.";
+    return {
+      projectId: id ? projectIdOf(id) : 0n,
+      beneficiary: (beneficiary || zeroAddress) as Address,
+      preferAddToBalance: false,
+      hook,
+    };
+  }
   if (split.kind !== "project") {
     const address = override || beneficiary;
     if (!isAddress(address)) return "needs a valid beneficiary address.";
-    return { projectId: 0n, beneficiary: address };
+    return { ...plain, projectId: 0n, beneficiary: address };
   }
   const id = override || split.projectId?.trim() || "";
-  if (!PROJECT_ID.test(id) || BigInt(id.replace("#", "")) === 0n) {
-    return "needs a project ID.";
+  if (!PROJECT_ID.test(id) || projectIdOf(id) === 0n) return "needs a project ID.";
+  if (split.addToBalance) {
+    return {
+      projectId: projectIdOf(id),
+      beneficiary: zeroAddress,
+      preferAddToBalance: true,
+      hook: zeroAddress,
+    };
   }
   if (!isAddress(beneficiary)) return "needs a valid address to receive the project's tokens.";
-  return { projectId: BigInt(id.replace("#", "")), beneficiary };
+  return { ...plain, projectId: projectIdOf(id), beneficiary };
 }
 
 export function buildTierConfigs(
@@ -217,7 +256,11 @@ export function buildTierConfigs(
     const discountPercent = Math.round(discountPct * 2);
 
     const validSplits = item.splits.filter(
-      (split) => split.percent.trim() || split.beneficiary.trim() || split.projectId?.trim(),
+      (split) =>
+        split.percent.trim() ||
+        split.beneficiary.trim() ||
+        split.projectId?.trim() ||
+        split.hook?.trim(),
     );
     const splitValues: number[] = [];
     for (let splitIndex = 0; splitIndex < validSplits.length; splitIndex++) {
@@ -251,10 +294,8 @@ export function buildTierConfigs(
     }
     const splits = validSplits.map((split, splitIndex) => ({
       percent: splitPercents[splitIndex],
-      ...(splitRecipient(split, chainId) as { projectId: bigint; beneficiary: Address }),
-      preferAddToBalance: false,
+      ...(splitRecipient(split, chainId) as SplitRecipient),
       lockedUntil: 0,
-      hook: zeroAddress,
     }));
 
     let encodedIpfsUri: Hex = ZERO_BYTES32;

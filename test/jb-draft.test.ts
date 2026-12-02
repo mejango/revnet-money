@@ -114,7 +114,7 @@ describe("the shared .jb file on revnet.money", () => {
     });
   });
 
-  it("carries shop item splits to wallets and projects, by chain, both ways", () => {
+  it("carries shop item splits to wallets, projects and hooks both ways", () => {
     const values = form();
     const wallet = "0x1111111111111111111111111111111111111111";
     values.store.items[0].splits = [
@@ -124,8 +124,18 @@ describe("the shared .jb file on revnet.money", () => {
         kind: "project",
         projectId: "7",
         beneficiary: wallet,
+        addToBalance: false,
         perChain: { 8453: "42" },
       },
+      {
+        percent: "4",
+        kind: "project",
+        projectId: "9",
+        beneficiary: "",
+        addToBalance: true,
+        perChain: {},
+      },
+      { percent: "3", kind: "hook", hook: wallet, projectId: "", beneficiary: "", perChain: {} },
     ];
     const file = toJbDraft(values);
     expect(file.shop.items[0].splits).toMatchObject([
@@ -137,6 +147,8 @@ describe("the shared .jb file on revnet.money", () => {
         projectId: "7",
         projectIdPerChain: { 8453: "42" },
       },
+      { to: "project", share: "4", projectId: "9", addToBalance: true },
+      { to: "hook", share: "3", hook: wallet },
     ]);
     expect(readJbDraftFile(writeJbDraftFile(values)).store.items[0].splits).toEqual(
       values.store.items[0].splits,

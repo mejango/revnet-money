@@ -186,6 +186,7 @@ describe("store drafts", () => {
       kind: "project" as const,
       projectId: "7",
       beneficiary: "0x1111111111111111111111111111111111111111",
+      addToBalance: false,
       perChain: { 8453: "42" },
     };
     form.store.items[0].splits = [projectSplit];
