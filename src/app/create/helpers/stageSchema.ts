@@ -1,4 +1,6 @@
+import type { SplitDraft } from "@/app/create/types";
 import { isRecord, issue, schema, ValidationIssue } from "@/lib/formValidation";
+import { splitRowError, splitRowKind } from "@/lib/split-recipient";
 import {
   isStickyRow,
   stickyGroupDraftError,
@@ -175,7 +177,14 @@ export function validateStage(
         { max: 100, min: Number.EPSILON, minMessage: "Percentage must be greater than 0" },
       );
       splitTotal += Number(entry.percentage) || 0;
-      validateAddress(entry.defaultBeneficiary, [...path, "defaultBeneficiary"], issues);
+      const rowKind = splitRowKind(entry as SplitDraft);
+      if (rowKind === "address" || rowKind === "sticky") {
+        validateAddress(entry.defaultBeneficiary, [...path, "defaultBeneficiary"], issues);
+      } else {
+        const problem = splitRowError(entry as SplitDraft);
+        if (problem) issue(issues, [...path, "defaultBeneficiary"], problem);
+        return;
+      }
       if (isStickyRow(entry)) {
         // The token is the beneficiary on every chain; the group must be one the distributor honors.
         const groupError = stickyGroupDraftError(stickyGroupOf(entry as Partial<StickyGroupDraft>));

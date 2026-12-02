@@ -40,8 +40,16 @@ export type SplitDraft = {
     chainId: JBChainId;
     address: string;
   }[];
-  kind?: "address" | "hook";
-  hookKind?: "sticky";
+  /** "project" pays a project and issues its tokens to `defaultBeneficiary`. */
+  kind?: "address" | "project" | "hook";
+  /** "fundmarket" is the Market maker (LP split hook); "custom" is `hookAddress`. */
+  hookKind?: "sticky" | "fundmarket" | "custom";
+  /** A project row's recipient. Optional on a custom hook row. */
+  projectId?: string;
+  /** A project row's id on chains where it differs. */
+  projectIdPerChain?: Record<number, string>;
+  /** A custom hook row's contract, the same address on every chain. */
+  hookAddress?: string;
 } & Partial<StickyGroupDraft>;
 
 export type CustomReserveAsset = {

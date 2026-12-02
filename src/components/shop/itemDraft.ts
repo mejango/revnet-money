@@ -1,6 +1,7 @@
 "use client";
 
 import { reserveWouldDeadlock } from "@/lib/shop-item-policy";
+import { SPLIT_PROJECT_ID } from "@/lib/split-recipient";
 
 import { encodeIpfsCid, TIER_UNLIMITED_SUPPLY } from "@/app/[slug]/components/v6/shop/shopLib";
 import { pinJsonMetadata, pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
@@ -31,8 +32,6 @@ export interface DraftSplit {
   /** Per-chain overrides of the recipient: a wallet, or a project id. A project's id differs by chain. */
   perChain?: Record<number, string>;
 }
-
-const PROJECT_ID = /^#?\d{1,10}$/u;
 
 export interface DraftItem {
   name: string;
@@ -165,7 +164,7 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
     const hook = split.hook?.trim() ?? "";
     const id = split.projectId?.trim() ?? "";
     if (!isAddress(hook)) return "needs a valid hook address.";
-    if (id && !PROJECT_ID.test(id)) return "needs a valid project ID, or none.";
+    if (id && !SPLIT_PROJECT_ID.test(id)) return "needs a valid project ID, or none.";
     if (beneficiary && !isAddress(beneficiary)) return "needs a valid recipient address, or none.";
     return {
       projectId: id ? projectIdOf(id) : 0n,
@@ -180,7 +179,7 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
     return { ...plain, projectId: 0n, beneficiary: address };
   }
   const id = override || split.projectId?.trim() || "";
-  if (!PROJECT_ID.test(id) || projectIdOf(id) === 0n) return "needs a project ID.";
+  if (!SPLIT_PROJECT_ID.test(id) || projectIdOf(id) === 0n) return "needs a project ID.";
   if (split.addToBalance) {
     return {
       projectId: projectIdOf(id),

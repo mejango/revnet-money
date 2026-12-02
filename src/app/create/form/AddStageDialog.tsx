@@ -1,4 +1,5 @@
 import { chainDisplayName } from "@/app/constants";
+import type { SplitDraft } from "@/app/create/types";
 import { ChainLogo } from "@/components/ChainLogo";
 import { ChainSelector } from "@/components/ChainSelector";
 import { StickyGroupFields } from "@/components/sticky/StickyGroupFields";
@@ -18,6 +19,7 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { withSchema } from "@/lib/formValidation";
 import { FieldArray, Form, FormProvider } from "@/lib/forms";
 import { commaNumber } from "@/lib/number";
+import { marketMakerUnavailableReason, splitRowKind } from "@/lib/split-recipient";
 import { isStickyRow, stickyGroupOf, stickyUnavailableReason } from "@/lib/sticky";
 import { cn, sortChains } from "@/lib/utils";
 import { JBChainId } from "@bananapus/nana-sdk-core";
@@ -68,6 +70,13 @@ function NotesSection({
   );
 }
 
+/** A fresh hook row of one kind. A Sticky row carries its holder group. */
+const hookRow = (hookKind: SplitDraft["hookKind"]) => ({
+  kind: "hook" as const,
+  hookKind,
+  ...(hookKind === "sticky" ? stickyGroupOf({}) : {}),
+});
+
 export function AddStageDialog({
   stageIdx,
   children,
@@ -106,6 +115,7 @@ export function AddStageDialog({
   // Sticky is a hook type, offered only where every launch chain has the distributor.
   // A revnet deploys its ERC-20 at launch, so reserved tokens can always reach it.
   const stickyReason = stickyUnavailableReason(sortedChainIds);
+  const marketReason = marketMakerUnavailableReason(sortedChainIds);
   const perChainInputClassName =
     "h-9 min-w-0 flex-1 border-2 border-melon-300 bg-melon-25 px-3 py-1.5 text-md placeholder:text-zinc-500 hover:border-melon-400 focus-visible:border-melon-600 focus-visible:outline-none focus-visible:ring-0";
 
@@ -369,175 +379,283 @@ export function AddStageDialog({
                           name="splits"
                           render={(arrayHelpers) => (
                             <div>
-                              {values.splits.map((split, index) => (
-                                <div key={`split-${index}`}>
-                                  <div className="mt-4 flex flex-wrap items-start gap-2 text-md text-zinc-600">
-                                    <label
-                                      className="flex h-9 items-center whitespace-nowrap"
-                                      htmlFor={`splits.${index}.amount`}
-                                    >
-                                      {index === 0 ? "split" : "... and"}
-                                    </label>
-                                    <Field
-                                      id={`splits.${index}.percentage`}
-                                      name={`splits.${index}.percentage`}
-                                      type="number"
-                                      min="0"
-                                      max="100"
-                                      className="h-9 pr-8 pl-2"
-                                      width="w-20 shrink-0"
-                                      suffix="%"
-                                      required
-                                      placeholder="100"
-                                    />
-                                    <label
-                                      className="flex h-9 items-center"
-                                      htmlFor={`splits.${index}.defaultBeneficiary`}
-                                    >
-                                      to
-                                    </label>
-                                    <select
-                                      aria-label="Recipient type"
-                                      value={isStickyRow(split) ? "hook" : "address"}
-                                      onChange={(e) => {
-                                        const hook = e.target.value === "hook";
-                                        // A Sticky row's beneficiary is a token, never a wallet,
-                                        // and it is the same token on every chain.
-                                        setFieldValue(`splits.${index}`, {
-                                          percentage: split.percentage,
-                                          defaultBeneficiary: "",
-                                          ...(hook
-                                            ? {
-                                                kind: "hook",
-                                                hookKind: "sticky",
-                                                ...stickyGroupOf({}),
-                                              }
-                                            : {}),
-                                        });
-                                      }}
-                                      className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
-                                    >
-                                      <option value="address">Address</option>
-                                      {!stickyReason || isStickyRow(split) ? (
-                                        <option value="hook">Hook</option>
-                                      ) : null}
-                                    </select>
-                                    {/* Phones keep the remove button on the row's first line. */}
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      aria-label="Remove split"
-                                      onClick={() => arrayHelpers.remove(index)}
-                                      className="ml-auto h-9 shrink-0 px-0 sm:order-last sm:ml-0 sm:px-3"
-                                    >
-                                      <XIcon className="h-4 w-4" />
-                                    </Button>
-                                    {isStickyRow(split) ? (
-                                      <span className="flex h-9 items-center">Sticky</span>
-                                    ) : null}
-                                    <div
-                                      className={`flex min-w-40 flex-1 flex-col gap-2 ${
-                                        isStickyRow(split) ? "" : "max-sm:basis-full"
-                                      }`}
-                                    >
+                              {values.splits.map((split, index) => {
+                                const rowKind = splitRowKind(split);
+                                const isHook = split.kind === "hook";
+                                return (
+                                  <div key={`split-${index}`}>
+                                    <div className="mt-4 flex flex-wrap items-start gap-2 text-md text-zinc-600">
+                                      <label
+                                        className="flex h-9 items-center whitespace-nowrap"
+                                        htmlFor={`splits.${index}.amount`}
+                                      >
+                                        {index === 0 ? "split" : "... and"}
+                                      </label>
                                       <Field
-                                        id={`splits.${index}.defaultBeneficiary`}
-                                        name={`splits.${index}.defaultBeneficiary`}
-                                        aria-label={isStickyRow(split) ? "Sticky token" : undefined}
-                                        className="h-9"
-                                        width="w-full min-w-0"
-                                        placeholder={
-                                          isStickyRow(split) ? "0x… (Sticky token)" : "0x"
-                                        }
+                                        id={`splits.${index}.percentage`}
+                                        name={`splits.${index}.percentage`}
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        className="h-9 pr-8 pl-2"
+                                        width="w-20 shrink-0"
+                                        suffix="%"
                                         required
-                                        defaultValue={
-                                          isStickyRow(split) ? undefined : namedOperator
-                                        }
+                                        placeholder="100"
                                       />
-                                      {chainIds.length > 1 && !isStickyRow(split) && (
-                                        <label
-                                          className="flex w-fit items-center self-end gap-2 text-md italic text-zinc-400"
-                                          htmlFor={`perChainBeneficiary-${index}`}
+                                      <label
+                                        className="flex h-9 items-center"
+                                        htmlFor={`splits.${index}.defaultBeneficiary`}
+                                      >
+                                        to
+                                      </label>
+                                      <select
+                                        aria-label="Recipient type"
+                                        value={isHook ? "hook" : rowKind}
+                                        onChange={(e) => {
+                                          // Each kind reads the beneficiary differently (a wallet,
+                                          // a token holder, a Sticky token), so nothing carries over.
+                                          const kind = e.target.value;
+                                          setFieldValue(`splits.${index}`, {
+                                            percentage: split.percentage,
+                                            defaultBeneficiary: "",
+                                            ...(kind === "project" ? { kind, projectId: "" } : {}),
+                                            ...(kind === "hook"
+                                              ? hookRow(
+                                                  !marketReason
+                                                    ? "fundmarket"
+                                                    : !stickyReason
+                                                      ? "sticky"
+                                                      : "custom",
+                                                )
+                                              : {}),
+                                          });
+                                        }}
+                                        className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
+                                      >
+                                        <option value="address">Address</option>
+                                        <option value="project">Project</option>
+                                        <option value="hook">Hook</option>
+                                      </select>
+                                      {/* Phones keep the remove button on the row's first line. */}
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        aria-label="Remove split"
+                                        onClick={() => arrayHelpers.remove(index)}
+                                        className={`ml-auto h-9 shrink-0 px-0 ${
+                                          rowKind === "address"
+                                            ? "sm:order-last sm:ml-0 sm:px-3"
+                                            : "sm:order-1"
+                                        }`}
+                                      >
+                                        <XIcon className="h-4 w-4" />
+                                      </Button>
+                                      {isHook ? (
+                                        <select
+                                          aria-label="Hook type"
+                                          value={rowKind}
+                                          onChange={(e) =>
+                                            setFieldValue(`splits.${index}`, {
+                                              percentage: split.percentage,
+                                              defaultBeneficiary: "",
+                                              ...hookRow(e.target.value as SplitDraft["hookKind"]),
+                                            })
+                                          }
+                                          className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                         >
-                                          adjust per chain
-                                          <input
-                                            type="checkbox"
-                                            id={`perChainBeneficiary-${index}`}
-                                            checked={(split.beneficiary?.length ?? 0) > 0}
-                                            onChange={(e) =>
-                                              toggleSplitPerChain(index, e.target.checked)
+                                          {!marketReason || rowKind === "fundmarket" ? (
+                                            <option value="fundmarket">Market maker</option>
+                                          ) : null}
+                                          {!stickyReason || rowKind === "sticky" ? (
+                                            <option value="sticky">Sticky</option>
+                                          ) : null}
+                                          <option value="custom">Custom</option>
+                                        </select>
+                                      ) : null}
+                                      <div
+                                        className={`flex min-w-40 flex-1 flex-col gap-2 ${
+                                          rowKind === "address"
+                                            ? "max-sm:basis-full"
+                                            : "basis-full sm:order-2"
+                                        }`}
+                                      >
+                                        {rowKind === "custom" ? (
+                                          <Field
+                                            name={`splits.${index}.hookAddress`}
+                                            aria-label="Split hook address"
+                                            className="h-9"
+                                            width="w-full min-w-0"
+                                            placeholder="0x… (split hook contract)"
+                                            required
+                                          />
+                                        ) : null}
+                                        {rowKind === "project" || rowKind === "custom" ? (
+                                          <Field
+                                            name={`splits.${index}.projectId`}
+                                            aria-label="Project ID"
+                                            className="h-9"
+                                            width="w-full min-w-0"
+                                            placeholder={
+                                              rowKind === "project"
+                                                ? "Project ID"
+                                                : "Project ID (optional)"
+                                            }
+                                            required={rowKind === "project"}
+                                          />
+                                        ) : null}
+                                        {rowKind === "fundmarket" ? null : (
+                                          <Field
+                                            id={`splits.${index}.defaultBeneficiary`}
+                                            name={`splits.${index}.defaultBeneficiary`}
+                                            aria-label={
+                                              rowKind === "sticky"
+                                                ? "Sticky token"
+                                                : rowKind === "project"
+                                                  ? "Token beneficiary"
+                                                  : rowKind === "custom"
+                                                    ? "Hook recipient"
+                                                    : undefined
+                                            }
+                                            className="h-9"
+                                            width="w-full min-w-0"
+                                            placeholder={
+                                              rowKind === "sticky"
+                                                ? "0x… (Sticky token)"
+                                                : rowKind === "project"
+                                                  ? "0x… (receives that project's tokens)"
+                                                  : rowKind === "custom"
+                                                    ? "0x… (recipient, optional)"
+                                                    : "0x"
+                                            }
+                                            required={rowKind !== "custom"}
+                                            defaultValue={
+                                              rowKind === "address" ? namedOperator : undefined
                                             }
                                           />
-                                        </label>
-                                      )}
+                                        )}
+                                        {chainIds.length > 1 && rowKind === "address" && (
+                                          <label
+                                            className="flex w-fit items-center self-end gap-2 text-md italic text-zinc-400"
+                                            htmlFor={`perChainBeneficiary-${index}`}
+                                          >
+                                            adjust per chain
+                                            <input
+                                              type="checkbox"
+                                              id={`perChainBeneficiary-${index}`}
+                                              checked={(split.beneficiary?.length ?? 0) > 0}
+                                              onChange={(e) =>
+                                                toggleSplitPerChain(index, e.target.checked)
+                                              }
+                                            />
+                                          </label>
+                                        )}
+                                      </div>
                                     </div>
-                                  </div>
-                                  {isStickyRow(split) && stickyReason ? (
-                                    <p role="alert" className="mt-2 text-sm text-red-500">
-                                      {stickyReason}
-                                    </p>
-                                  ) : isStickyRow(split) ? (
-                                    <>
-                                      <StickyGroupFields
-                                        value={stickyGroupOf(split)}
-                                        onChange={(patch) =>
-                                          setFieldValue(`splits.${index}`, { ...split, ...patch })
-                                        }
-                                      />
-                                      <StickyTokenStatus
-                                        row={{
-                                          ...stickyGroupOf(split),
-                                          token: split.defaultBeneficiary,
-                                        }}
-                                        chainIds={sortedChainIds}
-                                      />
-                                    </>
-                                  ) : null}
-                                  {chainIds.length > 1 && !isStickyRow(split) && (
-                                    <div className="mt-2">
-                                      {(split.beneficiary?.length ?? 0) > 0 && (
-                                        <div className="mt-2 space-y-2">
-                                          {sortedChainIds.map((chainId) => {
-                                            const entry = split.beneficiary?.find(
-                                              (b) => Number(b.chainId) === Number(chainId),
-                                            );
-                                            return (
-                                              <div
-                                                key={chainId}
-                                                className="flex items-center gap-2 text-md text-zinc-600"
-                                              >
-                                                <div className="flex w-28 shrink-0 items-center gap-2 text-sm sm:w-40">
-                                                  <ChainLogo
-                                                    chainId={chainId}
-                                                    width={20}
-                                                    height={20}
+                                    {rowKind === "fundmarket" ? (
+                                      <p
+                                        role={marketReason ? "alert" : undefined}
+                                        className={`mt-2 text-sm ${marketReason ? "text-red-500" : "text-zinc-500"}`}
+                                      >
+                                        {marketReason ??
+                                          `Makes these ${revnetTokenSymbol} available to trade on Uniswap V4. Trading fees route back to the revnet.`}
+                                      </p>
+                                    ) : null}
+                                    {rowKind === "project" && chainIds.length > 1
+                                      ? sortedChainIds.map((chainId) => (
+                                          <div
+                                            key={chainId}
+                                            className="mt-2 flex items-center gap-2 text-md text-zinc-600"
+                                          >
+                                            <div className="flex w-28 shrink-0 items-center gap-2 text-sm sm:w-40">
+                                              <ChainLogo chainId={chainId} width={20} height={20} />
+                                              <span className="text-zinc-400">
+                                                {chainDisplayName(chainId)}
+                                              </span>
+                                            </div>
+                                            <input
+                                              aria-label={`${chainDisplayName(chainId)} project ID`}
+                                              className={perChainInputClassName}
+                                              // Blank falls back to the project ID above.
+                                              placeholder={split.projectId || "Project ID"}
+                                              value={split.projectIdPerChain?.[chainId] ?? ""}
+                                              onChange={(e) =>
+                                                setFieldValue(`splits.${index}.projectIdPerChain`, {
+                                                  ...split.projectIdPerChain,
+                                                  [chainId]: e.target.value,
+                                                })
+                                              }
+                                            />
+                                          </div>
+                                        ))
+                                      : null}
+                                    {isStickyRow(split) && stickyReason ? (
+                                      <p role="alert" className="mt-2 text-sm text-red-500">
+                                        {stickyReason}
+                                      </p>
+                                    ) : isStickyRow(split) ? (
+                                      <>
+                                        <StickyGroupFields
+                                          value={stickyGroupOf(split)}
+                                          onChange={(patch) =>
+                                            setFieldValue(`splits.${index}`, { ...split, ...patch })
+                                          }
+                                        />
+                                        <StickyTokenStatus
+                                          row={{
+                                            ...stickyGroupOf(split),
+                                            token: split.defaultBeneficiary,
+                                          }}
+                                          chainIds={sortedChainIds}
+                                        />
+                                      </>
+                                    ) : null}
+                                    {chainIds.length > 1 && rowKind === "address" && (
+                                      <div className="mt-2">
+                                        {(split.beneficiary?.length ?? 0) > 0 && (
+                                          <div className="mt-2 space-y-2">
+                                            {sortedChainIds.map((chainId) => {
+                                              const entry = split.beneficiary?.find(
+                                                (b) => Number(b.chainId) === Number(chainId),
+                                              );
+                                              return (
+                                                <div
+                                                  key={chainId}
+                                                  className="flex items-center gap-2 text-md text-zinc-600"
+                                                >
+                                                  <div className="flex w-28 shrink-0 items-center gap-2 text-sm sm:w-40">
+                                                    <ChainLogo
+                                                      chainId={chainId}
+                                                      width={20}
+                                                      height={20}
+                                                    />
+                                                    <span className="text-zinc-400">
+                                                      {chainDisplayName(chainId)}
+                                                    </span>
+                                                  </div>
+                                                  <input
+                                                    aria-label={`${chainDisplayName(chainId)} recipient`}
+                                                    className={perChainInputClassName}
+                                                    placeholder="0x"
+                                                    value={entry?.address ?? ""}
+                                                    onChange={(e) =>
+                                                      setSplitChainBeneficiary(
+                                                        index,
+                                                        chainId,
+                                                        e.target.value,
+                                                      )
+                                                    }
                                                   />
-                                                  <span className="text-zinc-400">
-                                                    {chainDisplayName(chainId)}
-                                                  </span>
                                                 </div>
-                                                <input
-                                                  aria-label={`${chainDisplayName(chainId)} recipient`}
-                                                  className={perChainInputClassName}
-                                                  placeholder="0x"
-                                                  value={entry?.address ?? ""}
-                                                  onChange={(e) =>
-                                                    setSplitChainBeneficiary(
-                                                      index,
-                                                      chainId,
-                                                      e.target.value,
-                                                    )
-                                                  }
-                                                />
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
                               <Button
                                 type="button"
                                 onClick={() =>

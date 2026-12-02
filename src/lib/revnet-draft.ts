@@ -99,7 +99,27 @@ function sanitizeStage(value: unknown): StageData {
               stickyMinWeeks: numericText(row.stickyMinWeeks).slice(0, 3),
               stickyMaxWeeks: numericText(row.stickyMaxWeeks).slice(0, 3),
             }
-          : {}),
+          : row.kind === "project"
+            ? {
+                kind: "project" as const,
+                projectId: text(row.projectId, 12),
+                projectIdPerChain: Object.fromEntries(
+                  Object.entries((row.projectIdPerChain ?? {}) as Record<string, unknown>)
+                    .filter(([chainId]) => Number(chainId) > 0)
+                    .slice(0, 32)
+                    .map(([chainId, id]) => [Number(chainId), text(id, 12)]),
+                ),
+              }
+            : row.kind === "hook" && row.hookKind === "fundmarket"
+              ? { kind: "hook" as const, hookKind: "fundmarket" as const }
+              : row.kind === "hook"
+                ? {
+                    kind: "hook" as const,
+                    hookKind: "custom" as const,
+                    hookAddress: text(row.hookAddress, 64),
+                    projectId: text(row.projectId, 12),
+                  }
+                : {}),
         beneficiary: beneficiaries.slice(0, 16).flatMap((beneficiary) => {
           const item = (beneficiary ?? {}) as Record<string, unknown>;
           const chainId = Number(item.chainId);
