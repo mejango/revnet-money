@@ -170,8 +170,18 @@ function sanitizeStore(value: unknown): RevnetFormData["store"] {
             percent: numericText(split.percent),
             beneficiary: text(split.beneficiary, 64),
             ...(split.kind === "project"
-              ? { kind: "project" as const, projectId: text(split.projectId, 12) }
-              : {}),
+              ? {
+                  kind: "project" as const,
+                  projectId: text(split.projectId, 12),
+                  addToBalance: split.addToBalance === true,
+                }
+              : split.kind === "hook"
+                ? {
+                    kind: "hook" as const,
+                    projectId: text(split.projectId, 12),
+                    hook: text(split.hook, 64),
+                  }
+                : {}),
             perChain: Object.fromEntries(
               Object.keys(perChain)
                 .filter((chainId) => Number(chainId) > 0)

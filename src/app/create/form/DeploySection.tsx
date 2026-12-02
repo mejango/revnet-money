@@ -1,11 +1,13 @@
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { itemSplitHooks } from "@/components/shop/itemDraft";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { TxProgress } from "@/components/ui/TxProgress";
 import { hasErrors } from "@/lib/forms";
 import type { JBChainId } from "@/lib/nana/types";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { useSafeConnection } from "@/lib/safe-connector";
+import { splitHookProblem } from "@/lib/split-hook-check";
 import {
   isStickyRow,
   stickyDraftGroupId,
@@ -59,25 +61,31 @@ export function DeploySection({
             ];
       }),
   );
+  const splitHooks = itemSplitHooks(values.store.items);
   const openReview = async () => {
     setStickyProblem(null);
-    if (stickySplits.length > 0) {
+    if (stickySplits.length > 0 || splitHooks.length > 0) {
       setCheckingSticky(true);
       try {
-        const problem = await stickySplitsProblem(stickySplits, values.chainIds, (chainId) => {
+        const clientOf = (chainId: number) => {
           const client = getPublicClient(wagmiConfig, {
             chainId: chainId as JBChainId,
           }) as PublicClient | undefined;
           if (!client) throw new Error(`Could not connect to ${chainDisplayName(chainId)}.`);
           return client;
-        });
+        };
+        const problem =
+          (await splitHookProblem(splitHooks, values.chainIds, clientOf)) ??
+          (stickySplits.length > 0
+            ? await stickySplitsProblem(stickySplits, values.chainIds, clientOf)
+            : null);
         if (problem) {
           setStickyProblem(problem);
           return;
         }
       } catch (error) {
         setStickyProblem(
-          error instanceof Error ? error.message : "Could not check the Sticky tokens.",
+          error instanceof Error ? error.message : "Could not check the split recipients.",
         );
         return;
       } finally {

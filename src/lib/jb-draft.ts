@@ -124,6 +124,16 @@ function itemOut(item: DraftItem): JbDraftItem {
           .filter(([chainId, value]) => Number(chainId) > 0 && value.trim())
           .map(([chainId, value]) => [Number(chainId), value.trim().replace("#", "")]),
       );
+      if (row.kind === "hook") {
+        return {
+          ...emptyJbDraftSplit(),
+          share: num(row.percent),
+          to: "hook" as const,
+          hook: (row.hook ?? "").trim(),
+          address: row.beneficiary.trim(),
+          projectId: num((row.projectId ?? "").replace("#", "")),
+        };
+      }
       return row.kind === "project"
         ? {
             ...emptyJbDraftSplit(),
@@ -132,6 +142,7 @@ function itemOut(item: DraftItem): JbDraftItem {
             address: row.beneficiary.trim(),
             projectId: num((row.projectId ?? "").replace("#", "")),
             projectIdPerChain: perChain,
+            addToBalance: row.addToBalance === true,
           }
         : {
             ...emptyJbDraftSplit(),
@@ -290,8 +301,24 @@ function itemIn(item: JbDraftItem): Omit<DraftItem, "mediaFile" | "mediaPreview"
     discountPct: item.discountPercent,
     votingUnits: "",
     splits: item.splits.map((row) => {
-      if (row.to !== "address" && row.to !== "project") refuse("a shop item split to a hook");
+      // The Market maker and Sticky hooks both reject a shop as their caller.
+      if (row.to === "fundMarket" || row.to === "sticky") {
+        refuse("a shop item split to the Market maker or to Sticky holders");
+      }
       if (row.lockedUntil > 0) refuse("a locked split");
+      if (row.to === "hook") {
+        if (hasEntries(row.addressPerChain) || hasEntries(row.projectIdPerChain)) {
+          refuse("a hook split that differs by chain");
+        }
+        return {
+          percent: row.share,
+          beneficiary: row.address,
+          kind: "hook" as const,
+          hook: row.hook,
+          projectId: row.projectId,
+          perChain: {},
+        };
+      }
       if (row.to === "address") {
         return {
           percent: row.share,
@@ -299,7 +326,6 @@ function itemIn(item: JbDraftItem): Omit<DraftItem, "mediaFile" | "mediaPreview"
           perChain: { ...row.addressPerChain },
         };
       }
-      if (row.addToBalance) refuse("a shop item split that adds to a project's balance");
       if (hasEntries(row.addressPerChain)) {
         refuse("a shop item split whose token beneficiary differs by chain");
       }
@@ -308,6 +334,7 @@ function itemIn(item: JbDraftItem): Omit<DraftItem, "mediaFile" | "mediaPreview"
         beneficiary: row.address,
         kind: "project" as const,
         projectId: row.projectId,
+        addToBalance: row.addToBalance,
         perChain: { ...row.projectIdPerChain },
       };
     }),

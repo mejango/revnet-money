@@ -298,7 +298,7 @@ export function ItemDraftFields({
           <div>
             <Label className="text-xs">Split sales</Label>
             <p className="mt-1 text-xs text-zinc-500">
-              Route a share of each sale to other wallets or projects.
+              Route a share of each sale to other wallets, projects or hooks.
             </p>
             <ItemSplitFields
               splits={item.splits}

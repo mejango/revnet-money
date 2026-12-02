@@ -63,6 +63,7 @@ function SplitRow({
   onRemove: () => void;
 }) {
   const project = split.kind === "project";
+  const hook = split.kind === "hook";
   const overridden = Object.values(split.perChain ?? {}).some((value) => value.trim());
   const [perChainOpen, setPerChainOpen] = useState(overridden);
   const recipient = project ? "project ID" : "beneficiary";
@@ -81,14 +82,16 @@ function SplitRow({
         />
         <select
           aria-label={`Split ${index + 1} recipient type`}
-          value={project ? "project" : "address"}
+          value={split.kind ?? "address"}
           onChange={(e) =>
-            // The two kinds read `beneficiary` and `perChain` differently, so neither carries over.
+            // The kinds read `beneficiary` and `perChain` differently, so nothing carries over.
             onChange({
               kind: e.target.value as DraftSplit["kind"],
               beneficiary: "",
               projectId: "",
               perChain: {},
+              addToBalance: false,
+              hook: "",
             })
           }
           disabled={disabled}
@@ -96,8 +99,18 @@ function SplitRow({
         >
           <option value="address">Wallet</option>
           <option value="project">Project</option>
+          <option value="hook">Hook</option>
         </select>
-        {project ? (
+        {hook ? (
+          <Input
+            aria-label={`Split ${index + 1} hook address`}
+            value={split.hook ?? ""}
+            onChange={(e) => onChange({ hook: e.target.value })}
+            placeholder="0x… split hook contract"
+            disabled={disabled}
+            className="h-10 bg-white font-mono text-xs"
+          />
+        ) : project ? (
           <Input
             aria-label={`Split ${index + 1} project ID`}
             value={split.projectId ?? ""}
@@ -128,16 +141,56 @@ function SplitRow({
         </button>
       </div>
       {project ? (
-        <Input
-          aria-label={`Split ${index + 1} token beneficiary`}
-          value={split.beneficiary}
-          onChange={(e) => onChange({ beneficiary: e.target.value })}
-          placeholder="0x… receives that project's tokens"
-          disabled={disabled}
-          className="h-10 bg-white font-mono text-xs"
-        />
+        <div className="flex gap-2">
+          <select
+            aria-label={`Split ${index + 1} routing`}
+            value={split.addToBalance ? "balance" : "pay"}
+            onChange={(e) =>
+              onChange({
+                addToBalance: e.target.value === "balance",
+                ...(e.target.value === "balance" ? { beneficiary: "" } : {}),
+              })
+            }
+            disabled={disabled}
+            className="h-10 shrink-0 border border-zinc-300 bg-white pl-3 pr-9 text-sm"
+          >
+            <option value="pay">Pay</option>
+            <option value="balance">Add to balance</option>
+          </select>
+          {split.addToBalance ? null : (
+            <Input
+              aria-label={`Split ${index + 1} token beneficiary`}
+              value={split.beneficiary}
+              onChange={(e) => onChange({ beneficiary: e.target.value })}
+              placeholder="0x… receives that project's tokens"
+              disabled={disabled}
+              className="h-10 bg-white font-mono text-xs"
+            />
+          )}
+        </div>
       ) : null}
-      {chains.length > 1 ? (
+      {hook ? (
+        <div className="grid gap-2 sm:grid-cols-[14rem_minmax(0,1fr)]">
+          <Input
+            aria-label={`Split ${index + 1} hook project ID`}
+            value={split.projectId ?? ""}
+            onChange={(e) => onChange({ projectId: e.target.value })}
+            placeholder="Project ID (optional)"
+            inputMode="numeric"
+            disabled={disabled}
+            className="h-10 bg-white"
+          />
+          <Input
+            aria-label={`Split ${index + 1} hook recipient`}
+            value={split.beneficiary}
+            onChange={(e) => onChange({ beneficiary: e.target.value })}
+            placeholder="0x… recipient (optional)"
+            disabled={disabled}
+            className="h-10 bg-white font-mono text-xs"
+          />
+        </div>
+      ) : null}
+      {chains.length > 1 && !hook ? (
         <>
           <button
             type="button"
@@ -179,7 +232,7 @@ function SplitRow({
   );
 }
 
-/** The recipients of one item's sales: wallets, or projects that are paid and issue tokens. */
+/** The recipients of one item's sales: wallets, projects or split hooks. */
 export function ItemSplitFields({
   splits,
   chains,

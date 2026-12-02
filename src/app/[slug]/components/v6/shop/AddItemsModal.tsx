@@ -3,6 +3,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import {
+  itemSplitHooks,
   MAX_MEDIA_BYTES,
   newDraftItem,
   pinDraftItems,
@@ -24,6 +25,7 @@ import { TxProgress } from "@/components/ui/TxProgress";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { reviewClosed } from "@/lib/review-refusal";
+import { splitHookProblem } from "@/lib/split-hook-check";
 import { jb721TiersHookAbi, JBChainId } from "@bananapus/nana-sdk-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -169,6 +171,12 @@ export function AddItemsModal({
           throw new Error(`Item ${index + 1}: enter a name when composing item metadata.`);
         }
       }
+      const hookProblem = await splitHookProblem(
+        itemSplitHooks(items),
+        destinations.map((destination) => destination.chainId),
+        (chainId) => peers.clientFor(chainId as JBChainId),
+      );
+      if (hookProblem) throw new Error(hookProblem);
       await Promise.all(
         destinations.map(async (destination) => {
           tierConfigsForDestination(
