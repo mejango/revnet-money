@@ -533,9 +533,43 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                       const rowKind = splitRowKind(split);
                                       const isHook = split.kind === "hook";
                                       const rowName = `chains.${chainIdx}.splits.${splitIdx}`;
+                                      const beneficiaryField = (
+                                        <Field
+                                          name={`${rowName}.beneficiary`}
+                                          type="text"
+                                          aria-label={
+                                            sticky
+                                              ? "Sticky token"
+                                              : rowKind === "project"
+                                                ? "Token beneficiary"
+                                                : rowKind === "custom"
+                                                  ? "Hook recipient"
+                                                  : undefined
+                                          }
+                                          className="h-9"
+                                          width={
+                                            rowKind === "address"
+                                              ? "min-w-40 flex-1"
+                                              : "w-full min-w-0"
+                                          }
+                                          placeholder={
+                                            sticky
+                                              ? "0x… (Sticky token)"
+                                              : rowKind === "project"
+                                                ? "0x… (gets its tokens)"
+                                                : rowKind === "custom"
+                                                  ? "0x… (recipient, optional)"
+                                                  : "0x..."
+                                          }
+                                          required={rowKind !== "custom"}
+                                        />
+                                      );
                                       return (
-                                        <div key={splitIdx}>
-                                          <div className="mt-4 flex flex-wrap items-start gap-2 text-md text-zinc-600">
+                                        <div
+                                          key={splitIdx}
+                                          className="mt-3 border border-melon-200 p-3"
+                                        >
+                                          <div className="flex items-start gap-2 text-md text-zinc-600 max-sm:flex-wrap">
                                             <label
                                               className="flex h-9 items-center whitespace-nowrap"
                                               htmlFor={`${rowName}.percentage`}
@@ -555,191 +589,169 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                               required
                                             />
                                             <span className="flex h-9 items-center">to</span>
-                                            {!routing && !locked ? (
-                                              <select
-                                                aria-label="Recipient type"
-                                                value={isHook ? "hook" : rowKind}
-                                                onChange={(e) =>
-                                                  setFieldValue(rowName, {
-                                                    percentage: split.percentage,
-                                                    beneficiary: "",
-                                                    ...(e.target.value === "project"
-                                                      ? { kind: "project", projectIdText: "" }
-                                                      : {}),
-                                                    ...(e.target.value === "hook"
-                                                      ? hookRow(
-                                                          !marketReason
-                                                            ? "fundmarket"
-                                                            : !stickyReason
-                                                              ? "sticky"
-                                                              : "custom",
-                                                        )
-                                                      : {}),
-                                                  })
-                                                }
-                                                className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
-                                              >
-                                                <option value="address">Address</option>
-                                                <option value="project">Project</option>
-                                                <option value="hook">Hook</option>
-                                              </select>
-                                            ) : null}
-                                            {/* Phones keep the remove button on the row's first line. */}
-                                            <Button
-                                              type="button"
-                                              variant="ghost"
-                                              size="sm"
-                                              onClick={() => arrayHelpers.remove(splitIdx)}
-                                              className={`ml-auto h-9 shrink-0 px-0 ${
-                                                rowKind === "address" || routing || locked
-                                                  ? "sm:order-last sm:ml-0 sm:px-3"
-                                                  : "sm:order-1"
-                                              }`}
-                                              aria-label="Remove split"
-                                              disabled={locked}
-                                              title={
-                                                locked
-                                                  ? "Locked until this stage's lock expires"
-                                                  : undefined
-                                              }
-                                            >
-                                              <XIcon className="h-4 w-4" />
-                                            </Button>
-                                            {isHook && !routing && !locked ? (
-                                              <select
-                                                aria-label="Hook type"
-                                                value={rowKind}
-                                                onChange={(e) =>
-                                                  setFieldValue(rowName, {
-                                                    percentage: split.percentage,
-                                                    beneficiary: "",
-                                                    ...hookRow(
-                                                      e.target.value as SplitFormData["hookKind"],
-                                                    ),
-                                                  })
-                                                }
-                                                className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
-                                              >
-                                                {!marketReason || rowKind === "fundmarket" ? (
-                                                  <option value="fundmarket">Market maker</option>
-                                                ) : null}
-                                                {!stickyReason || sticky ? (
-                                                  <option value="sticky">Sticky</option>
-                                                ) : null}
-                                                <option value="custom">Custom</option>
-                                              </select>
-                                            ) : null}
-                                            {sticky && locked ? (
-                                              <div className="min-w-40 flex-1 py-2 text-sm break-all max-sm:basis-full">
-                                                <StickyRecipient
-                                                  split={{
-                                                    projectId: stickySplitGroupId(split),
-                                                    beneficiary: split.beneficiary as Address,
-                                                  }}
-                                                  chainId={chain.chainId}
-                                                />{" "}
-                                                (locked)
-                                              </div>
-                                            ) : routing ? (
-                                              <div className="min-w-40 flex-1 py-2 text-sm break-all max-sm:basis-full">
-                                                {routing.kind === "hook"
-                                                  ? `split hook ${routing.address}`
-                                                  : `project #${routing.projectId}`}
-                                                {locked && " (locked)"}
-                                              </div>
-                                            ) : (
-                                              <div
-                                                className={`flex min-w-40 flex-1 flex-col gap-2 ${
-                                                  rowKind === "address"
-                                                    ? "max-sm:basis-full"
-                                                    : "basis-full sm:order-2"
-                                                }`}
-                                              >
-                                                {rowKind === "custom" ? (
-                                                  <Field
-                                                    name={`${rowName}.hookText`}
-                                                    type="text"
-                                                    aria-label="Split hook address"
-                                                    className="h-9"
-                                                    width="w-full min-w-0"
-                                                    placeholder="0x… (split hook contract)"
-                                                    required
-                                                  />
-                                                ) : null}
-                                                {rowKind === "project" || rowKind === "custom" ? (
-                                                  <Field
-                                                    name={`${rowName}.projectIdText`}
-                                                    type="text"
-                                                    aria-label="Project ID"
-                                                    className="h-9"
-                                                    width="w-full min-w-0"
-                                                    placeholder={
-                                                      rowKind === "project"
-                                                        ? `Project ID on ${chainDisplayName(chain.chainId)}`
-                                                        : "Project ID (optional)"
+                                            <div className="flex min-w-40 flex-1 flex-col gap-2 max-sm:basis-full">
+                                              <div className="flex flex-wrap items-start gap-2">
+                                                {!routing && !locked ? (
+                                                  <select
+                                                    aria-label="Recipient type"
+                                                    value={isHook ? "hook" : rowKind}
+                                                    onChange={(e) =>
+                                                      setFieldValue(rowName, {
+                                                        percentage: split.percentage,
+                                                        beneficiary: "",
+                                                        ...(e.target.value === "project"
+                                                          ? { kind: "project", projectIdText: "" }
+                                                          : {}),
+                                                        ...(e.target.value === "hook"
+                                                          ? hookRow(
+                                                              !marketReason
+                                                                ? "fundmarket"
+                                                                : !stickyReason
+                                                                  ? "sticky"
+                                                                  : "custom",
+                                                            )
+                                                          : {}),
+                                                      })
                                                     }
-                                                    required={rowKind === "project"}
-                                                  />
-                                                ) : null}
-                                                {rowKind === "fundmarket" ? (
-                                                  <p
-                                                    role={marketReason ? "alert" : undefined}
-                                                    className={`text-sm ${marketReason ? "text-red-500" : "text-zinc-500"}`}
+                                                    className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                                   >
-                                                    {marketReason ??
-                                                      "Makes these tokens available to trade on Uniswap V4. Trading fees route back to the revnet."}
-                                                  </p>
-                                                ) : (
-                                                  <Field
-                                                    name={`${rowName}.beneficiary`}
-                                                    type="text"
-                                                    aria-label={
-                                                      sticky
-                                                        ? "Sticky token"
-                                                        : rowKind === "project"
-                                                          ? "Token beneficiary"
-                                                          : rowKind === "custom"
-                                                            ? "Hook recipient"
-                                                            : undefined
+                                                    <option value="address">Address</option>
+                                                    <option value="project">Project</option>
+                                                    <option value="hook">Hook</option>
+                                                  </select>
+                                                ) : null}
+                                                {isHook && !routing && !locked ? (
+                                                  <select
+                                                    aria-label="Hook type"
+                                                    value={rowKind}
+                                                    onChange={(e) =>
+                                                      setFieldValue(rowName, {
+                                                        percentage: split.percentage,
+                                                        beneficiary: "",
+                                                        ...hookRow(
+                                                          e.target
+                                                            .value as SplitFormData["hookKind"],
+                                                        ),
+                                                      })
                                                     }
-                                                    className="h-9"
-                                                    width="w-full min-w-0"
-                                                    placeholder={
-                                                      sticky
-                                                        ? "0x… (Sticky token)"
-                                                        : rowKind === "project"
-                                                          ? "0x… (receives that project's tokens)"
-                                                          : rowKind === "custom"
-                                                            ? "0x… (recipient, optional)"
-                                                            : "0x..."
-                                                    }
-                                                    required={rowKind !== "custom"}
-                                                  />
-                                                )}
+                                                    className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
+                                                  >
+                                                    {!marketReason || rowKind === "fundmarket" ? (
+                                                      <option value="fundmarket">
+                                                        Market maker
+                                                      </option>
+                                                    ) : null}
+                                                    {!stickyReason || sticky ? (
+                                                      <option value="sticky">Sticky</option>
+                                                    ) : null}
+                                                    <option value="custom">Custom</option>
+                                                  </select>
+                                                ) : null}
+                                                {sticky && locked ? (
+                                                  <div className="min-w-40 flex-1 py-2 text-sm break-all max-sm:basis-full">
+                                                    <StickyRecipient
+                                                      split={{
+                                                        projectId: stickySplitGroupId(split),
+                                                        beneficiary: split.beneficiary as Address,
+                                                      }}
+                                                      chainId={chain.chainId}
+                                                    />{" "}
+                                                    (locked)
+                                                  </div>
+                                                ) : routing ? (
+                                                  <div className="min-w-40 flex-1 py-2 text-sm break-all max-sm:basis-full">
+                                                    {routing.kind === "hook"
+                                                      ? `split hook ${routing.address}`
+                                                      : `project #${routing.projectId}`}
+                                                    {locked && " (locked)"}
+                                                  </div>
+                                                ) : rowKind === "address" ? (
+                                                  beneficiaryField
+                                                ) : null}
+                                                <Button
+                                                  type="button"
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  onClick={() => arrayHelpers.remove(splitIdx)}
+                                                  className="ml-auto h-9 shrink-0 px-0"
+                                                  aria-label="Remove split"
+                                                  disabled={locked}
+                                                  title={
+                                                    locked
+                                                      ? "Locked until this stage's lock expires"
+                                                      : undefined
+                                                  }
+                                                >
+                                                  <XIcon className="h-4 w-4" />
+                                                </Button>
                                               </div>
-                                            )}
+                                              {routing || (sticky && locked) ? null : (
+                                                <>
+                                                  {rowKind === "custom" ? (
+                                                    <Field
+                                                      name={`${rowName}.hookText`}
+                                                      type="text"
+                                                      aria-label="Split hook address"
+                                                      className="h-9"
+                                                      width="w-full min-w-0"
+                                                      placeholder="0x… (split hook contract)"
+                                                      required
+                                                    />
+                                                  ) : null}
+                                                  {rowKind === "project" || rowKind === "custom" ? (
+                                                    <Field
+                                                      name={`${rowName}.projectIdText`}
+                                                      type="text"
+                                                      aria-label="Project ID"
+                                                      className="h-9"
+                                                      width="w-full min-w-0"
+                                                      placeholder={
+                                                        rowKind === "project"
+                                                          ? `Project ID on ${chainDisplayName(chain.chainId)}`
+                                                          : "Project ID (optional)"
+                                                      }
+                                                      required={rowKind === "project"}
+                                                    />
+                                                  ) : null}
+                                                  {rowKind === "fundmarket" ? (
+                                                    <p
+                                                      role={marketReason ? "alert" : undefined}
+                                                      className={`text-sm ${marketReason ? "text-red-500" : "text-zinc-500"}`}
+                                                    >
+                                                      {marketReason ??
+                                                        "Makes these tokens available to trade on Uniswap V4. Trading fees route back to the revnet."}
+                                                    </p>
+                                                  ) : rowKind === "address" ? null : (
+                                                    beneficiaryField
+                                                  )}
+                                                </>
+                                              )}
+                                              {sticky && !locked && stickyReason ? (
+                                                <p
+                                                  role="alert"
+                                                  className="mt-2 text-sm text-red-500"
+                                                >
+                                                  {stickyReason}
+                                                </p>
+                                              ) : sticky && !locked ? (
+                                                <>
+                                                  <StickyGroupFields
+                                                    value={stickyGroupOf(split)}
+                                                    onChange={(patch) =>
+                                                      setFieldValue(rowName, { ...split, ...patch })
+                                                    }
+                                                  />
+                                                  <StickyTokenStatus
+                                                    row={{
+                                                      ...stickyGroupOf(split),
+                                                      token: split.beneficiary,
+                                                    }}
+                                                    chainIds={[chain.chainId]}
+                                                  />
+                                                </>
+                                              ) : null}
+                                            </div>
                                           </div>
-                                          {sticky && !locked && stickyReason ? (
-                                            <p role="alert" className="mt-2 text-sm text-red-500">
-                                              {stickyReason}
-                                            </p>
-                                          ) : sticky && !locked ? (
-                                            <>
-                                              <StickyGroupFields
-                                                value={stickyGroupOf(split)}
-                                                onChange={(patch) =>
-                                                  setFieldValue(rowName, { ...split, ...patch })
-                                                }
-                                              />
-                                              <StickyTokenStatus
-                                                row={{
-                                                  ...stickyGroupOf(split),
-                                                  token: split.beneficiary,
-                                                }}
-                                                chainIds={[chain.chainId]}
-                                              />
-                                            </>
-                                          ) : null}
                                         </div>
                                       );
                                     })}
