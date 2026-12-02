@@ -255,7 +255,7 @@ export function storeIdentity(formData: {
   store: { collectionName: string; collectionSymbol: string };
 }): { name: string; symbol: string } {
   return {
-    name: formData.store.collectionName.trim() || `${formData.name} Store`,
-    symbol: formData.store.collectionSymbol.trim() || `${formData.tokenSymbol}STORE`,
+    name: formData.store.collectionName.trim() || `${formData.name} Shop`,
+    symbol: formData.store.collectionSymbol.trim() || `${formData.tokenSymbol}SHOP`,
   };
 }
