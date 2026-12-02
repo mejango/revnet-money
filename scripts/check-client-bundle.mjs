@@ -92,7 +92,8 @@ const routes = [
   // 571 -> 573: the description formatting buttons and preview. Measured 572.0.
   // 573 -> 574: hook and add-to-balance rows on shop item splits. Measured 573.5.
   // 574 -> 575: project, Market maker and custom hook rows on reserved splits. Measured 574.7.
-  { route: "/create", path: "/create", kib: 575 },
+  // 575 -> 576: the shop item dialog and its summary. Measured 575.1.
+  { route: "/create", path: "/create", kib: 576 },
   // Removing the credits UI regrouped shared chunks: all route JavaScript fell 3.7 KiB, while /[slug]
   // measures just over 596 KiB and /[slug]/extras 613.7 KiB. Round only those two up.
   // The cash out dialog reads its token from the chain's terminal (the SDK reader and the shared picker):
@@ -142,7 +143,8 @@ const checkedRoutes = process.env.CLIENT_BUNDLE_ROUTES
 // The per-chain pay notice measures just over 939.0 KiB route-referenced, rounded up only.
 // Lean network measures 940.9 KiB route-referenced and 2812.8 KiB all client JS; each ceiling moves up 1 KiB.
 // Its five-minute activity re-page bound measures just over 941.0 KiB route-referenced; rounded up only.
-const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 948);
+// The shop item dialog measures 948.1 KiB route-referenced; rounded up only.
+const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 949);
 // Counts every emitted chunk, including ones a visitor may never download.
 // WalletConnect (with @reown/appkit), Coinbase Wallet and Safe add ~690 KiB of
 // strictly lazy vendor SDK here; the per-route budgets and the lazy-load

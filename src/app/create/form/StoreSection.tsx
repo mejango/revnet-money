@@ -1,6 +1,9 @@
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ItemDraftFields } from "@/components/shop/ItemDraftFields";
 import { MAX_MEDIA_BYTES, newDraftItem, type DraftItem } from "@/components/shop/itemDraft";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SquarePen as PencilSquareIcon, X as XIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useFormContext } from "@/lib/forms";
+import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { sortChains } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { RevnetFormData } from "../types";
@@ -29,6 +33,8 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
   const store = values.store;
   const chains = sortChains(values.chainIds);
   const [configOpen, setConfigOpen] = useState(false);
+  /** The item open in the dialog. */
+  const [editing, setEditing] = useState<number | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
   // Object URLs outlive the component unless they are handed back.
@@ -91,6 +97,15 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
     setStore({ items: store.items.filter((_, i) => i !== index) });
   };
 
+  // An item added and closed untouched was not meant.
+  const closeItem = () => {
+    const blank = (item: DraftItem) => JSON.stringify({ ...item, moreOpen: false });
+    const item = editing === null ? undefined : storeRef.current.items[editing];
+    if (editing !== null && item && blank(item) === blank(newDraftItem())) removeItem(editing);
+    setEditing(null);
+  };
+  const editingItem = editing === null ? undefined : store.items[editing];
+
   // Categories are just numbers onchain; their names ride along in each item's metadata, which
   // is where the shop reads its labels from.
   const addCategory = (name: string) => {
@@ -134,26 +149,90 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
         </div>
 
         {store.items.length > 0 ? (
-          <div className="mt-5 flex flex-col gap-5">
-            {store.items.map((item, index) => (
-              <div
-                key={index}
-                className="border border-melon-300 p-4 max-sm:-mx-4 max-sm:border-x-0 sm:p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-zinc-800">Item {index + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeItem(index)}
-                    disabled={disabled}
-                    className="text-xs text-zinc-600 underline underline-offset-2 hover:text-zinc-900"
-                  >
-                    Remove
-                  </button>
+          <div className="mt-5 divide-y">
+            {store.items.map((item, index) => {
+              const image =
+                item.mediaPreview ||
+                (item.mediaUri && (!item.mediaType || item.mediaType.startsWith("image/"))
+                  ? ipfsUriToGatewayUrl(item.mediaUri)
+                  : null);
+              const split = item.splits.reduce((sum, row) => sum + (Number(row.percent) || 0), 0);
+              const category = store.categories.find((c) => String(c.id) === item.category);
+              return (
+                <div key={index} className={index === 0 ? "pb-4" : "py-4"}>
+                  <div className="mb-1 flex items-center justify-between">
+                    <div className="font-semibold">{item.name || `Item ${index + 1}`}</div>
+                    <div className="flex">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={`Edit item ${index + 1}`}
+                        onClick={() => setEditing(index)}
+                      >
+                        <PencilSquareIcon className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={`Remove item ${index + 1}`}
+                        onClick={() => removeItem(index)}
+                      >
+                        <XIcon className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex gap-4">
+                    {image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={image} alt="" className="h-16 w-16 shrink-0 object-cover" />
+                    ) : null}
+                    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-md text-zinc-600">
+                      <dt className="font-medium">Price</dt>
+                      <dd>
+                        {item.price ? (
+                          `${item.price} ${priceSymbol}`
+                        ) : (
+                          <span className="text-red-700">Set a price</span>
+                        )}
+                      </dd>
+                      <dt className="font-medium">Supply</dt>
+                      <dd>{item.supply || "Unlimited"}</dd>
+                      {category ? (
+                        <>
+                          <dt className="font-medium">Category</dt>
+                          <dd>{category.name}</dd>
+                        </>
+                      ) : null}
+                      {split > 0 ? (
+                        <>
+                          <dt className="font-medium">Split</dt>
+                          <dd>{split}% of each sale</dd>
+                        </>
+                      ) : null}
+                    </dl>
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <Dialog open={editingItem !== undefined} onOpenChange={(open) => !open && closeItem()}>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[44rem] overflow-y-auto p-4 max-sm:w-full max-sm:border-x-0 sm:p-6">
+            <DialogHeader className="text-left">
+              <DialogTitle className="text-xl">
+                {editing === null ? "" : `Item ${editing + 1}`}
+              </DialogTitle>
+            </DialogHeader>
+            {editingItem !== undefined && editing !== null ? (
+              <>
                 <ItemDraftFields
-                  item={item}
-                  index={index}
+                  item={editingItem}
+                  index={editing}
                   priceSymbol={priceSymbol}
                   categories={store.categories}
                   limits={{
@@ -167,19 +246,32 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                   disabled={disabled}
                   chains={chains}
                   onAddCategory={addCategory}
-                  onChange={(patch) => setItem(index, patch)}
-                  onSelectMedia={(file) => selectMedia(index, file)}
+                  onChange={(patch) => setItem(editing, patch)}
+                  onSelectMedia={(file) => selectMedia(editing, file)}
                 />
-              </div>
-            ))}
-          </div>
-        ) : null}
+                {mediaError ? <p className="mt-3 text-sm text-red-700">{mediaError}</p> : null}
+                <div className="mt-5 flex justify-end">
+                  <Button
+                    type="button"
+                    onClick={closeItem}
+                    className="bg-teal-500 text-melon-950 hover:bg-teal-600"
+                  >
+                    Done
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </DialogContent>
+        </Dialog>
 
         {mediaError ? <p className="mt-3 text-sm text-red-700">{mediaError}</p> : null}
 
         <button
           type="button"
-          onClick={() => setStore({ items: [...store.items, newDraftItem()] })}
+          onClick={() => {
+            setStore({ items: [...store.items, newDraftItem()] });
+            setEditing(store.items.length);
+          }}
           disabled={disabled}
           className="mt-4 border border-dashed border-zinc-400 bg-white px-4 py-3 text-sm font-medium hover:border-zinc-600 disabled:opacity-50"
         >
