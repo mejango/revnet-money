@@ -250,7 +250,7 @@ function DraftControls({
             </button>
           </>
         ) : null}
-        <span className="text-xs text-zinc-500">
+        <span className={`text-xs text-zinc-500 ${offer && !disabled ? "basis-full" : ""}`}>
           {offer && !disabled
             ? `Draft saved in this browser${offer.savedAt ? ` on ${formatShortDateTime(offer.savedAt)}` : ""}.`
             : "Your draft saves as you go."}

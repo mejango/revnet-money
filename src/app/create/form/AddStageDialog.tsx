@@ -730,10 +730,6 @@ export function AddStageDialog({
                       A higher tax leaves more behind and reduces how much holders can cash out or
                       borrow.
                     </p>
-                    <p className="text-md text-zinc-500 mt-3">
-                      Use the preview to compare what a holder receives with what remains in the
-                      revnet.
-                    </p>
                     <div className="space-y-2 mt-6">
                       <div className="flex justify-between relative w-full">
                         {steps.map((step) => (

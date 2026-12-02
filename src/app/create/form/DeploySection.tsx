@@ -102,11 +102,8 @@ export function DeploySection({
 
   return (
     <>
-      <div className="md:col-span-1">
-        <h2 className="mb-4 text-lg font-bold md:mb-2">6. Deploy</h2>
-        <p className="text-lg text-zinc-600">Start your engine.</p>
-      </div>
-      <div className="mt-6 md:col-span-2 md:mt-0">
+      <h2 className="sr-only">6. Deploy</h2>
+      <div className="md:col-span-2 md:col-start-2">
         {deploysViaSafe && (
           <p className="mb-4 border border-peel-400 bg-peel-25 p-3 text-sm text-peel-800">
             This proposal fixes stage 1&apos;s start time, about 10 minutes ahead unless you chose a
