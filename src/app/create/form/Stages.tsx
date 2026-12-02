@@ -64,7 +64,7 @@ export function Stages({ disabled = false }: { disabled?: boolean }) {
           cashing out. These terms change automatically in stages according to the schedule you
           choose.
         </p>
-        <p className="text-zinc-600 text-lg mt-2">You cannot edit stages after launch.</p>
+        <p className="text-zinc-600 text-lg mt-2">Stages cannot be edited after being deployed.</p>
       </div>
       <FieldArray
         name="stages"

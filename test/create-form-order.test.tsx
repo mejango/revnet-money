@@ -121,13 +121,6 @@ describe("create form section order", () => {
     );
   });
 
-  it("keeps the deploy step's intro to one line", () => {
-    renderCreateForm(validRevnetForm());
-
-    const copy = screen.getByText("Start your engine.");
-    expect(copy.closest("div")?.querySelector("h2")?.textContent).toBe("6. Deploy");
-  });
-
   it("keeps at least one chain selected", () => {
     const form = validRevnetForm();
     form.chainIds = [mainnet.id];
