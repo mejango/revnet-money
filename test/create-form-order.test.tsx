@@ -86,9 +86,9 @@ describe("create form section order", () => {
 
     expect(headings).toEqual([
       "1. Look",
-      "2. Money and chains",
-      "3. Terms",
-      "4. Store",
+      "2. Balance sheet",
+      "3. Stages",
+      "4. Shop",
       "5. Operator",
       "6. Deploy",
     ]);
@@ -102,7 +102,7 @@ describe("create form section order", () => {
     const environment = screen.getByLabelText("Deployment environment");
     const chain = screen.getByRole("checkbox", { name: "Sepolia" });
     const reserveAsset = screen.getByRole("checkbox", { name: "Custom token" });
-    const terms = screen.getByRole("heading", { name: "3. Terms" });
+    const terms = screen.getByRole("heading", { name: "3. Stages" });
 
     expect(precedes(environment, chain)).toBe(true);
     expect(precedes(chain, reserveAsset)).toBe(true);
@@ -112,22 +112,19 @@ describe("create form section order", () => {
   it("describes chains and reserve asset from the settlement section's copy", () => {
     renderCreateForm(validRevnetForm());
 
-    const settlement = screen.getByRole("heading", { name: "2. Money and chains" }).closest("div");
+    const settlement = screen.getByRole("heading", { name: "2. Balance sheet" }).closest("div");
     expect(settlement?.textContent).toContain(
-      "Choose where your revnet runs and which tokens its reserve accepts. Holders can cash out SAFE for a share of that reserve.",
+      "Choose where your revnet runs and which tokens sit in its balance sheet backing the value of SAFE.",
     );
     expect(settlement?.textContent).toContain(
-      "Holders can cash out on a selected chain if it has enough reserves. They can also move their SAFE between linked chains. The matching share of tokens set aside for other recipients moves with them.",
+      "Holders will have access to cash out on any chain, and can also move their SAFE between chains. A matching share of the revnet's balance sheet moves with them.",
     );
   });
 
-  it("promises operator-added chains from the deploy step, not the chain picker", () => {
+  it("keeps the deploy step's intro to one line", () => {
     renderCreateForm(validRevnetForm());
 
-    // The operator is named in its own section, below the chain picker: this
-    // promise only reads correctly once it sits with the other post-deploy
-    // expectations.
-    const copy = screen.getByText(/they can add chains later/i);
+    const copy = screen.getByText("Start your engine.");
     expect(copy.closest("div")?.querySelector("h2")?.textContent).toBe("6. Deploy");
   });
 

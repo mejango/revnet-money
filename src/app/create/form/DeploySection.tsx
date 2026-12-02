@@ -104,13 +104,7 @@ export function DeploySection({
     <>
       <div className="md:col-span-1">
         <h2 className="mb-4 text-lg font-bold md:mb-2">6. Deploy</h2>
-        <p className="text-lg text-zinc-600">
-          Create your revnet on the selected chains. Once its first stage starts, people can pay it
-          to receive {revnetTokenSymbol} under its terms.
-        </p>
-        <p className="mt-2 text-lg text-zinc-600">
-          If you chose an operator, they can add chains later using the same launch settings.
-        </p>
+        <p className="text-lg text-zinc-600">Start your engine.</p>
       </div>
       <div className="mt-6 md:col-span-2 md:mt-0">
         {deploysViaSafe && (

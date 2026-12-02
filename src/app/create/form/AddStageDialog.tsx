@@ -21,7 +21,7 @@ import { commaNumber } from "@/lib/number";
 import { isStickyRow, stickyGroupOf, stickyUnavailableReason } from "@/lib/sticky";
 import { cn, sortChains } from "@/lib/utils";
 import { JBChainId } from "@bananapus/nana-sdk-core";
-import { cloneElement, useState } from "react";
+import { cloneElement, Fragment, useState } from "react";
 import { defaultStageData, PERMANENTLY_DISABLED_OPERATOR } from "../constants";
 import { getResolvedIssuance } from "../helpers/calculatePickupIssuance";
 import { formatFormErrors } from "../helpers/formatFormErrors";
@@ -584,9 +584,9 @@ export function AddStageDialog({
                             </li>
                             <li className="flex">
                               <span className="mr-2">•</span>
-                              If a configured Uniswap market offers more {revnetTokenSymbol} for the
-                              payment, it can buy back existing tokens there instead of issuing new
-                              ones. The money used goes to the market.
+                              If a market offers a better rate for {revnetTokenSymbol} than issuance
+                              does, payments will automatically buy back existing tokens instead of
+                              issuing new ones.
                             </li>
                             <li className="flex">
                               <span className="mr-2">•</span>
@@ -603,16 +603,6 @@ export function AddStageDialog({
                               <span className="mr-2">•</span>
                               The operator can change who receives the split tokens at any time, but
                               cannot increase the total split for this stage.
-                            </li>
-                            <li className="flex">
-                              <span className="mr-2">•</span>
-                              The operator can be a wallet or a contract. Choose its address in the
-                              Operator section.
-                            </li>
-                            <li className="flex">
-                              <span className="mr-2">•</span>
-                              The same operator serves every stage. It can pass the role to another
-                              address or give it up.
                             </li>
                           </ul>
                         </div>
@@ -732,7 +722,8 @@ export function AddStageDialog({
                     </div>
                     <p className="text-md text-zinc-500 mt-3">
                       Holders can cash out {revnetTokenSymbol} for a share of the revnet&apos;s{" "}
-                      {reserveAsset}, or borrow against their tokens.
+                      {reserveAsset}, or borrow against their tokens to access the {reserveAsset}{" "}
+                      while keeping an option on their {revnetTokenSymbol}.
                     </p>
                     <p className="text-md text-zinc-500 mt-3">
                       A cash-out tax leaves some of that share in the revnet for remaining holders.
@@ -785,25 +776,69 @@ export function AddStageDialog({
                         <ul className="list-disc list-inside space-y-2">
                           <li className="flex">
                             <span className="mr-2">•</span>
-                            The cash-out tax stays in the revnet.
-                          </li>
-
-                          <li className="flex">
-                            <span className="mr-2">•</span>A higher cash-out tax reduces loan
-                            capacity.
+                            The cash-out tax stays in the revnet, increasing {
+                              revnetTokenSymbol
+                            }{" "}
+                            value for everyone else.
                           </li>
                           <li className="flex">
-                            <span className="mr-2">•</span>
-                            For example, with 100 {reserveAsset} in reserve and 100 total{" "}
-                            {revnetTokenSymbol}, cashing out 10 tokens gives 10 {reserveAsset} at a
-                            tax rate of 0, 8.2 at 0.2, 5.5 at 0.5, or 2.8 at 0.8. These examples
-                            apply the cash-out tax. Check the final quote before confirming.
+                            <span className="mr-2">•</span>A higher cash-out tax reduces access to
+                            the balance sheet, including loan capacity.
                           </li>
                           <li className="flex">
                             <span className="mr-2">•</span>
-                            To calculate this amount, use `(ax/s) * ((1-r) + xr/s)`: `a` is the
-                            available reserve, `x` the tokens being cashed out, `s` the total token
-                            supply, and `r` the cash-out tax rate from 0 to 1.
+                            <div>
+                              For example, with 100 {reserveAsset} in the revnet and 100 total{" "}
+                              {revnetTokenSymbol}, cashing out 10 {revnetTokenSymbol} gives:
+                              <table className="my-2 not-italic tabular-nums">
+                                <thead>
+                                  <tr className="text-left">
+                                    <th className="pr-6 font-semibold">Tax rate</th>
+                                    <th className="font-semibold">You receive</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {[
+                                    ["0", "10"],
+                                    ["0.2", "8.2"],
+                                    ["0.5", "5.5"],
+                                    ["0.8", "2.8"],
+                                  ].map(([rate, amount]) => (
+                                    <tr key={rate}>
+                                      <td className="pr-6">{rate}</td>
+                                      <td>
+                                        {amount} {reserveAsset}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              Check the final quote before confirming.
+                            </div>
+                          </li>
+                          <li className="flex">
+                            <span className="mr-2">•</span>
+                            <div>
+                              The amount is:
+                              <code className="my-2 block not-italic">
+                                (a × x / s) × ((1 − r) + r × x / s)
+                              </code>
+                              <dl className="grid grid-cols-[auto_1fr] gap-x-3 not-italic">
+                                {[
+                                  ["a", "the revnet's available balance"],
+                                  ["x", "the tokens being cashed out"],
+                                  ["s", "the total token supply"],
+                                  ["r", "the cash-out tax rate, from 0 to 1"],
+                                ].map(([name, meaning]) => (
+                                  <Fragment key={name}>
+                                    <dt>
+                                      <code>{name}</code>
+                                    </dt>
+                                    <dd>{meaning}</dd>
+                                  </Fragment>
+                                ))}
+                              </dl>
+                            </div>
                           </li>
                         </ul>
                       </div>

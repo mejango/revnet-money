@@ -64,9 +64,9 @@ test("production create surface stays visible and contained", async ({ page }) =
   const sectionHeadings = page.getByRole("heading", { level: 2 });
   await expect(sectionHeadings).toHaveText([
     "1. Look",
-    "2. Money and chains",
-    "3. Terms",
-    "4. Store",
+    "2. Balance sheet",
+    "3. Stages",
+    "4. Shop",
     "5. Operator",
     "6. Deploy",
   ]);
@@ -215,7 +215,7 @@ test("the first stage card starts level with the Terms heading", async ({ page }
   await stageDialog.getByRole("button", { name: "Save stage" }).click();
   await expect(stageDialog).toHaveCount(0);
 
-  const heading = page.getByRole("heading", { name: "3. Terms" });
+  const heading = page.getByRole("heading", { name: "3. Stages" });
   const firstCard = page.getByText("Stage 1", { exact: true });
   const headingBox = (await heading.boundingBox())!;
   const cardBox = (await firstCard.boundingBox())!;

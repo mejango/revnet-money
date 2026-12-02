@@ -11,15 +11,15 @@ export function SettlementSection({ disabled = false }: { disabled?: boolean }) 
   return (
     <>
       <div className="md:col-span-1">
-        <h2 className="mb-4 text-lg font-bold md:mb-2">2. Money and chains</h2>
+        <h2 className="mb-4 text-lg font-bold md:mb-2">2. Balance sheet</h2>
         <p className="text-lg text-zinc-600">
-          Choose where your revnet runs and which tokens its reserve accepts. Holders can cash out{" "}
-          {revnetTokenSymbol} for a share of that reserve.
+          Choose where your revnet runs and which tokens sit in its balance sheet backing the value
+          of {revnetTokenSymbol}.
         </p>
         <p className="mt-2 text-lg text-zinc-600">
-          Holders can cash out on a selected chain if it has enough reserves. They can also move
-          their {revnetTokenSymbol} between linked chains. The matching share of tokens set aside
-          for other recipients moves with them.
+          Holders will have access to cash out on any chain, and can also move their{" "}
+          {revnetTokenSymbol} between chains. A matching share of the revnet&apos;s balance sheet
+          moves with them.
         </p>
       </div>
       <div className="mt-6 md:col-span-2 md:mt-0">

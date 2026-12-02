@@ -618,6 +618,22 @@ input[type="range"]::-moz-range-thumb {
    every interactive control reads as clickable. Disabled states keep the
    default arrow. */
 @layer base {
+  /* No last line holding a single word, at any width. */
+  p,
+  li,
+  dd,
+  figcaption,
+  label {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer base {
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   summary,

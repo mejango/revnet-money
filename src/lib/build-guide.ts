@@ -132,20 +132,20 @@ const SECTIONS: readonly RevnetGuideSection[] = [
             "Name (up to 50 characters), token symbol (2–10), logo, description, and optional links. At launch these are pinned to IPFS as one file.",
           ],
           [
-            "2. Money and chains",
+            "2. Balance sheet",
             "What the revnet holds: ETH, USDC, both, or another token checked on each network. The currency that prices new tokens: ETH or USD. Then the networks.",
           ],
           [
-            "3. Terms",
+            "3. Stages",
             "Issuance, issuance cuts, the split, the cash out tax, auto issuance, and stage starts. The schedule is fixed at launch; the operator can still change split recipients.",
           ],
           [
-            "4. Store",
+            "4. Shop",
             "Optional items to sell, a pricing currency, and which shop powers the operator keeps. A shop contract deploys even with no items.",
           ],
           [
             "5. Operator",
-            "Off by default: the role goes to an unusable dead address. On: one address for all chains, or one per chain. Confirm you control each address, especially a multisig on a new chain.",
+            "On by default: leave the address empty to use the wallet that sends the launch, or set one address for all chains, or one per chain. Off: the role goes to an unusable dead address. Confirm you control each address, especially a multisig on a new chain.",
           ],
           [
             "6. Deploy",

@@ -146,9 +146,6 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
           Optionally, choose an operator to manage the revnet after launch, with only the powers
           listed here.
         </p>
-        <p className="mt-2 text-lg text-zinc-600">
-          Only the current operator can pass the role to someone else.
-        </p>
       </div>
       <div className="mt-6 md:col-span-2 md:mt-0">
         <label className="flex cursor-pointer items-start gap-3 border border-melon-300 bg-melon-25 p-4">
@@ -161,7 +158,7 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
           />
           <div>
             <span className="block text-md font-semibold text-zinc-800">
-              Enable limited operator controls
+              Give an operator limited controls
             </span>
             <span className="mt-1 block text-sm leading-relaxed text-zinc-500">
               One address gets exactly these powers over the revnet once it&apos;s live:

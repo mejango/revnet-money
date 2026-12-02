@@ -148,8 +148,7 @@ export function CashOutCurvePreview({
       </svg>
       <figcaption className="mt-1 text-sm text-zinc-600">
         Cashing out {samplePercent}% of the total {tokenSymbol} supply gives an estimated{" "}
-        {sampleReturn.toFixed(1)}% of the revnet&apos;s {reserveAsset}. This preview applies the
-        cash-out tax. Check the final quote before confirming a cash-out.
+        {sampleReturn.toFixed(1)}% of the revnet&apos;s {reserveAsset}.
       </figcaption>
     </figure>
   );
