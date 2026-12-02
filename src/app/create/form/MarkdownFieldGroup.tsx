@@ -8,12 +8,12 @@ import { applyMarkdown, type MarkdownTool } from "@/lib/markdown-edit";
 import { useCallback, useState } from "react";
 import { FieldGroup } from "./Fields";
 
-const TOOLS: [MarkdownTool, string][] = [
-  ["bold", "Bold"],
-  ["italic", "Italic"],
-  ["heading", "Heading"],
-  ["link", "Link"],
-  ["list", "List"],
+const TOOLS: [MarkdownTool, string, string, string][] = [
+  ["bold", "Bold", "B", "font-bold"],
+  ["italic", "Italic", "I", "italic"],
+  ["heading", "Heading", "H", "font-semibold"],
+  ["link", "Link", "Link", ""],
+  ["list", "List", "List", ""],
 ];
 const CHIP =
   "border-2 border-melon-300 px-2 py-0.5 text-sm hover:border-melon-400 disabled:opacity-50";
@@ -125,15 +125,17 @@ export function MarkdownFieldGroup({ groupClassName, ...props }: Parameters<type
               ))}
               {preview ? null : (
                 <span className="ml-auto flex flex-wrap gap-1.5">
-                  {TOOLS.map(([tool, label]) => (
+                  {TOOLS.map(([tool, label, text, style]) => (
                     <button
                       key={tool}
                       type="button"
+                      aria-label={label}
+                      title={label}
                       disabled={props.disabled}
                       onClick={() => apply(tool)}
-                      className={CHIP}
+                      className={`${CHIP} min-w-[2rem] ${style}`}
                     >
-                      {label}
+                      {text}
                     </button>
                   ))}
                 </span>
