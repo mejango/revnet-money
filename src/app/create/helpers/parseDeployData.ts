@@ -1,12 +1,7 @@
 // https://github.com/rev-net/revnet-core/blob/main/script/Deploy.s.sol
 import { USDC_DECIMALS } from "@/app/constants";
 import { buildTierConfigs } from "@/components/shop/itemDraft";
-import {
-  isStickyRow,
-  requireStickyDistributor,
-  stickyDraftGroupId,
-  stickyGroupOf,
-} from "@/lib/sticky";
+import { stageSplitRecipient } from "@/lib/split-recipient";
 import {
   CashOutTaxRate,
   JBChainId,
@@ -26,7 +21,7 @@ import {
   REV_METADATA_ALLOW_SUCKER_DEPLOYMENT,
   RULESET_WEIGHT_INHERIT,
 } from "@bananapus/nana-sdk-core/v6";
-import { Address, parseUnits, zeroAddress } from "viem";
+import { Address, parseUnits } from "viem";
 import { RevnetFormData } from "../types";
 import { getStageCutFrequencySeconds, getStageStarts } from "./calculatePickupIssuance";
 import { createBaseCurrency, createStorePricing } from "./createPricing";
@@ -131,32 +126,11 @@ export function parseDeployData(
       ),
     );
     const splits = stage.splits.map((split, splitIdx) => {
-      // A Sticky row pays one token's holders on every chain: the distributor is the hook,
-      // the token is the beneficiary, and the group rides in projectId.
-      if (isStickyRow(split)) {
-        return {
-          preferAddToBalance: false,
-          lockedUntil: 0,
-          percent: splitBucketPercents[splitIdx],
-          projectId: stickyDraftGroupId(stickyGroupOf(split)),
-          beneficiary: split.defaultBeneficiary as Address,
-          hook: requireStickyDistributor(extra.chainId),
-        };
-      }
-      let beneficiary = split.beneficiary?.find(
-        (b) => Number(b?.chainId) === Number(extra.chainId),
-      )?.address;
-      if (!beneficiary) {
-        beneficiary = split.defaultBeneficiary;
-      }
-      if (!beneficiary) throw new Error("Beneficiary not found");
       return {
         preferAddToBalance: false,
         lockedUntil: 0,
         percent: splitBucketPercents[splitIdx],
-        projectId: 0n,
-        beneficiary: beneficiary as Address,
-        hook: zeroAddress,
+        ...stageSplitRecipient(split, extra.chainId),
       };
     });
 

@@ -13,7 +13,17 @@ export function pruneDeselectedChain(
     operator: values.operator.filter((operator) => Number(operator.chainId) !== Number(chainId)),
     stages: values.stages.map((stage) => ({
       ...stage,
-      splits: stage.splits.map((split) => {
+      splits: stage.splits.map((row) => {
+        const split = row.projectIdPerChain
+          ? {
+              ...row,
+              projectIdPerChain: Object.fromEntries(
+                Object.entries(row.projectIdPerChain).filter(
+                  ([id]) => Number(id) !== Number(chainId),
+                ),
+              ),
+            }
+          : row;
         if (!split.beneficiary) return split;
         const beneficiary = split.beneficiary.filter(
           (entry) => Number(entry.chainId) !== Number(chainId),

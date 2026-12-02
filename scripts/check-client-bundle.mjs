@@ -91,7 +91,8 @@ const routes = [
   // mapper load only when a file is used. /create measures 570.3 KiB.
   // 571 -> 573: the description formatting buttons and preview. Measured 572.0.
   // 573 -> 574: hook and add-to-balance rows on shop item splits. Measured 573.5.
-  { route: "/create", path: "/create", kib: 574 },
+  // 574 -> 575: project, Market maker and custom hook rows on reserved splits. Measured 574.7.
+  { route: "/create", path: "/create", kib: 575 },
   // Removing the credits UI regrouped shared chunks: all route JavaScript fell 3.7 KiB, while /[slug]
   // measures just over 596 KiB and /[slug]/extras 613.7 KiB. Round only those two up.
   // The cash out dialog reads its token from the chain's terminal (the SDK reader and the shared picker):
@@ -107,7 +108,8 @@ const routes = [
   { route: "/[slug]", path: "/eth:1", kib: 604 },
   { route: "/[slug]/terms", path: "/eth:1/terms", kib: 603 },
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 687 },
+  // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 688 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:
@@ -115,7 +117,8 @@ const routes = [
   // The re-band net-debit check at send time together with SDK 6.9.0: owners measures 641.1 KiB. Rounded up only.
   { route: "/[slug]/owners", path: "/eth:1/owners", kib: 642 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
-  { route: "/[slug]/extras", path: "/eth:1/extras", kib: 623 },
+  // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
+  { route: "/[slug]/extras", path: "/eth:1/extras", kib: 624 },
   { route: "/account/[id]", path: `/account/${account}`, kib: 433 },
   { route: "/account/[id]/holdings", path: `/account/${account}/holdings`, kib: 422 },
   { route: "/account/[id]/projects", path: `/account/${account}/projects`, kib: 435 },
@@ -139,7 +142,7 @@ const checkedRoutes = process.env.CLIENT_BUNDLE_ROUTES
 // The per-chain pay notice measures just over 939.0 KiB route-referenced, rounded up only.
 // Lean network measures 940.9 KiB route-referenced and 2812.8 KiB all client JS; each ceiling moves up 1 KiB.
 // Its five-minute activity re-page bound measures just over 941.0 KiB route-referenced; rounded up only.
-const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 946);
+const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 948);
 // Counts every emitted chunk, including ones a visitor may never download.
 // WalletConnect (with @reown/appkit), Coinbase Wallet and Safe add ~690 KiB of
 // strictly lazy vendor SDK here; the per-route budgets and the lazy-load
@@ -301,7 +304,7 @@ const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 946);
 // The per-chain pay notice (versions toggle, Retry) measures 2810.7 KiB, rounded up only.
 // SDK 6.9.0's pay route run as the payer measures 2811.2 KiB, rounded up only.
 // SDK 6.10.3's refusal status and hidden fee review pause measure 2813.1 KiB, rounded up only.
-const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2820);
+const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2823);
 const totalBudget = totalBudgetKiB * 1024;
 const allClientBudget = allClientBudgetKiB * 1024;
 const buildDirectory = resolve(process.cwd(), ".next");

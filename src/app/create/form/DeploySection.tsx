@@ -8,6 +8,7 @@ import type { JBChainId } from "@/lib/nana/types";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { useSafeConnection } from "@/lib/safe-connector";
 import { splitHookProblem } from "@/lib/split-hook-check";
+import { stageSplitHooks } from "@/lib/split-recipient";
 import {
   isStickyRow,
   stickyDraftGroupId,
@@ -61,7 +62,7 @@ export function DeploySection({
             ];
       }),
   );
-  const splitHooks = itemSplitHooks(values.store.items);
+  const splitHooks = [...itemSplitHooks(values.store.items), ...stageSplitHooks(values.stages)];
   const openReview = async () => {
     setStickyProblem(null);
     if (stickySplits.length > 0 || splitHooks.length > 0) {

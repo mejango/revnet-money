@@ -1,4 +1,6 @@
+import type { SplitDraft } from "@/app/create/types";
 import { isRecord, issue, schema, ValidationIssue } from "@/lib/formValidation";
+import { splitRowError } from "@/lib/split-recipient";
 import {
   isStickyRow,
   stickyGroupDraftError,
@@ -14,11 +16,29 @@ export type ChangeSplitsValues = {
     splits: Array<{
       beneficiary: string;
       percentage: string;
-      kind?: "address" | "hook";
-      hookKind?: "sticky";
+      kind?: "address" | "project" | "hook";
+      hookKind?: "sticky" | "fundmarket" | "custom";
+      projectIdText?: string;
+      hookText?: string;
     }>;
   }>;
 };
+
+/**
+ * A row being added as a project, Market maker or custom hook recipient, as the reserved
+ * split draft the create form validates and encodes. Null for every other row.
+ */
+export function routedDraft(split: Record<string, unknown>): SplitDraft | null {
+  if (split.kind !== "project" && (split.kind !== "hook" || isStickyRow(split))) return null;
+  return {
+    percentage: String(split.percentage ?? ""),
+    defaultBeneficiary: String(split.beneficiary ?? ""),
+    kind: split.kind,
+    hookKind: split.hookKind as SplitDraft["hookKind"],
+    projectId: String(split.projectIdText ?? ""),
+    hookAddress: String(split.hookText ?? ""),
+  };
+}
 
 export const changeSplitsSchema = schema<ChangeSplitsValues>((input) => {
   const issues: ValidationIssue[] = [];
@@ -64,6 +84,13 @@ export const changeSplitsSchema = schema<ChangeSplitsValues>((input) => {
       if (isStickyRow(split)) {
         const groupError = stickyGroupDraftError(stickyGroupOf(split as Partial<StickyGroupDraft>));
         if (groupError) issue(issues, [...splitPath, "stickyMinWeeks"], groupError);
+      }
+
+      const routed = routedDraft(split);
+      if (routed) {
+        const problem = splitRowError(routed);
+        if (problem) issue(issues, [...splitPath, "beneficiary"], problem);
+        return;
       }
 
       const beneficiary = String(split.beneficiary ?? "");

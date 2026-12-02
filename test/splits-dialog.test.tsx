@@ -207,14 +207,39 @@ describe("ChangeSplitRecipientsDialog Sticky hook", () => {
   it("offers Sticky as a hook type, never as a recipient type", async () => {
     const dialog = within(await openDialog(0));
     const kind = dialog.getByRole("combobox", { name: "Recipient type" });
-    expect(optionsOf(kind)).toEqual(["Address", "Hook"]);
+    expect(optionsOf(kind)).toEqual(["Address", "Project", "Hook"]);
     expect(dialog.queryByText("Sticky")).toBeNull();
 
     fireEvent.change(kind, { target: { value: "hook" } });
-    // One hook type exists, so it is plain text, not a dropdown.
-    expect(await dialog.findByText("Sticky")).toBeInTheDocument();
-    expect(dialog.queryByRole("combobox", { name: "Hook type" })).toBeNull();
-    expect(dialog.getByRole("textbox", { name: "Sticky token" })).toBeInTheDocument();
+    const hookType = await dialog.findByRole("combobox", { name: "Hook type" });
+    expect(optionsOf(hookType)).toEqual(["Market maker", "Sticky", "Custom"]);
+    fireEvent.change(hookType, { target: { value: "sticky" } });
+    expect(await dialog.findByRole("textbox", { name: "Sticky token" })).toBeInTheDocument();
+    fireEvent.change(hookType, { target: { value: "custom" } });
+    expect(await dialog.findByRole("textbox", { name: "Split hook address" })).toBeInTheDocument();
+  });
+
+  it("wallet-action:set-splits saves a row added as a project recipient", async () => {
+    state.submitSplits = vi.fn().mockResolvedValue({ success: true });
+    const dialog = within(await openDialog(0));
+    fireEvent.change(dialog.getByRole("combobox", { name: "Recipient type" }), {
+      target: { value: "project" },
+    });
+    fireEvent.change(await dialog.findByRole("textbox", { name: "Project ID" }), {
+      target: { value: "7" },
+    });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Token beneficiary" }), {
+      target: { value: BENEFICIARY },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const confirm = (await screen.findAllByRole("dialog")).at(-1)!;
+    await waitFor(() => expect(confirm).toHaveTextContent("100% to project #7"));
+    await waitFor(() => expect(state.submitSplits).toHaveBeenCalledTimes(1));
+    expect(state.submitSplits.mock.calls[0][0][0].splits[0]).toMatchObject({
+      projectId: 7n,
+      beneficiary: BENEFICIARY,
+    });
   });
 
   it("loads a live Sticky split as Hook > Sticky", async () => {

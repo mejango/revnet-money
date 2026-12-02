@@ -1,5 +1,7 @@
+import type { SplitDraft } from "@/app/create/types";
 import { buildTierConfigs, type DraftItem } from "@/components/shop/itemDraft";
 import { isRecord, issue, schema, ValidationIssue } from "@/lib/formValidation";
+import { marketMakerUnavailableReason, splitRowKind } from "@/lib/split-recipient";
 import { isAddress } from "viem";
 import type { RevnetFormData } from "../types";
 import { createStorePricing } from "./createPricing";
@@ -213,6 +215,18 @@ export const createSchema = schema<RevnetFormData>((input) => {
         }
         if (Array.isArray(stage.splits)) {
           stage.splits.forEach((split, splitIndex) => {
+            // The Market maker is one deployment per chain; a chain without it can't encode the row.
+            const marketGap =
+              isRecord(split) && splitRowKind(split as SplitDraft) === "fundmarket"
+                ? marketMakerUnavailableReason(selectedChainIds.map(Number))
+                : null;
+            if (marketGap) {
+              issue(
+                issues,
+                ["stages", stageIndex, "splits", splitIndex, "defaultBeneficiary"],
+                marketGap,
+              );
+            }
             if (!isRecord(split) || !Array.isArray(split.beneficiary)) return;
             split.beneficiary.forEach((entry, entryIndex) => {
               if (isRecord(entry) && !chainIsSelected(entry.chainId)) {

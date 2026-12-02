@@ -7,6 +7,7 @@ import { storeIdentity } from "@/app/create/helpers/parseDeployData";
 import type { RevnetFormData, SplitDraft, StageData } from "@/app/create/types";
 import type { DraftItem } from "@/components/shop/itemDraft";
 import { parseRevnetDraft } from "@/lib/revnet-draft";
+import { splitRowKind } from "@/lib/split-recipient";
 import { isStickyRow, stickyGroupOf } from "@/lib/sticky";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import {
@@ -77,6 +78,32 @@ function splitOut(row: SplitDraft): JbDraftSplit {
         minWeeks: num(group.stickyMinWeeks),
         maxWeeks: num(group.stickyMaxWeeks),
       },
+    };
+  }
+  const kind = splitRowKind(row);
+  const projectId = num((row.projectId ?? "").replace("#", ""));
+  if (kind === "fundmarket")
+    return { ...emptyJbDraftSplit("fundMarket"), share: num(row.percentage) };
+  if (kind === "custom") {
+    return {
+      ...emptyJbDraftSplit("hook"),
+      share: num(row.percentage),
+      hook: (row.hookAddress ?? "").trim(),
+      address: row.defaultBeneficiary.trim(),
+      projectId,
+    };
+  }
+  if (kind === "project") {
+    return {
+      ...emptyJbDraftSplit("project"),
+      share: num(row.percentage),
+      address: row.defaultBeneficiary.trim(),
+      projectId,
+      projectIdPerChain: Object.fromEntries(
+        Object.entries(row.projectIdPerChain ?? {})
+          .filter(([chainId, id]) => Number(chainId) > 0 && id.trim())
+          .map(([chainId, id]) => [Number(chainId), id.trim().replace("#", "")]),
+      ),
     };
   }
   return {
@@ -256,8 +283,43 @@ export function writeJbDraftFile(values: RevnetFormData): string {
 const hasEntries = (map: JbDraftChainMap) => Object.keys(map).length > 0;
 
 function splitIn(row: JbDraftSplit): SplitDraft {
-  if (row.to !== "address" && row.to !== "sticky") refuse("a split to a project or a hook");
   if (row.lockedUntil > 0) refuse("a locked split");
+  if (row.to === "fundMarket" || row.to === "hook" || row.to === "project") {
+    if (row.addToBalance) refuse("a reserved-token split that adds to a project's balance");
+    if (
+      hasEntries(row.addressPerChain) ||
+      (row.to !== "project" && hasEntries(row.projectIdPerChain))
+    ) {
+      refuse("a project or hook split whose recipient differs by chain");
+    }
+    if (row.to === "fundMarket") {
+      return {
+        percentage: row.share,
+        defaultBeneficiary: "",
+        kind: "hook",
+        hookKind: "fundmarket",
+        beneficiary: [],
+      };
+    }
+    return row.to === "hook"
+      ? {
+          percentage: row.share,
+          defaultBeneficiary: row.address,
+          kind: "hook",
+          hookKind: "custom",
+          hookAddress: row.hook,
+          projectId: row.projectId,
+          beneficiary: [],
+        }
+      : {
+          percentage: row.share,
+          defaultBeneficiary: row.address,
+          kind: "project",
+          projectId: row.projectId,
+          projectIdPerChain: { ...row.projectIdPerChain },
+          beneficiary: [],
+        };
+  }
   if (row.to === "sticky") {
     if (hasEntries(row.addressPerChain)) refuse("a Sticky split that differs by chain");
     return {
