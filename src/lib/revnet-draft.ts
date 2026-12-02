@@ -165,9 +165,19 @@ function sanitizeStore(value: unknown): RevnetFormData["store"] {
         votingUnits: numericText(item.votingUnits),
         splits: splits.slice(0, 16).map((splitValue) => {
           const split = (splitValue ?? {}) as Record<string, unknown>;
+          const perChain = (split.perChain ?? {}) as Record<string, unknown>;
           return {
             percent: numericText(split.percent),
             beneficiary: text(split.beneficiary, 64),
+            ...(split.kind === "project"
+              ? { kind: "project" as const, projectId: text(split.projectId, 12) }
+              : {}),
+            perChain: Object.fromEntries(
+              Object.keys(perChain)
+                .filter((chainId) => Number(chainId) > 0)
+                .slice(0, 32)
+                .map((chainId) => [Number(chainId), text(perChain[chainId], 64)]),
+            ),
           };
         }),
         allowOwnerMint: item.allowOwnerMint === true,

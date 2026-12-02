@@ -16,10 +16,19 @@ import { Address, Hex, isAddress, parseUnits, zeroAddress } from "viem";
  * modal, which encodes them for `adjustTiers` on a live hook. One encoder for both, so a
  * collection cannot be stocked differently from how it was deployed.
  */
-interface DraftSplit {
+export interface DraftSplit {
   percent: string;
+  /** A wallet row's recipient. A project row's token beneficiary. */
   beneficiary: string;
+  /** Absent reads as a wallet row (drafts from before project rows). */
+  kind?: "address" | "project";
+  /** A project row's recipient. */
+  projectId?: string;
+  /** Per-chain overrides of the recipient: a wallet, or a project id. A project's id differs by chain. */
+  perChain?: Record<number, string>;
 }
+
+const PROJECT_ID = /^#?\d{1,10}$/u;
 
 export interface DraftItem {
   name: string;
@@ -125,6 +134,26 @@ type TierConfig = {
  *   the trap at the root by requiring an explicit per-tier beneficiary for
  *   every reserved tier (`useReserveBeneficiaryAsDefault` stays false).
  */
+/** Who one split row pays on one chain, or what is wrong with the row. */
+function splitRecipient(
+  split: DraftSplit,
+  chainId?: JBChainId,
+): { projectId: bigint; beneficiary: Address } | string {
+  const override = (chainId !== undefined && split.perChain?.[chainId]?.trim()) || "";
+  const beneficiary = split.beneficiary.trim();
+  if (split.kind !== "project") {
+    const address = override || beneficiary;
+    if (!isAddress(address)) return "needs a valid beneficiary address.";
+    return { projectId: 0n, beneficiary: address };
+  }
+  const id = override || split.projectId?.trim() || "";
+  if (!PROJECT_ID.test(id) || BigInt(id.replace("#", "")) === 0n) {
+    return "needs a project ID.";
+  }
+  if (!isAddress(beneficiary)) return "needs a valid address to receive the project's tokens.";
+  return { projectId: BigInt(id.replace("#", "")), beneficiary };
+}
+
 export function buildTierConfigs(
   items: DraftItem[],
   decimals: number,
@@ -188,7 +217,7 @@ export function buildTierConfigs(
     const discountPercent = Math.round(discountPct * 2);
 
     const validSplits = item.splits.filter(
-      (split) => split.percent.trim() || split.beneficiary.trim(),
+      (split) => split.percent.trim() || split.beneficiary.trim() || split.projectId?.trim(),
     );
     const splitValues: number[] = [];
     for (let splitIndex = 0; splitIndex < validSplits.length; splitIndex++) {
@@ -197,9 +226,8 @@ export function buildTierConfigs(
       if (!Number.isFinite(percent) || percent <= 0) {
         return `${label}split ${splitIndex + 1} needs a percentage above 0.`;
       }
-      if (!isAddress(split.beneficiary.trim())) {
-        return `${label}split ${splitIndex + 1} needs a valid beneficiary address.`;
-      }
+      const recipient = splitRecipient(split, chainId);
+      if (typeof recipient === "string") return `${label}split ${splitIndex + 1} ${recipient}`;
       splitValues.push(percent);
     }
     const totalSplitPct = splitValues.reduce((total, value) => total + value, 0);
@@ -223,8 +251,7 @@ export function buildTierConfigs(
     }
     const splits = validSplits.map((split, splitIndex) => ({
       percent: splitPercents[splitIndex],
-      projectId: 0n,
-      beneficiary: split.beneficiary.trim() as Address,
+      ...(splitRecipient(split, chainId) as { projectId: bigint; beneficiary: Address }),
       preferAddToBalance: false,
       lockedUntil: 0,
       hook: zeroAddress,
