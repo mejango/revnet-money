@@ -362,6 +362,25 @@ describe("store section", () => {
     expect(storeState().items).toHaveLength(1);
   });
 
+  it("moves an item up and down the list", () => {
+    const form = validRevnetForm();
+    form.store.categories = [{ id: 1, name: "Shirts" }];
+    form.store.items = [
+      item({ name: "Hat" }),
+      item({ name: "Mug" }),
+      item({ name: "Tee", category: "1" }),
+    ];
+    renderClosed(form);
+    // The shop lists by category first, so an item stays within its own.
+    expect(screen.getByLabelText("Move item 2 down")).toBeDisabled();
+    expect(screen.getByLabelText("Move item 3 up")).toBeDisabled();
+    expect(screen.getByLabelText("Move item 1 up")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Move item 2 up"));
+    expect(storeState().items.map((entry) => entry.name)).toEqual(["Mug", "Hat", "Tee"]);
+    fireEvent.click(screen.getByLabelText("Move item 1 down"));
+    expect(storeState().items.map((entry) => entry.name)).toEqual(["Hat", "Mug", "Tee"]);
+  });
+
   it("adds and removes items", () => {
     renderStore(validRevnetForm());
     fireEvent.click(screen.getByText("+ Add an item"));

@@ -97,11 +97,20 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
     setStore({ items: store.items.filter((_, i) => i !== index) });
   };
 
+  const moveItem = (index: number, by: -1 | 1) => {
+    const items = [...store.items];
+    [items[index], items[index + by]] = [items[index + by], items[index]];
+    setStore({ items });
+  };
   // An item added and closed untouched was not meant.
   const closeItem = () => {
     const blank = (item: DraftItem) => JSON.stringify({ ...item, moreOpen: false });
     const item = editing === null ? undefined : storeRef.current.items[editing];
     if (editing !== null && item && blank(item) === blank(newDraftItem())) removeItem(editing);
+    // The shop lists items by category, then in the order they were added.
+    setStore({
+      items: [...storeRef.current.items].sort((a, b) => Number(a.category) - Number(b.category)),
+    });
     setEditing(null);
   };
   const editingItem = editing === null ? undefined : store.items[editing];
@@ -163,6 +172,24 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                   <div className="mb-1 flex items-center justify-between">
                     <div className="font-semibold">{item.name || `Item ${index + 1}`}</div>
                     <div className="flex">
+                      {store.items.length > 1
+                        ? ([-1, 1] as const).map((by) => (
+                            <Button
+                              key={by}
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              // The shop lists by category first, so an item moves within its own.
+                              disabled={
+                                disabled || store.items[index + by]?.category !== item.category
+                              }
+                              aria-label={`Move item ${index + 1} ${by < 0 ? "up" : "down"}`}
+                              onClick={() => moveItem(index, by)}
+                            >
+                              {by < 0 ? "↑" : "↓"}
+                            </Button>
+                          ))
+                        : null}
                       <Button
                         type="button"
                         variant="ghost"
