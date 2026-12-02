@@ -181,6 +181,14 @@ describe("store drafts", () => {
     form.store.collectionName = "Merch";
     form.store.categories = [{ id: 1, name: "Shirts" }];
     form.store.items = [item({ name: "Cap", price: "12", category: "1", uri: "ipfs://bafy-item" })];
+    const projectSplit = {
+      percent: "5",
+      kind: "project" as const,
+      projectId: "7",
+      beneficiary: "0x1111111111111111111111111111111111111111",
+      perChain: { 8453: "42" },
+    };
+    form.store.items[0].splits = [projectSplit];
     form.store.operatorCanMint = false;
 
     const restored = parseRevnetDraft(
@@ -188,6 +196,7 @@ describe("store drafts", () => {
     );
     expect(restored.store.pricing).toBe("USD");
     expect(restored.store.collectionName).toBe("Merch");
+    expect(restored.store.items[0].splits).toEqual([projectSplit]);
     expect(restored.store.categories).toEqual([{ id: 1, name: "Shirts" }]);
     expect(restored.store.operatorCanMint).toBe(false);
     expect(restored.store.items[0]).toMatchObject({

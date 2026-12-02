@@ -114,6 +114,35 @@ describe("the shared .jb file on revnet.money", () => {
     });
   });
 
+  it("carries shop item splits to wallets and projects, by chain, both ways", () => {
+    const values = form();
+    const wallet = "0x1111111111111111111111111111111111111111";
+    values.store.items[0].splits = [
+      { percent: "10", beneficiary: wallet, perChain: { 8453: wallet } },
+      {
+        percent: "5",
+        kind: "project",
+        projectId: "7",
+        beneficiary: wallet,
+        perChain: { 8453: "42" },
+      },
+    ];
+    const file = toJbDraft(values);
+    expect(file.shop.items[0].splits).toMatchObject([
+      { to: "address", share: "10", address: wallet, addressPerChain: { 8453: wallet } },
+      {
+        to: "project",
+        share: "5",
+        address: wallet,
+        projectId: "7",
+        projectIdPerChain: { 8453: "42" },
+      },
+    ]);
+    expect(readJbDraftFile(writeJbDraftFile(values)).store.items[0].splits).toEqual(
+      values.store.items[0].splits,
+    );
+  });
+
   it("reads back what it wrote", () => {
     const values = form();
     const back = readJbDraftFile(writeJbDraftFile(values));

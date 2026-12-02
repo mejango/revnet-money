@@ -118,11 +118,28 @@ function itemOut(item: DraftItem): JbDraftItem {
     reserveBeneficiary: item.reserveBeneficiary.trim(),
     category: Number(item.category) || 0,
     // The tier encoder always sends zero voting units, so the file states none.
-    splits: item.splits.map((row) => ({
-      ...emptyJbDraftSplit(),
-      share: num(row.percent),
-      address: row.beneficiary.trim(),
-    })),
+    splits: item.splits.map((row) => {
+      const perChain = Object.fromEntries(
+        Object.entries(row.perChain ?? {})
+          .filter(([chainId, value]) => Number(chainId) > 0 && value.trim())
+          .map(([chainId, value]) => [Number(chainId), value.trim().replace("#", "")]),
+      );
+      return row.kind === "project"
+        ? {
+            ...emptyJbDraftSplit(),
+            share: num(row.percent),
+            to: "project" as const,
+            address: row.beneficiary.trim(),
+            projectId: num((row.projectId ?? "").replace("#", "")),
+            projectIdPerChain: perChain,
+          }
+        : {
+            ...emptyJbDraftSplit(),
+            share: num(row.percent),
+            address: row.beneficiary.trim(),
+            addressPerChain: perChain,
+          };
+    }),
     allowOwnerMint: item.allowOwnerMint,
     // The collection gate is closed for good, so "pausable" is "cannot move".
     transfersPausable: item.nonTransferable,
@@ -273,10 +290,26 @@ function itemIn(item: JbDraftItem): Omit<DraftItem, "mediaFile" | "mediaPreview"
     discountPct: item.discountPercent,
     votingUnits: "",
     splits: item.splits.map((row) => {
-      if (row.to !== "address") refuse("a shop item split to a project or a hook");
-      if (hasEntries(row.addressPerChain)) refuse("a shop item split that differs by chain");
+      if (row.to !== "address" && row.to !== "project") refuse("a shop item split to a hook");
       if (row.lockedUntil > 0) refuse("a locked split");
-      return { percent: row.share, beneficiary: row.address };
+      if (row.to === "address") {
+        return {
+          percent: row.share,
+          beneficiary: row.address,
+          perChain: { ...row.addressPerChain },
+        };
+      }
+      if (row.addToBalance) refuse("a shop item split that adds to a project's balance");
+      if (hasEntries(row.addressPerChain)) {
+        refuse("a shop item split whose token beneficiary differs by chain");
+      }
+      return {
+        percent: row.share,
+        beneficiary: row.address,
+        kind: "project" as const,
+        projectId: row.projectId,
+        perChain: { ...row.projectIdPerChain },
+      };
     }),
     allowOwnerMint: item.allowOwnerMint,
     cantBeRemoved: item.cantBeRemoved,
