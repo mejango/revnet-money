@@ -185,8 +185,8 @@ describe("the shared .jb file on revnet.money", () => {
     expect(getStageCutFrequencySeconds(values.stages[0])).toBe(86_832);
     values.store = { ...values.store, collectionName: "", collectionSymbol: "" };
     expect(toJbDraft(values).shop).toMatchObject({
-      collectionName: `${values.name} Store`,
-      collectionSymbol: `${values.tokenSymbol}STORE`,
+      collectionName: `${values.name} Shop`,
+      collectionSymbol: `${values.tokenSymbol}SHOP`,
     });
   });
 

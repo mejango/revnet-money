@@ -91,7 +91,7 @@ const SECTIONS: readonly RevnetGuideSection[] = [
     points: [
       {
         key: "Limits",
-        text: "up to 32 stages, 16 chains, 64 store items, 2 MB. Media cannot travel inside JSON; item images arrive as already-pinned ipfs:// URIs.",
+        text: "up to 32 stages, 16 chains, 64 shop items, 2 MB. Media cannot travel inside JSON; item images arrive as already-pinned ipfs:// URIs.",
       },
       {
         key: "Skills",

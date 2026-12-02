@@ -61,8 +61,8 @@ describe("store encoding at launch", () => {
     form.store.items = [item({ price: "0.25", supply: "10" })];
     const config = tiered721(form);
 
-    expect(config.baseline721HookConfiguration.name).toBe("Safety Test Revnet Store");
-    expect(config.baseline721HookConfiguration.symbol).toBe("SAFESTORE");
+    expect(config.baseline721HookConfiguration.name).toBe("Safety Test Revnet Shop");
+    expect(config.baseline721HookConfiguration.symbol).toBe("SAFESHOP");
     expect(config.baseline721HookConfiguration.tiersConfig.decimals).toBe(18);
     const [tier] = config.baseline721HookConfiguration.tiersConfig.tiers;
     expect(tier.price).toBe(parseUnits("0.25", 18));
@@ -373,7 +373,7 @@ describe("store section", () => {
   it("keeps the operator's post-launch powers editable", () => {
     const form = validRevnetForm();
     renderStore(form);
-    fireEvent.click(screen.getByText(/Store settings/));
+    fireEvent.click(screen.getByText(/Shop settings/));
     fireEvent.click(screen.getByText("Create items for free"));
     expect(storeState().operatorCanMint).toBe(false);
   });
