@@ -31,8 +31,10 @@ function renderStore() {
   );
   const values = () =>
     JSON.parse(screen.getByTestId("values").textContent ?? "{}") as RevnetFormData;
+  // An item's fields live in its dialog, which renders outside the container.
+  fireEvent.click(screen.getByLabelText("Edit item 1"));
   const choose = (file: File) =>
-    fireEvent.change(view.container.querySelector('input[type="file"]')!, {
+    fireEvent.change(view.baseElement.querySelector('input[type="file"]')!, {
       target: { files: [file] },
     });
   return { values, choose };

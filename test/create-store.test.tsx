@@ -225,6 +225,13 @@ describe("store drafts", () => {
 
 describe("store section", () => {
   function renderStore(form: RevnetFormData) {
+    const view = renderClosed(form);
+    // An item's fields live in its dialog.
+    const edit = screen.queryByLabelText("Edit item 1");
+    if (edit) fireEvent.click(edit);
+    return view;
+  }
+  function renderClosed(form: RevnetFormData) {
     return render(
       <FormProvider
         initialValues={form}
@@ -341,6 +348,20 @@ describe("store section", () => {
     expect(() => tiered721(form)).toThrow("at least 2");
   });
 
+  it("shows a saved item as a summary and drops one closed untouched", () => {
+    const form = validRevnetForm();
+    form.store.items = [item({ name: "Hat", price: "1.5", supply: "2" })];
+    renderClosed(form);
+    expect(screen.getByText("Hat")).toBeInTheDocument();
+    expect(screen.getByText("1.5 ETH")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Item 1 name")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("+ Add an item"));
+    expect(screen.getByLabelText("Item 2 name")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Done"));
+    expect(storeState().items).toHaveLength(1);
+  });
+
   it("adds and removes items", () => {
     renderStore(validRevnetForm());
     fireEvent.click(screen.getByText("+ Add an item"));
@@ -349,7 +370,7 @@ describe("store section", () => {
     fireEvent.change(screen.getByLabelText("Item 1 name"), { target: { value: "Hat" } });
     expect(storeState().items[0].name).toBe("Hat");
 
-    fireEvent.click(screen.getByText("Remove"));
+    fireEvent.click(screen.getByLabelText("Remove item 1"));
     expect(storeState().items).toHaveLength(0);
   });
 

@@ -92,7 +92,8 @@ const routes = [
   // 571 -> 573: the description formatting buttons and preview. Measured 572.0.
   // 573 -> 574: hook and add-to-balance rows on shop item splits. Measured 573.5.
   // 574 -> 575: project, Market maker and custom hook rows on reserved splits. Measured 574.7.
-  { route: "/create", path: "/create", kib: 575 },
+  // 575 -> 576: the shop item dialog and its summary. Measured 575.1.
+  { route: "/create", path: "/create", kib: 576 },
   // Removing the credits UI regrouped shared chunks: all route JavaScript fell 3.7 KiB, while /[slug]
   // measures just over 596 KiB and /[slug]/extras 613.7 KiB. Round only those two up.
   // The cash out dialog reads its token from the chain's terminal (the SDK reader and the shared picker):
