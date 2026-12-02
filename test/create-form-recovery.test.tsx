@@ -104,7 +104,7 @@ async function importDraft(draft: unknown) {
   await screen.findByText(/Draft imported/u);
 }
 
-const controls = () => screen.getByRole("checkbox", { name: /enable limited operator controls/i });
+const controls = () => screen.getByRole("checkbox", { name: /give an operator limited controls/i });
 
 beforeEach(() => {
   window.localStorage.clear();

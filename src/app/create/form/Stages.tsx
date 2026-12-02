@@ -58,12 +58,13 @@ export function Stages({ disabled = false }: { disabled?: boolean }) {
   return (
     <>
       <div className="md:col-span-1">
-        <h2 className="mb-4 text-lg font-bold md:mb-2">3. Terms</h2>
+        <h2 className="mb-4 text-lg font-bold md:mb-2">3. Stages</h2>
         <p className="text-zinc-600 text-lg">
-          Set how many {revnetTokenSymbol} payments create and how much holders receive when they
-          cash out. These terms change automatically on the schedule you choose, in stages.
+          Set how many {revnetTokenSymbol} inbound payments issue, and how much holders receive when
+          cashing out. These terms change automatically in stages according to the schedule you
+          choose.
         </p>
-        <p className="text-zinc-600 text-lg mt-2">You cannot edit the stages after launch.</p>
+        <p className="text-zinc-600 text-lg mt-2">You cannot edit stages after launch.</p>
       </div>
       <FieldArray
         name="stages"

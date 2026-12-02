@@ -79,7 +79,7 @@ function operatorState(): RevnetFormData["operator"] {
 }
 
 function toggle() {
-  return screen.getByRole("checkbox", { name: /enable limited operator controls/i });
+  return screen.getByRole("checkbox", { name: /give an operator limited controls/i });
 }
 
 const SENDER = "0x4444444444444444444444444444444444444444";

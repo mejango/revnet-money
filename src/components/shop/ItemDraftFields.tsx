@@ -250,9 +250,7 @@ export function ItemDraftFields({
         <div className="mt-4 space-y-5 border-t border-zinc-200 pt-4">
           <div>
             <Label className="text-xs">Category</Label>
-            <p className="mt-1 text-xs text-zinc-500">
-              Group this item with others in the collection.
-            </p>
+            <p className="mt-1 text-xs text-zinc-500">Group items in your shop.</p>
             <select
               aria-label={`Item ${index + 1} category`}
               value={item.category}
@@ -436,8 +434,8 @@ export function ItemDraftFields({
                 [
                   {
                     key: "allowOwnerMint" as const,
-                    title: "Revnet operator can mint for free",
-                    description: "The revnet operator can mint this item without paying.",
+                    title: "Operator can take this item for free",
+                    description: "The operator can take copies of this item without paying.",
                     disabled: !!limits.noNewTiersWithOwnerMinting,
                   },
                   {
@@ -445,7 +443,7 @@ export function ItemDraftFields({
                     title: "Non-transferable",
                     description:
                       limits.transferabilityFixed === true
-                        ? "This item can never move between wallets. Minting and burning remain available."
+                        ? "This item can never move between wallets."
                         : limits.transferabilityFixed === false
                           ? "This legacy revnet has stage-controlled transfers, so it cannot guarantee a permanently non-transferable item."
                           : "The revnet's fixed transfer policy could not be verified, so non-transferable items are unavailable right now.",
@@ -460,7 +458,8 @@ export function ItemDraftFields({
                   {
                     key: "allowCredits" as const,
                     title: "Allow credit purchases",
-                    description: "Buyers can spend leftover pay credits on this item.",
+                    description:
+                      "When someone pays into the revnet without buying from the shop, they get shop credits. Allow buyers to spend shop credits on this item.",
                     disabled: false,
                   },
                   {

@@ -117,8 +117,6 @@ export function DeployRevnetForm({
   );
 }
 
-const draftButtonClassName =
-  "rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50";
 /** The quiet pills that move a draft in and out of a file. */
 const draftPillClassName =
   "inline-flex min-h-[28px] items-center gap-1 border border-zinc-300 px-3 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50";
@@ -223,18 +221,11 @@ function DraftControls({
         >
           <span aria-hidden>↓</span> Export
         </button>
-        <span className="text-xs text-zinc-500">Your draft saves as you go.</span>
-      </div>
-      {offer && !disabled ? (
-        <div className="mt-2 flex flex-col items-start gap-2">
-          <p className="max-w-sm text-xs text-zinc-600">
-            Draft saved in this browser
-            {offer.savedAt ? ` on ${formatShortDateTime(offer.savedAt)}` : ""}.
-          </p>
-          <div className="flex gap-2">
+        {offer && !disabled ? (
+          <>
             <button
               type="button"
-              className={draftButtonClassName}
+              className={draftPillClassName}
               onClick={() => {
                 // Read again: a start can pass while this offer sits open.
                 const draft = readBrowserDraft() ?? offer;
@@ -249,7 +240,7 @@ function DraftControls({
             </button>
             <button
               type="button"
-              className={draftButtonClassName}
+              className={draftPillClassName}
               onClick={() => {
                 clearBrowserDraft();
                 setOffer(undefined);
@@ -257,9 +248,14 @@ function DraftControls({
             >
               Discard draft
             </button>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+        <span className="text-xs text-zinc-500">
+          {offer && !disabled
+            ? `Draft saved in this browser${offer.savedAt ? ` on ${formatShortDateTime(offer.savedAt)}` : ""}.`
+            : "Your draft saves as you go."}
+        </span>
+      </div>
       {status ? <p className="max-w-sm text-xs text-zinc-600">{status}</p> : null}
     </div>
   );

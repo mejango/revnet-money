@@ -102,10 +102,10 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
   return (
     <>
       <div className="md:col-span-1">
-        <h2 className="mb-4 text-lg font-bold md:mb-2">4. Store</h2>
+        <h2 className="mb-4 text-lg font-bold md:mb-2">4. Shop</h2>
         <p className="text-lg text-zinc-600">
-          Sell things right from your revnet. Each sale pays the revnet, and the buyer gets the item
-          plus {revnetTokenSymbol}.
+          Sell things from your revnet. Each sale pays the revnet, and the buyer gets the purchased
+          items plus {revnetTokenSymbol}.
         </p>
         <p className="mt-2 text-lg text-zinc-600">
           An operator can add items later if you allow it below.
@@ -114,9 +114,7 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
       <div className="mt-6 md:col-span-2 md:mt-0">
         <div>
           <Label className="text-xs">Pricing currency</Label>
-          <p className="mt-1 text-xs text-zinc-500">
-            What items are priced in — buyers can still pay with anything the revnet accepts.
-          </p>
+          <p className="mt-1 text-xs text-zinc-500">The currency your shop items are priced in.</p>
           <Select
             value={store.pricing}
             onValueChange={(value) => setStore({ pricing: value as typeof store.pricing })}
@@ -233,7 +231,7 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                     [
                       "preventOverspending",
                       "Require exact payment",
-                      "Buyers must pay exactly the item price — no overpaying for extra credit.",
+                      "Buyers must pay exactly the item price, they can't contribute extra to the revnet's balance.",
                     ],
                     [
                       "noNewTiersWithReserves",
@@ -247,8 +245,8 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                     ],
                     [
                       "noNewTiersWithOwnerMinting",
-                      "Lock free item creation after launch",
-                      "Items added later can never be created for free.",
+                      "Lock operator taking copies after launch",
+                      "Items added later can never let the operator take copies for free.",
                     ],
                   ] as const
                 ).map(([key, title, blurb]) => (
