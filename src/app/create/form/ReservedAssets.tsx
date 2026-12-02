@@ -153,7 +153,7 @@ export function ReserveAssetFields({ disabled = false }: { disabled?: boolean })
             <div className="mt-3 max-w-xl border border-pink-200 bg-pink-50 p-3 text-sm text-zinc-700">
               The reserve will hold the ETH and USDC people pay in. Holders can cash out for either,
               subject to the available balance. You cannot trade one reserve token for the other to
-              change the mix. New token and store prices can use ETH or USD. A shared ETH/USD price
+              change the mix. New token and shop prices can use ETH or USD. A shared ETH/USD price
               feed supplies the exchange rate.
             </div>
           ) : null}
@@ -198,7 +198,7 @@ export function ReserveAssetFields({ disabled = false }: { disabled?: boolean })
             </p>
           ) : null}
           <p className="mt-3 text-sm text-zinc-600">
-            Choosing a custom token makes it the only accepted token. New token and store prices use{" "}
+            Choosing a custom token makes it the only accepted token. New token and shop prices use{" "}
             {verified ? customReserveAsset.symbol : "that token"}, with no ETH or USD conversion. It
             must follow the standard token interface, ERC-20, and have the same address, symbol, and
             number of decimal places on every selected chain.
