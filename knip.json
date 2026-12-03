@@ -3,7 +3,6 @@
   "entry": ["src/vendor/HeartbeatWorker.js", "vitest.live.config.ts"],
   "ignore": ["src/app/**/*.browsertest.tsx"],
   "ignoreDependencies": [
-    "@getpara/core-sdk",
     "@coinbase/wallet-sdk",
     "@safe-global/safe-apps-provider",
     "@safe-global/safe-apps-sdk",

@@ -2,12 +2,8 @@ const BUILD_VALUES = {
   NEXT_PUBLIC_SITE_URL: "url",
   NEXT_PUBLIC_BENDYSTRAW_URL: "url",
   NEXT_PUBLIC_TESTNET_BENDYSTRAW_URL: "url",
-  NEXT_PUBLIC_PARA_API_KEY: "para-key",
-  NEXT_PUBLIC_PARA_ENV: "para-env",
   NEXT_PUBLIC_VERSION: "revision",
 };
-
-const PRODUCTION_SITE_ORIGIN = "https://revnet.money";
 
 function validUrl(value) {
   try {
@@ -27,14 +23,8 @@ function validate(name, kind) {
   if (kind === "url" && !validUrl(value)) {
     return `${name} must use HTTPS (HTTP is allowed only for loopback development)`;
   }
-  if (kind === "para-key" && value.length < 8) {
-    return `${name} must be at least 8 characters`;
-  }
   if (kind === "revision" && value.length < 7) {
     return `${name} must be at least 7 characters`;
-  }
-  if (kind === "para-env" && !["DEV", "SANDBOX", "BETA", "PROD"].includes(value)) {
-    return `${name} must be DEV, SANDBOX, BETA, or PROD`;
   }
   return null;
 }
@@ -55,14 +45,6 @@ if (phase === "build") {
   const markeeBoard = process.env.NEXT_PUBLIC_MARKEE_RENT_BOARD_ADDRESS?.trim();
   if (markeeBoard && (!/^0x[0-9a-fA-F]{40}$/.test(markeeBoard) || /^0x0{40}$/i.test(markeeBoard))) {
     errors.push("NEXT_PUBLIC_MARKEE_RENT_BOARD_ADDRESS must be a nonzero Base contract address");
-  }
-  try {
-    const siteOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").origin;
-    if (siteOrigin === PRODUCTION_SITE_ORIGIN && process.env.NEXT_PUBLIC_PARA_ENV !== "PROD") {
-      errors.push("NEXT_PUBLIC_PARA_ENV must be PROD for the production Revnet origin");
-    }
-  } catch {
-    // The ordinary URL validator above reports the malformed or absent value.
   }
 }
 

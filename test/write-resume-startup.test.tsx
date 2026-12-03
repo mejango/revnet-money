@@ -39,7 +39,6 @@ vi.mock("@/components/HeldRowFollowers", () => ({
 }));
 vi.mock("@/lib/browserEnvironment", () => ({
   IS_DETERMINISTIC_BROWSER: false,
-  PARA_EMBEDDED_WALLET_ENABLED: false,
 }));
 vi.mock("wagmi", () => ({
   useAccount: () => ({ isConnected: false }),

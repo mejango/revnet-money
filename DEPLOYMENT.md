@@ -47,15 +47,9 @@ Build-time values are compiled into JavaScript and are public:
   and origin validation.
 - `NEXT_PUBLIC_BENDYSTRAW_URL` and
   `NEXT_PUBLIC_TESTNET_BENDYSTRAW_URL`: indexed contract-derived views.
-- `NEXT_PUBLIC_PARA_API_KEY`: public Para application key.
 - `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`: optional; a WalletConnect Cloud
   project id. Empty hides the WalletConnect option — the relay rejects
   unregistered ids, so a connector without one always fails.
-- `NEXT_PUBLIC_PARA_ONRAMP_PROVIDER`: optional; which Para on-ramp provider the
-  headless "Get ETH" call bills through (`STRIPE` default, or `MOONPAY`, `RAMP`,
-  `CDP`, `MERCURYO`). It must be enabled in the Para dashboard to work.
-- `NEXT_PUBLIC_PARA_ENV`: one of `DEV`, `SANDBOX`, `BETA`, or `PROD`; use
-  `PROD` for the production application.
 - `NEXT_PUBLIC_VERSION`: optional non-Railway build override for the immutable
   Git commit SHA reported by `/api/healthz`; Railway derives it automatically.
 
@@ -109,9 +103,6 @@ docker build \
   --build-arg NEXT_PUBLIC_SITE_URL \
   --build-arg NEXT_PUBLIC_BENDYSTRAW_URL \
   --build-arg NEXT_PUBLIC_TESTNET_BENDYSTRAW_URL \
-  --build-arg NEXT_PUBLIC_PARA_API_KEY \
-  --build-arg NEXT_PUBLIC_PARA_ENV \
-  --build-arg NEXT_PUBLIC_PARA_ONRAMP_PROVIDER \
   --build-arg NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID \
   --build-arg NEXT_PUBLIC_VERSION \
   --tag revnet-money:local .

@@ -9,8 +9,6 @@ const buildNames = [
 const baseEnvironment = {
   ...process.env,
   ...Object.fromEntries(buildNames.map((name) => [name, "https://service.example"])),
-  NEXT_PUBLIC_PARA_API_KEY: "public-para-key",
-  NEXT_PUBLIC_PARA_ENV: "PROD",
   NEXT_PUBLIC_VERSION: "development",
 };
 
@@ -43,31 +41,6 @@ expectStatus(
   run("build", { NEXT_PUBLIC_BENDYSTRAW_URL: "http://bendystraw.example" }),
   1,
 );
-expectStatus("invalid Para environment", run("build", { NEXT_PUBLIC_PARA_ENV: "STAGING" }), 1);
-expectStatus(
-  "production origin with production Para",
-  run("build", {
-    NEXT_PUBLIC_SITE_URL: "https://revnet.money",
-    NEXT_PUBLIC_PARA_ENV: "PROD",
-  }),
-  0,
-);
-expectStatus(
-  "production origin with non-production Para",
-  run("build", {
-    NEXT_PUBLIC_SITE_URL: "https://revnet.money",
-    NEXT_PUBLIC_PARA_ENV: "BETA",
-  }),
-  1,
-);
-expectStatus(
-  "loopback development with beta Para",
-  run("build", {
-    NEXT_PUBLIC_SITE_URL: "http://localhost:3002",
-    NEXT_PUBLIC_PARA_ENV: "BETA",
-  }),
-  0,
-);
 expectStatus(
   "deployment with deterministic wallet mode",
   run("build", { NEXT_PUBLIC_DETERMINISTIC_BROWSER: "true" }),
@@ -94,4 +67,4 @@ for (const address of ["0x", "team.rev.eth", "0x00000000000000000000000000000000
   );
 }
 
-console.log("Environment validation fixtures passed (HTTPS, Para, and no runtime secrets).");
+console.log("Environment validation fixtures passed (HTTPS and no runtime secrets).");

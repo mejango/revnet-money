@@ -3,10 +3,8 @@
 import dynamic from "next/dynamic";
 
 import { chainDisplayName, chainSortIndex } from "@/app/constants";
-import { useOnRamp } from "@/components/GetFunds";
 import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOpenedOnce } from "@/hooks/useOpenedOnce";
 import { signPayAuthorization, useReviewedAction } from "@/hooks/useReviewedAction";
@@ -37,12 +35,11 @@ import {
   V6PayMode,
 } from "@/lib/v6/pay";
 import { heldLineOf } from "@/lib/write-hold";
-import { useParaAuth } from "@/providers/ParaAuthContext";
+import { useRequestSignIn } from "@/providers/SignInContext";
 import {
   JBChainId,
   JBCoreContracts,
   jbMultiTerminalAbi,
-  jbPricesAbi,
   jbRouterTerminalRegistryAbi,
   jbV6ContractAddress,
 } from "@bananapus/nana-sdk-core";
@@ -82,14 +79,7 @@ import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { useShopCart } from "../ShopCartContext";
 import { MemoCount } from "./MemoCount";
-import {
-  buyableAsset,
-  defaultsToDollars,
-  payButtonAction,
-  payPanelLayoutClasses,
-  pickedTokenIndex,
-  tokensForDollars,
-} from "./payCardLayout";
+import { payPanelLayoutClasses, pickedTokenIndex } from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
 import { TextSelect } from "./TextSelect";
@@ -127,7 +117,6 @@ function payChainName(chainId: JBChainId): string {
  * sends.
  */
 /** Sentinel for the token menu's buy entry; never a token index. */
-const BUY_OPTION = "buy";
 
 const SAFE_APPROVAL_DONE = "Your Safe approved the token. Review the payment again to send it.";
 
@@ -229,13 +218,9 @@ export function V6PayCard() {
   // auto-defaults to the project's accounting token (list[0]) so an ETH/USDC
   // router option never shadows a USDC/ETH project's real token.
   const [tokenTouched, setTokenTouched] = useState(false);
-  /** "$" is picked in the token menu: the payer has dollars, not the token this project takes.
-   *  Nothing is bought until they press Pay — the amount is theirs to type first. */
-  const [payWithDollars, setPayWithDollars] = useState(false);
   /** The payer pressed Try again on a failed quote; a background refetch is not a retry. */
   // The quote the payer asked to read again; another amount's quote shows its own state.
   const [retriedQuote, setRetriedQuote] = useState<unknown>(null);
-  const [buyExplainerOpen, setBuyExplainerOpen] = useState(false);
   // The (address+route) identity of the user's pick, so a background refetch or
   // chain switch remaps the index to the same token rather than clobbering it.
   const selectedKeyRef = useRef<string | null>(null);
@@ -325,8 +310,6 @@ export function V6PayCard() {
     [cart.items, chainId, shop],
   );
   const cartCount = chainCartItems.reduce((sum, i) => sum + i.quantity, 0);
-  // Dollars are what the amount means only while nothing in a cart sets it in tokens.
-  const amountIsDollars = payWithDollars && cartCount === 0;
   const otherChainCart = useMemo(() => {
     const counts = new Map<number, number>();
     for (const item of cart.items) {
@@ -339,8 +322,8 @@ export function V6PayCard() {
     })[0];
   }, [cart.items, chainId, chainOptions]);
 
-  // The digits on screen stop meaning what they meant when their unit changes or the cart that
-  // set them empties. A cart that remains sets its own total below.
+  // The digits on screen stop meaning what they meant when the cart that set them empties.
+  // A cart that remains sets its own total below.
   const previousCartCount = useRef(cartCount);
   useEffect(() => {
     const hadItems = previousCartCount.current > 0;
@@ -350,12 +333,6 @@ export function V6PayCard() {
       setDebouncedAmount("");
     }
   }, [cartCount]);
-  useEffect(() => {
-    if (cartCount > 0) return;
-    setAmount("");
-    setDebouncedAmount("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payWithDollars]);
 
   // Clamp stale cart quantities against live per-chain supply; drop dead tiers.
   useEffect(() => {
@@ -516,12 +493,7 @@ export function V6PayCard() {
       address ?? zeroAddress,
       slippageBps ?? null,
     ],
-    enabled:
-      !!publicClient &&
-      !!selected &&
-      mode === "pay" &&
-      !amountIsDollars &&
-      (amountRaw > 0n || cartCount > 0),
+    enabled: !!publicClient && !!selected && mode === "pay" && (amountRaw > 0n || cartCount > 0),
     // A different amount's quote is a dimmed hint; another token's or chain's is no hint at all.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === chainId &&
@@ -589,53 +561,7 @@ export function V6PayCard() {
   // The preview is an estimate; the minimum is what the terminal enforces.
   const previewIsEstimate = !!preview && preview.minReturned < preview.beneficiaryTokenCount;
 
-  // ---- What typed dollars would buy ----
-  // Display only, and kept out of the query above: nothing sends this quote. Paying with dollars
-  // buys the token first, and the payment after that gets its own quote and review.
-  const { data: tokensPerDollar, isLoading: dollarPriceLoading } = useQuery({
-    queryKey: ["v6PayTokensPerDollar", chainId, projectId.toString(), selected?.currency],
-    enabled: !!publicClient && !!selected && amountIsDollars && mode === "pay" && amountRaw > 0n,
-    staleTime: 60_000,
-    retry: 1,
-    queryFn: () =>
-      (publicClient as PublicClient).readContract({
-        address: jbV6ContractAddress[JBCoreContracts.JBPrices][chainId],
-        abi: jbPricesAbi,
-        functionName: "pricePerUnitOf",
-        args: [projectId, BigInt(selected!.currency), BigInt(BASE_CURRENCY_USD), BigInt(decimals)],
-      }),
-  });
-  const dollarsInToken =
-    amountIsDollars && tokensPerDollar ? tokensForDollars(debouncedAmount, tokensPerDollar) : 0n;
-  const { data: dollarQuote, isFetching: dollarQuoteLoading } = useQuery({
-    queryKey: [
-      "v6PayDollarQuote",
-      chainId,
-      surface?.terminals?.join(",") ?? null,
-      projectId.toString(),
-      selected ? payTokenKey(selected) : "",
-      dollarsInToken.toString(),
-      address ?? zeroAddress,
-    ],
-    enabled: !!publicClient && !!selected && mode === "pay" && dollarsInToken > 0n,
-    retry: false,
-    queryFn: async () => {
-      const route = await resolveBestV6PayRoute({
-        attachedTerminals: surface?.terminals,
-        client: publicClient as PublicClient,
-        chainId,
-        projectId,
-        token: selected!.token,
-        amount: dollarsInToken,
-        beneficiary: address ?? zeroAddress,
-      });
-      return route?.preview ?? null;
-    },
-  });
-
   // ---- Wallet balance ----
-  // Every accepted token, not only the selected one: whether this wallet can pay AT ALL is what
-  // decides the default choice below, and one token's balance cannot answer that.
   const balanceToken = useMemo<Token[]>(
     () =>
       tokens.map((token) => ({
@@ -647,14 +573,6 @@ export function V6PayCard() {
     [tokens],
   );
   const { balances, isLoading: balancesLoading } = useTokenBalances(balanceToken, chainId);
-  const buyableLabel = buyableAsset({
-    accepted: tokens.map((token) => token.symbol),
-    preferred: selected?.symbol,
-  });
-  const holdsNothing = defaultsToDollars({
-    isConnected,
-    balances: balanceToken.map((token) => balances.get(token.address)),
-  });
   // Undefined while unread or when the read failed: never a zero balance.
   const walletBalance = selected ? balances.get(selected.token) : undefined;
   const insufficientBalance =
@@ -664,26 +582,7 @@ export function V6PayCard() {
     amountRaw > 0n &&
     amountRaw > walletBalance;
 
-  // A wallet with nothing in it cannot pay in any of these tokens, so the menu opens on "$"
-  // rather than on a token the payer would have to go and acquire first. Their own choice wins
-  // the moment they make one.
-  // Offered from inside the token menu: buying the token is a way of getting
-  // one, so it belongs where the token is chosen.
-  const { requestSignIn } = useParaAuth();
-
-  const onRamp = useOnRamp({
-    symbol: selected?.symbol ?? "",
-    chainId,
-    needed: amountRaw,
-    balance: walletBalance,
-    decimals: selected?.decimals,
-  });
-
-  // Never dollars where they cannot buy anything: Pay would open a purchase that does nothing.
-  useEffect(() => {
-    if (selected && !onRamp.supported) setPayWithDollars(false);
-    else if (!tokenTouched) setPayWithDollars(holdsNothing);
-  }, [holdsNothing, tokenTouched, onRamp.supported, selected]);
+  const requestSignIn = useRequestSignIn();
 
   // Add-to-balance has no on-chain minimum-output field, so a router swap
   // can't be bounded — refuse it; only direct tokens top up.
@@ -1174,12 +1073,8 @@ export function V6PayCard() {
     fullMetadataLoading ||
     notStarted ||
     surfaceError ||
-    // Paying in dollars is a purchase, not a send: it needs an amount and nothing else. The
-    // checks below are about a token this payer does not hold yet.
-    (isConnected && payWithDollars && amountRaw <= 0n) ||
     (isConnected && !pairVerified) ||
     (isConnected &&
-      !payWithDollars &&
       (!selected ||
         addBalanceViaRouter ||
         insufficientBalance ||
@@ -1203,8 +1098,6 @@ export function V6PayCard() {
     !notStarted &&
     !surfaceError &&
     !surface?.pausePay &&
-    // Buying ETH with dollars comes first; this payment's quote is not what Pay does yet.
-    !payWithDollars &&
     !insufficientBalance;
 
   const hasShopStrip = Boolean(shop && shop.tiers.length > 0 && mode === "pay");
@@ -1214,21 +1107,13 @@ export function V6PayCard() {
   });
   const showPayReceipt =
     mode === "pay" &&
-    (amountIsDollars
-      ? dollarPriceLoading ||
-        dollarQuoteLoading ||
-        (dollarsInToken > 0n && !!dollarQuote && dollarQuote.beneficiaryTokenCount > 0n)
-      : cartCount > 0 ||
-        (amountRaw > 0n &&
-          !previewError &&
-          (previewLoading || (!!preview && preview.beneficiaryTokenCount > 0n))));
+    (cartCount > 0 ||
+      (amountRaw > 0n &&
+        !previewError &&
+        (previewLoading || (!!preview && preview.beneficiaryTokenCount > 0n))));
   // What the receipt reads, and whether it still answers what is typed.
-  const receipt = amountIsDollars ? dollarQuote : preview;
-  const receiptPending =
-    amount !== debouncedAmount ||
-    (amountIsDollars
-      ? dollarPriceLoading || dollarQuoteLoading
-      : previewLoading || previewIsPrevious);
+  const receipt = preview;
+  const receiptPending = amount !== debouncedAmount || previewLoading || previewIsPrevious;
   const receiptPendingClass = receiptPending ? "opacity-40" : "";
 
   return (
@@ -1313,37 +1198,21 @@ export function V6PayCard() {
               <input
                 type="text"
                 inputMode="decimal"
-                // Dollars are shown with their sign and stored without it: everything
-                // downstream — the preview, the amount sent to the provider — parses a number.
-                value={amountIsDollars && amount ? `$${amount}` : amount}
-                onChange={(e) => setAmount(e.target.value.replace(/^\$/, ""))}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
                 disabled={busy}
-                placeholder={amountIsDollars ? "$0.00" : "0.00"}
+                placeholder="0.00"
                 aria-label="Amount"
                 className="col-start-1 row-start-2 min-h-11 border-0 bg-transparent pl-0 pr-3 pt-1 pb-0 text-zinc-900 text-2xl w-full placeholder:text-zinc-400 focus:ring-0 focus:outline-none sm:leading-6 disabled:opacity-60"
               />
-              {tokens.length > 1 || onRamp.supported ? (
+              {tokens.length > 1 ? (
                 // Valued by INDEX, not address — a token can appear direct and
                 // via-router, so the option stays in lock-step with the selection.
                 <TextSelect
-                  value={
-                    payWithDollars ? BUY_OPTION : String(Math.min(tokenIndex, tokens.length - 1))
-                  }
+                  value={String(Math.min(tokenIndex, tokens.length - 1))}
                   onChange={(value) => {
                     setTokenTouched(true);
                     setDroppedToken(null);
-                    if (value === BUY_OPTION) {
-                      // Selecting dollars buys nothing yet. The payer types what they want to
-                      // spend first, and Pay explains the swap they are about to make.
-                      // The token being bought stays picked, or the token effect undoes this.
-                      if (selected) {
-                        selectedKeyRef.current = payTokenKey(selected);
-                        selectedSymbolRef.current = selected.symbol;
-                      }
-                      setPayWithDollars(true);
-                      return;
-                    }
-                    setPayWithDollars(false);
                     const i = Number(value);
                     setTokenIndex(i);
                     const picked = tokens[i];
@@ -1357,23 +1226,11 @@ export function V6PayCard() {
                   ariaLabel="Payment token"
                   className="relative col-start-2 row-start-2 inline-flex shrink-0 justify-self-end self-center items-center gap-1"
                   labelClassName="text-right select-none text-lg text-zinc-900"
-                  options={[
-                    ...tokens.map((t, i) => ({
-                      value: String(i),
-                      label: t.symbol,
-                      disabled: cartCount > 0 && !shopRoutes?.[payTokenKey(t)]?.supported,
-                    })),
-                    // Names both rails without promising to pick one: Para's
-                    // on-ramp takes no payment method, so the provider's own
-                    // window asks. Saying both is still worth it — bank
-                    // transfers authorise far more often than cards, and
-                    // nobody reaches for one they did not know was offered.
-                    // Names both rails without promising to pick one: Para's on-ramp takes no
-                    // payment method, so the provider's own window asks. Saying both is still
-                    // worth it — bank transfers authorise far more often than cards, and
-                    // nobody reaches for one they did not know was offered.
-                    ...(onRamp.supported ? [{ value: BUY_OPTION, label: "Card or bank" }] : []),
-                  ]}
+                  options={tokens.map((t, i) => ({
+                    value: String(i),
+                    label: t.symbol,
+                    disabled: cartCount > 0 && !shopRoutes?.[payTokenKey(t)]?.supported,
+                  }))}
                 />
               ) : (
                 <span className="col-start-2 row-start-2 justify-self-end self-center text-right select-none text-lg">
@@ -1382,14 +1239,8 @@ export function V6PayCard() {
               )}
               {/* Sits under the token it describes. Already computed for the
                   insufficient-funds notice; showing it is what makes that
-                  notice predictable rather than a surprise at submit time.
-
-                  Not while paying by card: that is a balance in a token this payer is not
-                  spending, on a row that is about to buy some. */}
-              {selected &&
-              isConnected &&
-              !payWithDollars &&
-              (walletBalance !== undefined || !balancesLoading) ? (
+                  notice predictable rather than a surprise at submit time. */}
+              {selected && isConnected && (walletBalance !== undefined || !balancesLoading) ? (
                 <div className="col-start-2 row-start-3 -mt-0.5 flex flex-col items-end justify-self-end pb-1.5 pr-[18px]">
                   <span className="whitespace-nowrap text-xs text-zinc-600">
                     {walletBalance === undefined
@@ -1404,7 +1255,7 @@ export function V6PayCard() {
             {showPayReceipt ? (
               <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2.5">
                 <p className="text-sm text-zinc-500">
-                  {previewIsEstimate || amountIsDollars ? "You get about" : "You get"}
+                  {previewIsEstimate ? "You get about" : "You get"}
                 </p>
                 {receipt && receipt.beneficiaryTokenCount > 0n ? (
                   <p
@@ -1421,11 +1272,7 @@ export function V6PayCard() {
                     aria-label="Calculating token return"
                   />
                 ) : null}
-                {amountIsDollars ? (
-                  <p className={`text-xs text-zinc-500 ${receiptPendingClass}`}>
-                    Before card or bank fees
-                  </p>
-                ) : previewIsEstimate ? (
+                {previewIsEstimate ? (
                   <p className={`text-xs text-zinc-500 ${receiptPendingClass}`}>
                     At least {formatPayAmount(preview.minReturned, 18)} {projectTokenLabel}
                   </p>
@@ -1553,7 +1400,6 @@ export function V6PayCard() {
             ) : null}
 
             {mode === "pay" &&
-            !amountIsDollars &&
             previewFailure instanceof PaySwapQuoteFailedError &&
             (amountRaw > 0n || cartCount > 0) ? (
               <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-zinc-600">
@@ -1580,10 +1426,7 @@ export function V6PayCard() {
                   </>
                 )}
               </p>
-            ) : mode === "pay" &&
-              !amountIsDollars &&
-              previewError &&
-              (amountRaw > 0n || cartCount > 0) ? (
+            ) : mode === "pay" && previewError && (amountRaw > 0n || cartCount > 0) ? (
               <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-red-600">
                 Couldn&apos;t check what you will receive. Try again once the preview loads.
               </p>
@@ -1649,13 +1492,7 @@ export function V6PayCard() {
               // Load the confirmation dialog on intent, so Pay opens it without waiting.
               onPointerEnter={() => void loadPayConfirm()}
               onFocus={() => void loadPayConfirm()}
-              onClick={
-                {
-                  signIn: requestSignIn,
-                  buyFirst: () => setBuyExplainerOpen(true),
-                  confirm: openConfirm,
-                }[payButtonAction({ isConnected, payWithDollars })]
-              }
+              onClick={isConnected ? openConfirm : requestSignIn}
               className="h-14 w-full bg-teal-500 text-melon-950 hover:bg-teal-600"
             >
               {notStarted ? "Soon" : !isConnected ? "Sign in" : mode === "pay" ? "Pay" : "Add"}
@@ -1665,9 +1502,7 @@ export function V6PayCard() {
       </div>
 
       {/* Notices */}
-      {/* Not while paying by card: the shortfall is in a token this payer is not spending, and
-          buying it is the very thing the button now offers. */}
-      {insufficientBalance && selected && !payWithDollars ? (
+      {insufficientBalance && selected ? (
         <p className="mt-2 text-xs text-red-600">
           You don&apos;t have enough {selected.symbol} on {chainDisplayName(chainId)}.
         </p>
@@ -1724,43 +1559,6 @@ export function V6PayCard() {
           This token can&apos;t be added to the balance. Pick another, or use Pay.
         </p>
       ) : null}
-
-      {/* What "$" costs, said where it is spent. A payer who picked dollars is one step from a
-          purchase they did not ask for, so the swap is named before it starts rather than
-          explained by the provider's window appearing. */}
-      <Dialog open={buyExplainerOpen} onOpenChange={setBuyExplainerOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>First, buy {buyableLabel}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm leading-relaxed text-zinc-600">
-            {/* One string, not JSX text around an expression: a line break after `{asset}`
-                swallows the space that follows it, which is how this shipped as "USDCin". */}
-            {`This project accepts ${buyableLabel}. Buy some with your card or bank, then return here to pay.`}
-          </p>
-          <div className="mt-4 flex justify-end">
-            <Button
-              type="button"
-              onClick={() => {
-                setBuyExplainerOpen(false);
-                // A window, not the frame this once used. Para's portal frames fine, but the
-                // provider it nests inside itself does not: buy.moonpay.com answers a framed
-                // request with "refused to connect", because MoonPay only permits embedding
-                // from origins registered against the merchant key — and that key is Para's.
-                //
-                // Everything needed to embed it is still here and tested (`display: "embed"`,
-                // `recordOnRampPurchase`). Ask Para to allowlist this origin on their MoonPay
-                // key and this call is one argument from being a frame again.
-                onRamp.buy(
-                  amountIsDollars ? { fiatQuantity: amount.trim() || undefined } : undefined,
-                );
-              }}
-            >
-              Buy {buyableLabel}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {confirmMounted ? (
         <V6PayConfirmDialog
