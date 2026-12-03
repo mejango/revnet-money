@@ -47,6 +47,9 @@ describe("reserved-token split recipients", () => {
     expect(stageSplitRecipient(project, 8453).projectId).toBe(42n);
     expect(splitRowError({ ...project, projectId: "0" })).toMatch(/project ID/u);
     expect(splitRowError({ ...project, defaultBeneficiary: "" })).toMatch(/required/u);
+    expect(() => stageSplitRecipient({ ...project, defaultBeneficiary: zeroAddress }, 1)).toThrow(
+      /nonzero address/u,
+    );
   });
 
   it("encodes the Market maker as the chain's LP split hook, and refuses a chain without one", () => {
@@ -67,6 +70,7 @@ describe("reserved-token split recipients", () => {
       hook: HOOK,
     });
     expect(splitRowError({ ...custom, hookAddress: "0x12" })).toMatch(/hook/u);
+    expect(() => stageSplitRecipient({ ...custom, hookAddress: zeroAddress }, 1)).toThrow(/hook/u);
     expect(stageSplitHooks([{ splits: [project, market, custom] }])).toEqual([HOOK]);
   });
 
@@ -131,5 +135,86 @@ describe("split recipients added after launch", () => {
         defaultBeneficiary: WALLET,
       },
     );
+  });
+});
+
+describe("per-chain caller recipients", () => {
+  it.each([true, false])(
+    "preserves the default and each v2 and browser override (caller default %s)",
+    (callerDefault) => {
+      const form = validRevnetForm();
+      form.chainIds = [1, 8453];
+      form.operator = [];
+      for (const stage of form.stages) stage.autoIssuance = [];
+      form.stages[0].splits = [
+        {
+          percentage: "100",
+          ...(callerDefault ? { kind: "caller" as const } : {}),
+          defaultBeneficiary: callerDefault ? "" : WALLET,
+          beneficiary: [
+            {
+              chainId: 8453,
+              address: callerDefault ? WALLET : "",
+              ...(!callerDefault ? { caller: true as const } : {}),
+            },
+          ],
+        },
+      ];
+      const check = (decoded: SplitDraft) => {
+        expect(splitRowError(decoded)).toBeNull();
+        expect(stageSplitRecipient(decoded, 1).beneficiary).toBe(
+          callerDefault ? zeroAddress : WALLET,
+        );
+        expect(stageSplitRecipient(decoded, 8453).beneficiary).toBe(
+          callerDefault ? WALLET : zeroAddress,
+        );
+      };
+      check(readJbDraftFile(writeJbDraftFile(form)).stages[0].splits[0]);
+      check(
+        parseRevnetDraft(JSON.stringify({ v: 1, app: "revnet.money", data: form })).stages[0]
+          .splits[0],
+      );
+      form.stages[0].splits[0] = {
+        percentage: "100",
+        defaultBeneficiary: callerDefault ? zeroAddress : WALLET,
+        beneficiary: [{ chainId: 8453, address: callerDefault ? WALLET : zeroAddress }],
+      };
+      check(
+        parseRevnetDraft(JSON.stringify({ v: 1, app: "revnet.money", data: form })).stages[0]
+          .splits[0],
+      );
+    },
+  );
+
+  it("keeps a deliberately unfilled wallet override invalid across reload and export", () => {
+    const form = validRevnetForm();
+    const chainId = form.chainIds[0];
+    form.stages[0].splits = [
+      {
+        percentage: "100",
+        kind: "caller",
+        defaultBeneficiary: "",
+        beneficiary: [{ chainId, address: "", caller: false }],
+      },
+    ];
+    for (const restored of [
+      readJbDraftFile(writeJbDraftFile(form)),
+      parseRevnetDraft(JSON.stringify({ v: 1, app: "revnet.money", data: form })),
+    ]) {
+      expect(splitRowError(restored.stages[0].splits[0])).toMatch(/nonzero/);
+    }
+  });
+
+  it("requires each wallet override to name a nonzero wallet", () => {
+    for (const address of ["", zeroAddress]) {
+      const draft: SplitDraft = {
+        percentage: "100",
+        kind: "caller",
+        defaultBeneficiary: "",
+        beneficiary: [{ chainId: 8453, address }],
+      };
+      expect(splitRowError(draft)).toMatch(/nonzero/);
+      expect(() => stageSplitRecipient(draft, 8453)).toThrow(/nonzero/);
+    }
   });
 });

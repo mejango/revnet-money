@@ -1,3 +1,4 @@
+import type { LaunchReviewRow } from "@/app/create/helpers/launchReview";
 import Page from "@/app/create/page";
 import type { RevnetFormData } from "@/app/create/types";
 import type { ReviewedRelayrRequest } from "@/hooks/useReviewedRelayr";
@@ -10,7 +11,7 @@ import {
 } from "@bananapus/nana-sdk-core/review";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { decodeFunctionData, encodeFunctionData, type Address } from "viem";
+import { decodeFunctionData, encodeFunctionData, formatUnits, type Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_DEPLOYMENTS, TEST_ACCOUNT, validRevnetForm } from "./fixtures/revnet";
 
@@ -27,7 +28,13 @@ const mocks = vi.hoisted(() => ({
   },
   form: {} as RevnetFormData,
   formProps: {} as { preferredPaymentChainId?: number },
-  quote: vi.fn<(requests: ReviewedRelayrRequest[]) => Promise<undefined>>(),
+  quote:
+    vi.fn<
+      (
+        requests: ReviewedRelayrRequest[],
+        options?: { context?: LaunchReviewRow[] },
+      ) => Promise<undefined>
+    >(),
   recoveryGuard: vi.fn(),
   pinMetadata: vi.fn(),
   creationFee: vi.fn(),
@@ -150,7 +157,10 @@ describe("creation submit routing", () => {
     expect(mocks.pinMetadata).toHaveBeenCalledTimes(1);
     expect(mocks.recoveryGuard).toHaveBeenCalledExactlyOnceWith(TEST_ACCOUNT, "revnet-launch");
     expect(mocks.quote).toHaveBeenCalledTimes(1);
-    const [requests] = mocks.quote.mock.calls[0];
+    const [requests, options] = mocks.quote.mock.calls[0];
+    expect(options?.context?.filter((row) => row.label.endsWith(": Launch"))).toHaveLength(
+      TESTNETS.length,
+    );
     expect(requests.map(({ chainId }) => chainId)).toEqual(TESTNETS);
     expect(mocks.feeds.mock.calls.map(([request]) => request.chainId)).toEqual(TESTNETS);
     for (const request of requests) {
@@ -161,6 +171,9 @@ describe("creation submit routing", () => {
           .revDeployer.address,
       );
       expect(request.data.value).toBe(BigInt(request.chainId));
+      expect(options?.context?.flatMap((row) => row.lines)).toContain(
+        `Creation fee ${formatUnits(request.data.value, 18)} ETH`,
+      );
       const decoded = decodeFunctionData({ abi: request.review!.abi!, data: request.data.data });
       expect(decoded.functionName).toBe("deployFor");
       expect(request.data.data).toBe(
@@ -232,6 +245,21 @@ describe("creation submit routing", () => {
 
     // The reviewed send switches the wallet to the call's chain.
     expect(mocks.write).toHaveBeenCalledOnce();
+    expect(mocks.write.mock.calls[0]![1].context).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Launch",
+          lines: expect.arrayContaining([
+            "Creation fee 0.000000000011155111 ETH",
+            "Metadata bafy-metadata",
+          ]),
+        }),
+        expect.objectContaining({
+          label: "Stage 1",
+          value: expect.stringContaining("Starts at or after "),
+        }),
+      ]),
+    );
     expect(mocks.write.mock.calls[0]![0]).toMatchObject({
       chainId: 11155111,
       address: PROTOCOL_DEPLOYMENTS[11155111].revDeployer.address,

@@ -1823,6 +1823,7 @@ export function useGetRelayrTxQuote() {
     async (
       requests: ReviewedRelayrRequest[],
       options?: {
+        context?: ReviewedPlanAction["context"];
         signal?: AbortSignal;
         onMessage?: (message: string) => void;
         onStatus?: SafeRelayrStatus;
@@ -2128,6 +2129,7 @@ export function useGetRelayrTxQuote() {
                       : `Review ${requests.length} relayed transactions`,
                   description:
                     "Relayr submits these calls for you. One network fee pays for all of them, up to the amount shown.",
+                  context: options?.context,
                   confirmLabel: "Agree & sign",
                   calls: requests.map((request, index) => ({
                     ...relayrPlanCall(

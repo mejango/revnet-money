@@ -192,8 +192,8 @@ describe("inline per-chain inputs driven by the up-front chain selection", () =>
 
     fireEvent.click(screen.getByText("Save stage"));
     expect(formState().stages[0].splits[0].beneficiary).toEqual([
-      { chainId: sepolia.id, address: TEST_BENEFICIARY },
-      { chainId: baseSepolia.id, address: TEST_ACCOUNT },
+      { chainId: sepolia.id, address: TEST_BENEFICIARY, caller: false },
+      { chainId: baseSepolia.id, address: TEST_ACCOUNT, caller: false },
     ]);
   });
 

@@ -27,6 +27,7 @@ import {
   type JbDraftSplit,
   type JbDraftStage,
 } from "@bananapus/nana-sdk-core/v6";
+import { zeroAddress } from "viem";
 
 /**
  * The shared `.jb` file (the SDK's version 2 format) to and from the create form. The form's
@@ -106,14 +107,19 @@ function splitOut(row: SplitDraft): JbDraftSplit {
       ),
     };
   }
+  // The shared format has no caller recipient: it is the address row that names the zero
+  // address outright, which is what the split encodes.
   return {
     ...emptyJbDraftSplit(),
     share: num(row.percentage),
-    address: row.defaultBeneficiary.trim(),
+    address: kind === "caller" ? zeroAddress : row.defaultBeneficiary.trim(),
     addressPerChain: Object.fromEntries(
       (row.beneficiary ?? [])
-        .filter((entry) => Number(entry.chainId) > 0 && entry.address.trim())
-        .map((entry) => [Number(entry.chainId), entry.address.trim()]),
+        .filter(
+          (entry) =>
+            Number(entry.chainId) > 0 && (entry.caller !== undefined || entry.address.trim()),
+        )
+        .map((entry) => [Number(entry.chainId), entry.caller ? zeroAddress : entry.address.trim()]),
     ),
   };
 }
@@ -333,12 +339,19 @@ function splitIn(row: JbDraftSplit): SplitDraft {
       beneficiary: [],
     };
   }
+  const isCaller = row.address.toLowerCase() === zeroAddress;
   return {
     percentage: row.share,
-    defaultBeneficiary: row.address,
+    defaultBeneficiary: isCaller ? "" : row.address,
+    ...(isCaller ? { kind: "caller" as const } : {}),
     beneficiary: Object.entries(row.addressPerChain).map(([chainId, address]) => ({
       chainId: Number(chainId) as JBChainId,
-      address,
+      address: address.toLowerCase() === zeroAddress ? "" : address,
+      ...(address.toLowerCase() === zeroAddress
+        ? { caller: true }
+        : address === ""
+          ? { caller: false }
+          : {}),
     })),
   };
 }

@@ -28,6 +28,8 @@ import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { SAFE_PROPOSAL_UNCONFIRMED_LINE } from "@/lib/reviewed-call";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import {
+  DISTRIBUTION_CALLER,
+  isCallerSplit,
   marketMakerUnavailableReason,
   splitRowKind,
   stageSplitHooks,
@@ -69,7 +71,8 @@ export type SplitFormData = {
   hook?: Address;
   lockedUntil?: number;
   preferAddToBalance?: boolean;
-  kind?: "address" | "project" | "hook";
+  /** "caller" mints to whoever sends the distribution: its beneficiary is blank, and encodes zero. */
+  kind?: "address" | "caller" | "project" | "hook";
   hookKind?: "sticky" | "fundmarket" | "custom";
   /** A project or custom hook row being added: its project ID and hook address as typed. */
   projectIdText?: string;
@@ -83,6 +86,9 @@ export type ChainFormData = {
   splits: SplitFormData[];
   selected: boolean;
 };
+
+/** How a caller split reads in a sentence: "50% to the distribution caller". */
+const CALLER_RECIPIENT = `the ${DISTRIBUTION_CALLER.toLowerCase()}`;
 
 /** Splits routed by a hook or into another project aren't plain address payouts. */
 /** `33.3333333` not `33.3333333000`, and `50` not `50.0000000`. */
@@ -187,7 +193,11 @@ export function ChangeSplitRecipientsDialog(props: Props) {
               hookKind: "sticky" as const,
               ...stickyGroupDraft(split.projectId),
             }
-          : {}),
+          : // Nobody is named and nothing routes it: the stored split is the caller's, and is
+            // shown as that choice instead of a zero address. Its lock and percent carry over.
+            isCallerSplit(split)
+            ? { kind: "caller" as const, beneficiary: "" }
+            : {}),
       })),
     }));
 
@@ -317,7 +327,9 @@ export function ChangeSplitRecipientsDialog(props: Props) {
               ? routing.kind === "hook"
                 ? `split hook ${routing.address}`
                 : `project #${routing.projectId}`
-              : split.beneficiary;
+              : split.kind === "caller"
+                ? CALLER_RECIPIENT
+                : split.beneficiary;
           return `${trimTrailingZeros(Number(split.percentage).toFixed(7))}% to ${to}`;
         }),
       })),
@@ -421,6 +433,8 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                           ) : (
                             `project #${routing.projectId}`
                           )
+                        ) : split.kind === "caller" ? (
+                          CALLER_RECIPIENT
                         ) : (
                           split.beneficiary
                         )}
@@ -599,6 +613,9 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                       setFieldValue(rowName, {
                                                         percentage: split.percentage,
                                                         beneficiary: "",
+                                                        ...(e.target.value === "caller"
+                                                          ? { kind: "caller" }
+                                                          : {}),
                                                         ...(e.target.value === "project"
                                                           ? { kind: "project", projectIdText: "" }
                                                           : {}),
@@ -616,6 +633,9 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                     className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                                   >
                                                     <option value="address">Address</option>
+                                                    <option value="caller">
+                                                      {DISTRIBUTION_CALLER}
+                                                    </option>
                                                     <option value="project">Project</option>
                                                     <option value="hook">Hook</option>
                                                   </select>
@@ -667,6 +687,10 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                   </div>
                                                 ) : rowKind === "address" ? (
                                                   beneficiaryField
+                                                ) : rowKind === "caller" && locked ? (
+                                                  <div className="min-w-40 flex-1 py-2 text-sm max-sm:basis-full">
+                                                    {DISTRIBUTION_CALLER} (locked)
+                                                  </div>
                                                 ) : null}
                                                 <Button
                                                   type="button"
@@ -720,6 +744,11 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                     >
                                                       {marketReason ??
                                                         "Makes these tokens available to trade on Uniswap V4. Trading fees route back to the revnet."}
+                                                    </p>
+                                                  ) : rowKind === "caller" ? (
+                                                    <p className="text-sm text-zinc-500">
+                                                      Whoever sends a distribution receives this
+                                                      share.
                                                     </p>
                                                   ) : rowKind === "address" ? null : (
                                                     beneficiaryField

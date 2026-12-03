@@ -1,12 +1,18 @@
 "use client";
 
 import { reserveWouldDeadlock } from "@/lib/shop-item-policy";
-import { SPLIT_PROJECT_ID } from "@/lib/split-recipient";
+import { isNonzeroAddress, SPLIT_PROJECT_ID } from "@/lib/split-recipient";
 
-import { encodeIpfsCid, TIER_UNLIMITED_SUPPLY } from "@/app/[slug]/components/v6/shop/shopLib";
+import {
+  discountUnitsOf,
+  encodeIpfsCid,
+  TIER_UNLIMITED_SUPPLY,
+  tierPriceLabel,
+} from "@/app/[slug]/components/v6/shop/shopLib";
 import { pinJsonMetadata, pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { cidFromIpfsUri } from "@/lib/ipfs";
 import { JBCENTER_MAX_MEDIA_BYTES } from "@/lib/jbcenter-ipfs";
+import { exceedsDecimals } from "@/lib/number";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { fillSplitPercents } from "@bananapus/nana-sdk-core/v6";
 import { Address, Hex, isAddress, parseUnits, zeroAddress } from "viem";
@@ -163,7 +169,7 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
   if (split.kind === "hook") {
     const hook = split.hook?.trim() ?? "";
     const id = split.projectId?.trim() ?? "";
-    if (!isAddress(hook)) return "needs a valid hook address.";
+    if (!isNonzeroAddress(hook, { strict: true })) return "needs a valid, nonzero hook address.";
     if (id && !SPLIT_PROJECT_ID.test(id)) return "needs a valid project ID, or none.";
     if (beneficiary && !isAddress(beneficiary)) return "needs a valid recipient address, or none.";
     return {
@@ -175,7 +181,11 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
   }
   if (split.kind !== "project") {
     const address = override || beneficiary;
-    if (!isAddress(address)) return "needs a valid beneficiary address.";
+    // The 721 hook pays nobody for a split that names no one (it has no "caller" rule: the
+    // share falls back to the project's balance), so a wallet row always names a wallet.
+    if (!isNonzeroAddress(address, { strict: true })) {
+      return "needs a valid, nonzero beneficiary address.";
+    }
     return { ...plain, projectId: 0n, beneficiary: address };
   }
   const id = override || split.projectId?.trim() || "";
@@ -188,8 +198,32 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
       hook: zeroAddress,
     };
   }
-  if (!isAddress(beneficiary)) return "needs a valid address to receive the project's tokens.";
+  if (!isNonzeroAddress(beneficiary, { strict: true })) {
+    return "needs a valid, nonzero address to receive the project's tokens.";
+  }
   return { ...plain, projectId: projectIdOf(id), beneficiary };
+}
+
+/**
+ * A draft's price as a buyer will pay it, for summaries and confirmations: the discount is
+ * applied as the hook applies it. While the price or discount is not something the encoder
+ * accepts, the typed text is shown as it is.
+ */
+export function draftPriceLabel(
+  item: Pick<DraftItem, "price" | "discountPct">,
+  decimals: number,
+  symbol: string,
+  /** A destination's own price, where it overrides the draft's. */
+  price = item.price,
+): string {
+  const units = discountUnitsOf(item.discountPct.trim() || "0");
+  const typed = price.trim();
+  // The same shape `parseUnits` accepts: at least one digit.
+  const parses = /^(?:\d+(?:\.\d*)?|\.\d+)$/u.test(typed);
+  if (units === null || !parses || exceedsDecimals(typed, decimals)) {
+    return `${typed} ${symbol}`;
+  }
+  return tierPriceLabel(parseUnits(typed, decimals), units, decimals, symbol);
 }
 
 export function buildTierConfigs(
@@ -204,7 +238,7 @@ export function buildTierConfigs(
     const label = items.length > 1 ? `Item ${i + 1}: ` : "";
 
     // parseUnits rounds what the token cannot hold: say so instead of launching another price.
-    if ((item.price.trim().split(".")[1]?.replace(/0+$/u, "").length ?? 0) > decimals) {
+    if (exceedsDecimals(item.price, decimals)) {
       return `${label}the price exceeds ${decimals} decimal places.`;
     }
     let price: bigint;
@@ -247,12 +281,10 @@ export function buildTierConfigs(
       reserveBeneficiary = item.reserveBeneficiary.trim() as Address;
     }
 
-    const discountText = item.discountPct.trim() || "0";
-    const discountPct = Number(discountText);
-    if (!Number.isFinite(discountPct) || discountPct < 0 || discountPct > 100) {
-      return `${label}the discount must be between 0 and 100%.`;
+    const discountPercent = discountUnitsOf(item.discountPct.trim() || "0");
+    if (discountPercent === null) {
+      return `${label}the discount must be from 0 to 100%, in steps of 0.5.`;
     }
-    const discountPercent = Math.round(discountPct * 2);
 
     const validSplits = item.splits.filter(
       (split) =>

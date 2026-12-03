@@ -49,6 +49,19 @@ function symbolOf(chainId: JBChainId, token: Address): string {
   return `${token.slice(0, 6)}…${token.slice(-4)}`;
 }
 
+/**
+ * A token's 18-decimal USD price. A missing or zero oracle answer is no price, whatever the
+ * token is called: only this chain's own USDC, by address, is then counted at one dollar.
+ */
+export function usdPriceOrFaceValue(
+  quoted: bigint | null,
+  chainId: JBChainId,
+  token: Address,
+): bigint | null {
+  if (quoted) return quoted;
+  return USDC_ADDRESSES[chainId]?.toLowerCase() === token.toLowerCase() ? 10n ** 18n : null;
+}
+
 async function readChainTreasury(
   config: ReturnType<typeof useConfig>,
   project: Props["projects"][number],
@@ -71,7 +84,7 @@ async function readChainTreasury(
           functionName: "balanceOf",
           args: [terminal, projectId, context.token],
         });
-        const usdPrice =
+        const quoted =
           balance === 0n
             ? 0n
             : await client
@@ -82,6 +95,7 @@ async function readChainTreasury(
                   args: [projectId, BigInt(USD_CURRENCY_ID(6)), BigInt(context.currency), 18n],
                 })
                 .catch(() => null);
+        const usdPrice = balance === 0n ? 0n : usdPriceOrFaceValue(quoted, chainId, context.token);
         return {
           chainId,
           token: context.token,

@@ -609,12 +609,13 @@ describe("reviewed Relayr authorization hook", () => {
   });
   it("wallet-action:relayr-bundle signs one authorization per destination under one review and posts them in one bundle", async () => {
     const { review, hooks } = await freshHarness();
+    const context = [{ label: "Deployment", value: "Reviewed configuration" }];
     const reviewer = vi.fn(async (_model: ReviewModel) => true);
     review.answerReviews(reviewer);
     vi.stubGlobal("fetch", relayrApi());
     const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
     await act(async () => {
-      await result.current.getRelayrTxQuote([REQUEST, { ...REQUEST, chainId: 10 }]);
+      await result.current.getRelayrTxQuote([REQUEST, { ...REQUEST, chainId: 10 }], { context });
     });
     expect(mocks.signTypedData.mock.calls.map(([request]) => request.domain.chainId)).toEqual([
       1, 10,
@@ -636,6 +637,7 @@ describe("reviewed Relayr authorization hook", () => {
     expect(mocks.sendTransaction).not.toHaveBeenCalled();
     // One in-app confirmation shows both calls; the two signatures ask nothing more.
     expect(reviewer).toHaveBeenCalledOnce();
+    expect(reviewer.mock.calls[0]![0].context).toEqual(expect.arrayContaining(context));
     expect(reviewer.mock.calls[0]![0].calls.map((call) => call.chainId)).toEqual([1, 10]);
   });
 

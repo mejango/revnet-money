@@ -33,7 +33,7 @@ import {
   getProject721Shop,
 } from "@bananapus/nana-sdk-core/v6";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Address, erc20Abi, PublicClient } from "viem";
+import { Address, erc20Abi, formatUnits, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import { ShopCartItem, useShopCart } from "../ShopCartContext";
 
@@ -536,6 +536,35 @@ export async function resolveTierMedia(
 export function discountLabel(discountPercent: number): string {
   const pct = discountPercent / 2;
   return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% off`;
+}
+
+/**
+ * A typed "% off" as the hook's units out of 200, or null unless it is 0 to 100 in steps of
+ * 0.5. Half a percent is the smallest step the hook stores, so anything finer is refused
+ * instead of rounded into a different discount.
+ */
+export function discountUnitsOf(text: string): number | null {
+  const typed = text.trim();
+  if (!/^(?:\d+(?:\.(?:0*|50*))?|\.(?:0+|50*))$/u.test(typed)) return null;
+  const units = Number(typed) * 2;
+  return Number.isInteger(units) && units <= 200 ? units : null;
+}
+
+/**
+ * What a buyer pays for an item, exactly: the listed price, or the discounted price with the
+ * listing beside it. An item that costs nothing reads "Free", never its listed price.
+ */
+export function tierPriceLabel(
+  price: bigint,
+  discountPercent: number,
+  decimals: number,
+  symbol: string,
+): string {
+  const effective = effectiveTierPrice(price, discountPercent);
+  const amount = (value: bigint) => `${formatUnits(value, decimals)} ${symbol}`;
+  if (effective === price) return price === 0n ? "Free" : amount(price);
+  const listed = `${discountLabel(discountPercent)} ${amount(price)}`;
+  return effective === 0n ? `Free (${listed})` : `${amount(effective)} (${listed})`;
 }
 
 /** Localized shop-price label in the shop's pricing units. */

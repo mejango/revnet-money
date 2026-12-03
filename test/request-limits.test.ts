@@ -11,7 +11,7 @@ import {
 } from "@/lib/request-limits";
 import * as proxyModule from "@/proxy";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const from = (ip: string | null, extra: Record<string, string> = {}) =>
   new Headers({ ...(ip === null ? {} : { "x-real-ip": ip }), ...extra });
@@ -181,6 +181,11 @@ describe("clientLimit", () => {
 });
 
 describe("proxy rate limit", () => {
+  // These requests represent one instantaneous burst, even on a busy test runner.
+  beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+  });
+
   const { proxy } = proxyModule;
   const request = (ip?: string, path = "/eth:1") =>
     new NextRequest(`https://example.test${path}`, { headers: ip ? { "x-real-ip": ip } : {} });

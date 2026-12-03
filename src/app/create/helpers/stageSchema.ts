@@ -1,6 +1,11 @@
 import type { SplitDraft } from "@/app/create/types";
 import { isRecord, issue, schema, ValidationIssue } from "@/lib/formValidation";
-import { splitRowError, splitRowKind } from "@/lib/split-recipient";
+import {
+  DISTRIBUTION_CALLER,
+  isNonzeroAddress,
+  splitRowError,
+  splitRowKind,
+} from "@/lib/split-recipient";
 import {
   isStickyRow,
   stickyGroupDraftError,
@@ -21,12 +26,16 @@ function validateAddress(
   value: unknown,
   path: Array<string | number>,
   issues: ValidationIssue[],
+  /** A split's wallet row: the zero address there would mint to the distribution's caller. */
+  nonzero = false,
 ): void {
   const address = String(value ?? "");
   if (!address) {
     issue(issues, path, "Address is required");
   } else if (!isAddress(address, { strict: false })) {
     issue(issues, path, "Invalid address");
+  } else if (nonzero && !isNonzeroAddress(address)) {
+    issue(issues, path, `Enter a nonzero address, or choose ${DISTRIBUTION_CALLER}`);
   }
 }
 
@@ -179,8 +188,13 @@ export function validateStage(
       splitTotal += Number(entry.percentage) || 0;
       const rowKind = splitRowKind(entry as SplitDraft);
       if (rowKind === "address" || rowKind === "sticky") {
-        validateAddress(entry.defaultBeneficiary, [...path, "defaultBeneficiary"], issues);
-      } else {
+        validateAddress(
+          entry.defaultBeneficiary,
+          [...path, "defaultBeneficiary"],
+          issues,
+          rowKind === "address",
+        );
+      } else if (rowKind !== "caller") {
         const problem = splitRowError(entry as SplitDraft);
         if (problem) issue(issues, [...path, "defaultBeneficiary"], problem);
         return;
@@ -205,7 +219,8 @@ export function validateStage(
             if (!isChainId(beneficiary.chainId)) {
               issue(issues, [...beneficiaryPath, "chainId"], "Invalid chain");
             }
-            validateAddress(beneficiary.address, [...beneficiaryPath, "address"], issues);
+            if (beneficiary.caller !== true)
+              validateAddress(beneficiary.address, [...beneficiaryPath, "address"], issues, true);
           });
         }
       }

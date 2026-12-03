@@ -60,6 +60,7 @@ import {
   recoverLaunchAt,
   type LaunchShown,
 } from "./helpers/launchRecovery";
+import type { LaunchReviewRow } from "./helpers/launchReview";
 import { parseDeployData } from "./helpers/parseDeployData";
 import { pinProjectMetadata } from "./helpers/pinProjectMetaData";
 import { calculateFinalStageStarts } from "./helpers/recalculateStageStarts";
@@ -243,7 +244,9 @@ export default function Page() {
     const salt = (launchKey && retrySaltOf(launchKey)) || createSalt();
     const timestamp = Math.floor(Date.now() / 1000);
 
+    const { launchReview } = await import("./helpers/launchReview");
     const relayrTransactions = [];
+    const context: LaunchReviewRow[] = [];
     let directRequest: ReturnType<typeof parseDeployData> | null = null;
     let firstRequest: ReturnType<typeof parseDeployData> | null = null;
 
@@ -288,6 +291,7 @@ export default function Page() {
         baseCurrency: request.args[1].baseCurrency,
       });
 
+      context.push(...launchReview(request, deploymentFormData, chainId, address));
       if (deploymentFormData.chainIds.length === 1) directRequest = request;
       if (!firstRequest) firstRequest = request;
 
@@ -354,6 +358,7 @@ export default function Page() {
         result = requireProposedOrDone(
           await run({
             account: address,
+            context,
             calls: [
               reviewedCall(
                 { ...directRequest, chainId, args: directRequest.args as readonly unknown[] },
@@ -406,7 +411,7 @@ export default function Page() {
       quotedFormData.current = deploymentFormData;
       setQuotedStageStart(quotedStageStartOf(firstRequest, deploymentFormData));
     }
-    return await getRelayrTxQuote(relayrTransactions);
+    return await getRelayrTxQuote(relayrTransactions, { context });
   }
 
   // REVDeployer locks cash-outs and loans for 7 days when the first stage's

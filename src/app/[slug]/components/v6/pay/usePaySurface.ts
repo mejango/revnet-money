@@ -70,7 +70,7 @@ export function usePaySurface(chainId: JBChainId, projectId: bigint) {
           decimals: ctx.decimals,
           currency: ctx.currency,
           viaRouter: false,
-          symbol: await resolveSymbol(client, ctx.token, nativeSymbol),
+          symbol: await resolveSymbol(client, chainId, ctx.token, nativeSymbol),
         })),
       );
 
@@ -132,14 +132,14 @@ export function usePaySurface(chainId: JBChainId, projectId: bigint) {
 
 async function resolveSymbol(
   client: PublicClient,
+  chainId: JBChainId,
   token: Address,
   nativeSymbol: string,
 ): Promise<string> {
   if (token.toLowerCase() === NATIVE_TOKEN.toLowerCase()) return nativeSymbol;
-  // Known USDC needs no read: a failed `symbol()` would otherwise leave a truncated address
-  // that never matches "USDC", and the buy-first prompt then names ETH.
-  if (Object.values(USDC_ADDRESSES).some((usdc) => usdc?.toLowerCase() === token.toLowerCase()))
-    return "USDC";
+  // This chain's own USDC needs no read: a failed `symbol()` would otherwise leave a truncated
+  // address. Another chain's USDC address is just some contract here, and is read like any other.
+  if (USDC_ADDRESSES[chainId]?.toLowerCase() === token.toLowerCase()) return "USDC";
   try {
     return await client.readContract({ address: token, abi: erc20Abi, functionName: "symbol" });
   } catch {

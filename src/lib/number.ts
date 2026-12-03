@@ -109,6 +109,15 @@ export function formatPriceValue(price: number): string {
   return trimZeros(price.toFixed(Math.ceil(-Math.log10(price)) + 2));
 }
 
+/**
+ * Whether a typed decimal has nonzero digits finer than a token with `decimals` can hold.
+ * viem's `parseUnits` rounds those away, so an amount is checked here before it is parsed:
+ * what is sent must be what was typed. Trailing zeros hold nothing and are fine.
+ */
+export function exceedsDecimals(text: string, decimals: number): boolean {
+  return (text.trim().split(".")[1]?.replace(/0+$/u, "").length ?? 0) > decimals;
+}
+
 function trimZeros(fixed: string): string {
   return fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
 }

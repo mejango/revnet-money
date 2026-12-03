@@ -236,8 +236,36 @@ describe("a chain switch", () => {
     mocks.tokensByChain[8453] = [token(NATIVE, "ETH", 18)];
     mocks.chainId = 8453;
     rerender();
-    expect(await screen.findByText("USDC isn't accepted on Base.")).toBeInTheDocument();
+    expect(await screen.findByText(/Choose a payment token/)).toBeInTheDocument();
+    expect(amountInput()).toBeDisabled();
     expect(amountInput().value).toBe("");
+    pickToken("0");
+    expect(amountInput()).toBeEnabled();
+  });
+});
+
+describe("payment amount and asset identity", () => {
+  it("requires a new choice when a same-ticker token replaces the current token on refresh", async () => {
+    mocks.tokensByChain[1] = [token(USDC_ETH, "USDC", 6)];
+    const { rerender } = renderCard();
+    typeAmount("100");
+    mocks.tokensByChain[1] = [token(HOOK, "USDC", 6)];
+    rerender();
+    await waitFor(() => expect(amountInput()).toBeDisabled());
+    expect(amountInput().value).toBe("");
+    pickToken("0");
+    expect(amountInput()).toBeEnabled();
+    expect(amountInput().value).toBe("");
+  });
+
+  it("never prepares a rounded payment for a zero-decimal token", async () => {
+    mocks.tokensByChain[1] = [token(HOOK, "WHOLE", 0)];
+    renderCard();
+    typeAmount("0.51");
+    expect(screen.getByText(/WHOLE has 0 decimal places/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(mocks.routeAmounts).not.toContain(1n);
+    expect(amountInput().value).toBe("0.51");
   });
 });
 

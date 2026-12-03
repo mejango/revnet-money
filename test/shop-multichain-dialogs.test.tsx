@@ -287,6 +287,7 @@ describe("selected-chain shop dialogs", () => {
     mocks.readMediaEditSource.mockImplementation(async (_client, destination, tierId) => ({
       destination,
       tierId,
+      price: 10n ** 18n,
       discountPercent: 20,
       cantIncreaseDiscountPercent: true,
       metadata: {},
@@ -305,6 +306,7 @@ describe("selected-chain shop dialogs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review discount" }));
     await waitFor(() => expect(mocks.runBatch).toHaveBeenCalledOnce());
     expect(mocks.readMediaEditSource.mock.calls[0][4]).toBe("discount");
+    expect(mocks.runBatch.mock.calls[0][0].context[0].value).toContain("0.975 ETH");
     expect(mocks.runBatch.mock.calls[0][0].calls).toMatchObject([
       {
         chainId: 1,
