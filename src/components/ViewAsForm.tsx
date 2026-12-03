@@ -49,15 +49,17 @@ export function ViewAsForm({ onDone }: { onDone: () => void }) {
         autoFocus
         className="h-9 px-3 text-sm"
       />
-      <Button
-        type="submit"
-        variant="secondary"
-        size="sm"
-        disabled={!target}
-        loading={looksLikeEns && resolving}
-      >
-        View
-      </Button>
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={!target}
+          loading={looksLikeEns && resolving}
+        >
+          View
+        </Button>
+      </div>
     </form>
   );
 }
