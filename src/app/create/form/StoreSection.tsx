@@ -1,6 +1,11 @@
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ItemDraftFields } from "@/components/shop/ItemDraftFields";
-import { MAX_MEDIA_BYTES, newDraftItem, type DraftItem } from "@/components/shop/itemDraft";
+import {
+  draftPriceLabel,
+  MAX_MEDIA_BYTES,
+  newDraftItem,
+  type DraftItem,
+} from "@/components/shop/itemDraft";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SquarePen as PencilSquareIcon, X as XIcon } from "@/components/ui/icons";
@@ -17,6 +22,7 @@ import { useFormContext } from "@/lib/forms";
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { sortChains } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
+import { storePriceDecimals } from "../helpers/createPricing";
 import { RevnetFormData } from "../types";
 import { useCreateForm } from "./useCreateForm";
 
@@ -219,9 +225,10 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
                     ) : null}
                     <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-md text-zinc-600">
                       <dt className="font-medium">Price</dt>
+                      {/* What a buyer pays, as it launches: the discount applied, 0 as free. */}
                       <dd>
-                        {item.price ? (
-                          `${item.price} ${priceSymbol}`
+                        {item.price.trim() ? (
+                          draftPriceLabel(item, storePriceDecimals(values), priceSymbol)
                         ) : (
                           <span className="text-red-700">Set a price</span>
                         )}

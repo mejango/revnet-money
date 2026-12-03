@@ -157,6 +157,8 @@ export async function readMediaEditSource(
     tierId,
     /** Out of 200, with whether it may only go down. */
     discountPercent: Number(tier.discountPercent),
+    /** The listed price on this chain, before any discount. */
+    price: tier.price,
     cantIncreaseDiscountPercent: tier.flags.cantIncreaseDiscountPercent,
     metadata: editsMetadata ? await readTierJson(digest.value) : {},
     preconditions: editsMetadata

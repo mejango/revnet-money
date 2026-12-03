@@ -1,6 +1,11 @@
 import type { SplitDraft } from "@/app/create/types";
 import { isRecord, issue, schema, ValidationIssue } from "@/lib/formValidation";
-import { splitRowError } from "@/lib/split-recipient";
+import {
+  DISTRIBUTION_CALLER,
+  isCallerSplit,
+  isNonzeroAddress,
+  splitRowError,
+} from "@/lib/split-recipient";
 import {
   isStickyRow,
   stickyGroupDraftError,
@@ -16,7 +21,7 @@ export type ChangeSplitsValues = {
     splits: Array<{
       beneficiary: string;
       percentage: string;
-      kind?: "address" | "project" | "hook";
+      kind?: "address" | "caller" | "project" | "hook";
       hookKind?: "sticky" | "fundmarket" | "custom";
       projectIdText?: string;
       hookText?: string;
@@ -93,11 +98,28 @@ export const changeSplitsSchema = schema<ChangeSplitsValues>((input) => {
         return;
       }
 
+      // The distribution caller names no address. A stored split that a hook or project
+      // routes keeps the beneficiary it has: only percent is the form's to change there.
+      if (split.kind === "caller") return;
       const beneficiary = String(split.beneficiary ?? "");
       if (!beneficiary) {
         issue(issues, [...splitPath, "beneficiary"], "Address is required");
       } else if (!isAddress(beneficiary, { strict: false })) {
         issue(issues, [...splitPath, "beneficiary"], "Invalid Ethereum address");
+      } else if (
+        !isNonzeroAddress(beneficiary) &&
+        !isStickyRow(split) &&
+        isCallerSplit({
+          beneficiary,
+          hook: split.hook as string | undefined,
+          projectId: split.projectId as bigint | undefined,
+        })
+      ) {
+        issue(
+          issues,
+          [...splitPath, "beneficiary"],
+          `Enter a nonzero address, or choose ${DISTRIBUTION_CALLER}`,
+        );
       }
     });
 

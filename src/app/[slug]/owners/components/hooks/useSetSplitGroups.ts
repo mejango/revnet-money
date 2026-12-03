@@ -18,6 +18,7 @@ import { submittedViaSafe } from "@/lib/held-rows";
 import { useJBContractContext } from "@/lib/nana/project";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { isSafeConnection, useSafeConnection } from "@/lib/safe-connector";
+import { DISTRIBUTION_CALLER, isNonzeroAddress } from "@/lib/split-recipient";
 import {
   isStickyRow,
   requireStickyDistributor,
@@ -237,10 +238,24 @@ function prepareSplits(chain: ChainFormData) {
           lockedUntil: split.lockedUntil ?? 0,
           percent: shares[index],
           projectId: split.projectId ?? 0n,
-          beneficiary: split.beneficiary as Address,
+          beneficiary: reservedSplitBeneficiary(split),
           hook: split.hook ?? zeroAddress,
         },
   );
+}
+
+/**
+ * The beneficiary a row encodes. Zero is written for the distribution caller's row and for a
+ * stored split that a hook or project routes without one. A wallet row's blank or zero
+ * address is refused: it would mint to whoever sends the distribution, which nobody chose.
+ */
+function reservedSplitBeneficiary(split: SplitFormData): Address {
+  if (split.kind === "caller") return zeroAddress;
+  const routed = (split.hook && split.hook !== zeroAddress) || (split.projectId ?? 0n) !== 0n;
+  if (!isNonzeroAddress(split.beneficiary) && !(routed && split.beneficiary === zeroAddress)) {
+    throw new Error(`Enter a nonzero address, or choose ${DISTRIBUTION_CALLER}.`);
+  }
+  return split.beneficiary as Address;
 }
 
 /**

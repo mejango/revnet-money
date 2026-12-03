@@ -3,6 +3,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import {
+  draftPriceLabel,
   itemSplitHooks,
   MAX_MEDIA_BYTES,
   newDraftItem,
@@ -205,11 +206,12 @@ export function AddItemsModal({
       value: `${items.length} item${items.length === 1 ? "" : "s"}`,
       lines: items.map(
         (item, index) =>
-          `${item.name || `Item ${index + 1}`}: ${
-            prices[`${destination.chainId}:${destination.projectId}`]?.[index] ?? item.price
-          } ${destination.shop.pricing.symbol}, ${
-            item.perChainSupply[destination.chainId] || item.supply || "Unlimited"
-          } stock`,
+          `${item.name || `Item ${index + 1}`}: ${draftPriceLabel(
+            item,
+            destination.shop.pricing.decimals,
+            destination.shop.pricing.symbol,
+            prices[`${destination.chainId}:${destination.projectId}`]?.[index],
+          )}, ${item.perChainSupply[destination.chainId] || item.supply || "Unlimited"} stock`,
       ),
     })),
   ];

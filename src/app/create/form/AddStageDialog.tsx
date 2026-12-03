@@ -19,7 +19,11 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { withSchema } from "@/lib/formValidation";
 import { FieldArray, Form, FormProvider } from "@/lib/forms";
 import { commaNumber } from "@/lib/number";
-import { marketMakerUnavailableReason, splitRowKind } from "@/lib/split-recipient";
+import {
+  DISTRIBUTION_CALLER,
+  marketMakerUnavailableReason,
+  splitRowKind,
+} from "@/lib/split-recipient";
 import { isStickyRow, stickyGroupOf, stickyUnavailableReason } from "@/lib/sticky";
 import { cn, sortChains } from "@/lib/utils";
 import { JBChainId } from "@bananapus/nana-sdk-core";
@@ -215,6 +219,7 @@ export function AddStageDialog({
                     ? sortedChainIds.map((chainId) => ({
                         chainId,
                         address: values.splits[index].defaultBeneficiary || "",
+                        caller: values.splits[index].kind === "caller",
                       }))
                     : undefined,
                 );
@@ -224,15 +229,17 @@ export function AddStageDialog({
                 index: number,
                 chainId: JBChainId,
                 address: string,
+                caller = false,
               ) => {
                 const entries = values.splits[index].beneficiary ?? [];
                 const entryIndex = entries.findIndex(
                   (entry) => Number(entry.chainId) === Number(chainId),
                 );
+                const value = { chainId, address, caller };
                 if (entryIndex === -1) {
-                  setFieldValue(`splits.${index}.beneficiary`, [...entries, { chainId, address }]);
+                  setFieldValue(`splits.${index}.beneficiary`, [...entries, value]);
                 } else {
-                  setFieldValue(`splits.${index}.beneficiary.${entryIndex}.address`, address);
+                  setFieldValue(`splits.${index}.beneficiary.${entryIndex}`, value);
                 }
               };
 
@@ -454,6 +461,7 @@ export function AddStageDialog({
                                               setFieldValue(`splits.${index}`, {
                                                 percentage: split.percentage,
                                                 defaultBeneficiary: "",
+                                                ...(kind === "caller" ? { kind } : {}),
                                                 ...(kind === "project"
                                                   ? { kind, projectId: "" }
                                                   : {}),
@@ -471,6 +479,7 @@ export function AddStageDialog({
                                             className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                           >
                                             <option value="address">Address</option>
+                                            <option value="caller">{DISTRIBUTION_CALLER}</option>
                                             <option value="project">Project</option>
                                             <option value="hook">Hook</option>
                                           </select>
@@ -533,25 +542,34 @@ export function AddStageDialog({
                                             required={rowKind === "project"}
                                           />
                                         ) : null}
-                                        {rowKind === "address" || rowKind === "fundmarket"
+                                        {rowKind === "address" ||
+                                        rowKind === "fundmarket" ||
+                                        rowKind === "caller"
                                           ? null
                                           : beneficiaryField}
-                                        {chainIds.length > 1 && rowKind === "address" && (
-                                          <label
-                                            className="flex w-fit items-center self-end gap-2 text-md italic text-zinc-400"
-                                            htmlFor={`perChainBeneficiary-${index}`}
-                                          >
-                                            adjust per chain
-                                            <input
-                                              type="checkbox"
-                                              id={`perChainBeneficiary-${index}`}
-                                              checked={(split.beneficiary?.length ?? 0) > 0}
-                                              onChange={(e) =>
-                                                toggleSplitPerChain(index, e.target.checked)
-                                              }
-                                            />
-                                          </label>
-                                        )}
+                                        {rowKind === "caller" ? (
+                                          <p className="text-sm text-zinc-500">
+                                            Whoever sends a distribution receives this share unless
+                                            a chain has its own recipient.
+                                          </p>
+                                        ) : null}
+                                        {chainIds.length > 1 &&
+                                          (rowKind === "address" || rowKind === "caller") && (
+                                            <label
+                                              className="flex w-fit items-center self-end gap-2 text-md italic text-zinc-400"
+                                              htmlFor={`perChainBeneficiary-${index}`}
+                                            >
+                                              adjust per chain
+                                              <input
+                                                type="checkbox"
+                                                id={`perChainBeneficiary-${index}`}
+                                                checked={(split.beneficiary?.length ?? 0) > 0}
+                                                onChange={(e) =>
+                                                  toggleSplitPerChain(index, e.target.checked)
+                                                }
+                                              />
+                                            </label>
+                                          )}
                                         {isStickyRow(split) && stickyReason ? (
                                           <p role="alert" className="mt-2 text-sm text-red-500">
                                             {stickyReason}
@@ -615,49 +633,81 @@ export function AddStageDialog({
                                           </div>
                                         ))
                                       : null}
-                                    {chainIds.length > 1 && rowKind === "address" && (
-                                      <div className="mt-2">
-                                        {(split.beneficiary?.length ?? 0) > 0 && (
-                                          <div className="mt-2 space-y-2">
-                                            {sortedChainIds.map((chainId) => {
-                                              const entry = split.beneficiary?.find(
-                                                (b) => Number(b.chainId) === Number(chainId),
-                                              );
-                                              return (
-                                                <div
-                                                  key={chainId}
-                                                  className="flex items-center gap-2 text-md text-zinc-600"
-                                                >
-                                                  <div className="flex w-28 shrink-0 items-center gap-2 text-sm sm:w-40">
-                                                    <ChainLogo
-                                                      chainId={chainId}
-                                                      width={20}
-                                                      height={20}
-                                                    />
-                                                    <span className="text-zinc-400">
-                                                      {chainDisplayName(chainId)}
-                                                    </span>
+                                    {chainIds.length > 1 &&
+                                      (rowKind === "address" || rowKind === "caller") && (
+                                        <div className="mt-2">
+                                          {(split.beneficiary?.length ?? 0) > 0 && (
+                                            <div className="mt-2 space-y-2">
+                                              {sortedChainIds.map((chainId) => {
+                                                const entry = split.beneficiary?.find(
+                                                  (b) => Number(b.chainId) === Number(chainId),
+                                                );
+                                                return (
+                                                  <div
+                                                    key={chainId}
+                                                    className="flex items-center gap-2 text-md text-zinc-600"
+                                                  >
+                                                    <div className="flex w-28 shrink-0 items-center gap-2 text-sm sm:w-40">
+                                                      <ChainLogo
+                                                        chainId={chainId}
+                                                        width={20}
+                                                        height={20}
+                                                      />
+                                                      <span className="text-zinc-400">
+                                                        {chainDisplayName(chainId)}
+                                                      </span>
+                                                    </div>
+                                                    <select
+                                                      aria-label={`${chainDisplayName(chainId)} recipient type`}
+                                                      value={
+                                                        (
+                                                          entry
+                                                            ? entry.caller
+                                                            : rowKind === "caller"
+                                                        )
+                                                          ? "caller"
+                                                          : "address"
+                                                      }
+                                                      onChange={(event) =>
+                                                        setSplitChainBeneficiary(
+                                                          index,
+                                                          chainId,
+                                                          "",
+                                                          event.target.value === "caller",
+                                                        )
+                                                      }
+                                                    >
+                                                      <option value="address">Address</option>
+                                                      <option value="caller">
+                                                        {DISTRIBUTION_CALLER}
+                                                      </option>
+                                                    </select>
+                                                    {!(entry
+                                                      ? entry.caller
+                                                      : rowKind === "caller") && (
+                                                      <input
+                                                        aria-label={`${chainDisplayName(chainId)} recipient`}
+                                                        className={perChainInputClassName}
+                                                        placeholder="0x"
+                                                        value={
+                                                          entry?.address ?? split.defaultBeneficiary
+                                                        }
+                                                        onChange={(e) =>
+                                                          setSplitChainBeneficiary(
+                                                            index,
+                                                            chainId,
+                                                            e.target.value,
+                                                          )
+                                                        }
+                                                      />
+                                                    )}
                                                   </div>
-                                                  <input
-                                                    aria-label={`${chainDisplayName(chainId)} recipient`}
-                                                    className={perChainInputClassName}
-                                                    placeholder="0x"
-                                                    value={entry?.address ?? ""}
-                                                    onChange={(e) =>
-                                                      setSplitChainBeneficiary(
-                                                        index,
-                                                        chainId,
-                                                        e.target.value,
-                                                      )
-                                                    }
-                                                  />
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
-                                        )}
-                                      </div>
-                                    )}
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
                                   </div>
                                 );
                               })}

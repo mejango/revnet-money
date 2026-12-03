@@ -26,7 +26,9 @@ import { useAccount } from "wagmi";
 import type { ProjectItem } from "../shared";
 import {
   categoryLabel,
+  discountUnitsOf,
   tierDisplayName,
+  tierPriceLabel,
   useTierMedia,
   type ShopInventory,
   type ShopTier,
@@ -44,6 +46,8 @@ import { useShopDestinations, type ShopDestination } from "./useShopDestinations
 type PreparedChange = {
   destination: ShopDestination;
   tierId: number;
+  /** The item's listed price on this chain, for the price a discount leaves. */
+  price: bigint;
   preconditions: Awaited<ReturnType<typeof readMediaEditSource>>["preconditions"];
   encodedIpfsUri?: `0x${string}`;
   uri?: string;
@@ -179,11 +183,8 @@ export function EditItemMediaModal({
           throw new Error("Media must be 500 MB or smaller.");
       }
       // Half a percent is the hook's smallest step.
-      const nextUnits = Number(discount) * 2;
-      if (
-        mode === "discount" &&
-        (discount.trim() === "" || !Number.isInteger(nextUnits) || nextUnits < 0 || nextUnits > 200)
-      )
+      const nextUnits = discountUnitsOf(discount) ?? 0;
+      if (mode === "discount" && discountUnitsOf(discount) === null)
         throw new Error("Enter a discount from 0 to 100, in steps of 0.5.");
       const destinations = chosen;
       if (!destinations.length) throw new Error("Choose at least one chain and item.");
@@ -232,9 +233,21 @@ export function EditItemMediaModal({
           { label: "New description", value: description.trim() || "None" },
         ]
       : []),
-    ...(prepared ?? []).map(({ destination, tierId, uri }) => ({
+    ...(prepared ?? []).map(({ destination, tierId, uri, price }) => ({
       label: `Item #${tierId} of project #${destination.projectId} on ${chainDisplayName(destination.chainId)}`,
-      value: uri ?? (mode === "discount" ? `${units / 2}% off` : "Removed from the shop"),
+      value:
+        uri ??
+        (mode === "discount"
+          ? // What a buyer pays on this chain once the discount is set.
+            units === 0
+            ? `No discount: ${tierPriceLabel(price, 0, destination.shop.pricing.decimals, destination.shop.pricing.symbol)}`
+            : tierPriceLabel(
+                price,
+                units,
+                destination.shop.pricing.decimals,
+                destination.shop.pricing.symbol,
+              )
+          : "Removed from the shop"),
       mono: !!uri,
     })),
   ];

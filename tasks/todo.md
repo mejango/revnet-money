@@ -2115,3 +2115,27 @@ Review (R2): the former bypass URLs answer 429 past the burst on a localhost sta
 - **Resource budget:** One small pull request per client; stop and report rather than fork the client if the option cannot be passed through cleanly.
 
 Review (P1, 2026-12-01): the preview keys are now built from one family definition that invalidation also reads, so preview entries are evicted with the page entries. Tests cover the second read (one attempt for a preview, three for a page), page and preview reads of the same project and group in flight and warm in both orders, and eviction of both variants. Full suite clean on Node 26.13.1.
+
+## Wallet and launch review fixes, 2026-12-03
+
+## Plan refinement
+
+- **Objective:** Display the full effective launch configuration, make caller splits intentional, bind valuation and selection to verified asset identity, and reject unrepresentable prices and amounts on applicable client surfaces.
+- **System fit:** Follow forms, restored drafts, compiled network-specific terms, confirmation, and final wallet requests. Maintain compatibility with existing encoded splits and preserve each client's architecture.
+- **Reuse and simplicity:** Use existing decoders, review components, chain address registries and exact conversion helpers. Trace entry points before extending shared logic.
+- **Evidence and unknowns:** Inspect current main and each applicable user flow. Some clients omit features or implement exact checks already.
+- **Verification:** Add targeted regressions for overrides, callers, colliding tickers, oracle failure, excessive precision and tier discount rounding. Independently review before pushing and merging and monitor PR checks.
+- **Resource budget:** Parallelize by client and scope validation to affected features plus repo release gates.
+
+- [x] Implement the applicable fixes and cover the changes with targeted regressions.
+- [x] Independently review the compiled launch, payment, split and draft paths.
+- [x] Check types, lint, formatting, unused code, dependency advisories, protocol and source invariants, and wallet boundaries.
+- [ ] Complete full coverage, production browser checks and remote CI.
+
+## Review
+
+The final direct, Safe and Relayr wallet reviews take their context from the compiled requests. Each chain displays its actual creation fee, launch terms, recipient overrides, treasury and shop configuration. Revnets have reserved-token splits. A wallet requires a nonzero address and the Distribution caller option encodes zero. Caller and wallet overrides survive portable and saved drafts. The shop contract treats zero differently, so shop wallet splits require nonzero addresses.
+
+The pay form identifies an asset by its chain, address and route. A displaced asset clears the amount and requires a fresh choice. Excess payment precision blocks review while the new input is being debounced. New and edited shop discounts accept half-point precision and review displays the effective price. A zero or missing treasury quote can use face value only for that chain’s canonical USDC.
+
+The required production audit failed on the previous DOMPurify version and passed after updating 3.4.17 to 3.4.18. Independent exact-call regression coverage passed 301 tests in six suites.

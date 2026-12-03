@@ -20,6 +20,16 @@ export function createBaseCurrency(form: Omit<PricingForm, "store">): number {
       : ETH_CURRENCY_ID;
 }
 
+/** The shop's price decimals, for showing a price while the form is still being filled in. */
+export function storePriceDecimals(form: PricingForm): number {
+  try {
+    return createStorePricing(form).decimals;
+  } catch {
+    // A custom reserve token not yet entered: the launch itself is held until it is verified.
+    return 18;
+  }
+}
+
 /** The shop's denomination is independent of the tokens accepted for payment. */
 export function createStorePricing(form: PricingForm) {
   return resolve721PricingContext({

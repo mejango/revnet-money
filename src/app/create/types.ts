@@ -38,10 +38,14 @@ export type SplitDraft = {
   defaultBeneficiary: string;
   beneficiary?: {
     chainId: JBChainId;
+    caller?: boolean;
     address: string;
   }[];
-  /** "project" pays a project and issues its tokens to `defaultBeneficiary`. */
-  kind?: "address" | "project" | "hook";
+  /**
+   * "project" pays a project and issues its tokens to `defaultBeneficiary`. "caller" mints to
+   * whoever sends the distribution, and names no address.
+   */
+  kind?: "address" | "caller" | "project" | "hook";
   /** "fundmarket" is the Market maker (LP split hook); "custom" is `hookAddress`. */
   hookKind?: "sticky" | "fundmarket" | "custom";
   /** A project row's recipient. Optional on a custom hook row. */

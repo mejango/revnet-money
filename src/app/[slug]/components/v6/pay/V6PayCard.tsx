@@ -21,6 +21,7 @@ import {
   unverifiedPairLine,
   useSuckers,
 } from "@/lib/nana/suckers";
+import { exceedsDecimals } from "@/lib/number";
 import { resolveBestV6PayRoute } from "@/lib/paymentTerminal";
 import { ACCOUNT_CHANGED, failedLine, revertedStep, reviewedCall } from "@/lib/reviewed-call";
 import { isSafeConnection } from "@/lib/safe-connector";
@@ -42,6 +43,7 @@ import {
   jbMultiTerminalAbi,
   jbRouterTerminalRegistryAbi,
   jbV6ContractAddress,
+  USDC_ADDRESSES,
 } from "@bananapus/nana-sdk-core";
 import { approvalIntent, payIntent } from "@bananapus/nana-sdk-core/review";
 import {
@@ -69,17 +71,22 @@ import {
   Address,
   encodeFunctionData,
   formatUnits,
-  type Hex,
   maxUint256,
   parseUnits,
   PublicClient,
   zeroAddress,
+  type Hex,
 } from "viem";
 import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { useShopCart } from "../ShopCartContext";
 import { MemoCount } from "./MemoCount";
-import { payPanelLayoutClasses, pickedTokenIndex } from "./payCardLayout";
+import {
+  payPanelLayoutClasses,
+  payTokenLabels,
+  pickedTokenIndex,
+  type PickedPayToken,
+} from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
 import { TextSelect } from "./TextSelect";
@@ -221,11 +228,10 @@ export function V6PayCard() {
   /** The payer pressed Try again on a failed quote; a background refetch is not a retry. */
   // The quote the payer asked to read again; another amount's quote shows its own state.
   const [retriedQuote, setRetriedQuote] = useState<unknown>(null);
-  // The (address+route) identity of the user's pick, so a background refetch or
-  // chain switch remaps the index to the same token rather than clobbering it.
-  const selectedKeyRef = useRef<string | null>(null);
-  const selectedSymbolRef = useRef("");
-  /** A picked token the current chain does not accept, until the payer moves on. */
+  // The token the amount on screen is in, picked or defaulted: its chain, address and route.
+  // A background refetch or chain switch finds that same asset again, never a ticker.
+  const lastTokenRef = useRef<PickedPayToken | null>(null);
+  /** Why the token changed under the payer and the amount was cleared, until they move on. */
   const [droppedToken, setDroppedToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -241,45 +247,56 @@ export function V6PayCard() {
     refetch: refetchSurface,
   } = usePaySurface(chainId, projectId);
   const tokens = useMemo(() => surface?.tokens ?? [], [surface]);
+  const tokenLabels = useMemo(() => payTokenLabels(tokens), [tokens]);
   const selected = tokens.length > 0 ? tokens[Math.min(tokenIndex, tokens.length - 1)] : undefined;
   const decimals = selected?.decimals ?? 18;
 
   // Keep the index in lock-step with the token list as it (re)resolves: default
   // to list[0] (the accounting token) until touched; re-find an explicit pick.
+  // The digits on screen are in one token's units. They survive only while that same asset,
+  // paid the same way, is still the selection: anything else clears them, and says so.
   useEffect(() => {
     if (tokens.length === 0) return;
-    if (!tokenTouched) {
-      if (tokenIndex !== 0) setTokenIndex(0);
+    const last = lastTokenRef.current;
+    const found = last ? pickedTokenIndex(tokens, Number(chainId), last) : -1;
+    // Once an asset disappears, only a new selection can re-arm the payment.
+    if (!last && tokenTouched && tokenIndex === -1) return;
+    const preserve = tokenTouched || !!amount.trim();
+    if (last && preserve && found < 0) {
+      setDroppedToken(
+        `${last.symbol} is no longer available on this route. Choose a payment token.`,
+      );
+      setAmount("");
+      setDebouncedAmount("");
+      setTokenIndex(-1);
+      setTokenTouched(true);
+      lastTokenRef.current = null;
       return;
     }
-    const key = selectedKeyRef.current;
-    const idx = key ? pickedTokenIndex(tokens, key, selectedSymbolRef.current, payTokenKey) : -1;
-    if (idx >= 0) {
-      if (idx !== tokenIndex) setTokenIndex(idx);
-      selectedKeyRef.current = payTokenKey(tokens[idx]);
-    } else {
-      // The digits typed were for the dropped token.
-      if (key) {
-        setDroppedToken(selectedSymbolRef.current);
-        setAmount("");
-        setDebouncedAmount("");
-      }
-      selectedKeyRef.current = null;
-      setTokenTouched(false);
-      setTokenIndex(0);
-    }
+    const next = preserve && found >= 0 ? found : 0;
+    if (next !== tokenIndex) setTokenIndex(next);
+    const now = tokens[next];
+    lastTokenRef.current = {
+      chainId: Number(chainId),
+      token: now.token,
+      viaRouter: now.viaRouter,
+      symbol: now.symbol,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tokens, tokenTouched]);
+  }, [tokens, tokenTouched, chainId]);
 
   // ---- Ruleset start countdown ----
   const startsAt = surface?.rulesetStart ?? 0;
   const untilStart = useSecondsUntil(startsAt) ?? 0;
   const notStarted = untilStart > 0;
 
+  // `parseUnits` rounds digits the token cannot hold, which would pay an amount nobody typed.
+  // Such an amount is no amount: nothing is quoted or prepared for it, and the card says why.
+  const amountTooPrecise = !!selected && exceedsDecimals(amount, decimals);
   const amountRaw = useMemo(() => {
     try {
       const trimmed = debouncedAmount.trim();
-      if (!trimmed || Number(trimmed) <= 0) return 0n;
+      if (!trimmed || Number(trimmed) <= 0 || exceedsDecimals(trimmed, decimals)) return 0n;
       return parseUnits(trimmed, decimals);
     } catch {
       return 0n;
@@ -365,7 +382,15 @@ export function V6PayCard() {
   // Selecting items moves the token selector to the best verified checkout
   // token instead of silently discarding the cart.
   useEffect(() => {
-    if (cartCount === 0 || shopRoutesLoading || shopMatchesToken || !shop) return;
+    if (
+      cartCount === 0 ||
+      shopRoutesLoading ||
+      shopMatchesToken ||
+      !shop ||
+      tokenTouched ||
+      amount.trim()
+    )
+      return;
     const preferred = supportedShopTokenIndexes
       .map((index) => ({ index, token: tokens[index] }))
       .sort((a, b) => {
@@ -374,17 +399,28 @@ export function V6PayCard() {
             ? 3
             : shop.pricingCurrency === BASE_CURRENCY_ETH && isNativePayToken(t.token)
               ? 2
-              : shop.pricingCurrency === BASE_CURRENCY_USD && t.symbol.toUpperCase() === "USDC"
+              : // This chain's own USDC by address: another token can carry the ticker.
+                shop.pricingCurrency === BASE_CURRENCY_USD &&
+                  USDC_ADDRESSES[chainId]?.toLowerCase() === t.token.toLowerCase()
                 ? 2
                 : 1;
         return score(b.token) - score(a.token);
       })[0];
     if (!preferred) return;
     setTokenIndex(preferred.index);
-    selectedKeyRef.current = payTokenKey(preferred.token);
-    selectedSymbolRef.current = preferred.token.symbol;
+    lastTokenRef.current = { ...preferred.token, chainId: Number(chainId) };
     setTokenTouched(true);
-  }, [cartCount, shopRoutesLoading, shopMatchesToken, supportedShopTokenIndexes, tokens, shop]);
+  }, [
+    cartCount,
+    shopRoutesLoading,
+    shopMatchesToken,
+    supportedShopTokenIndexes,
+    tokens,
+    shop,
+    tokenTouched,
+    amount,
+    chainId,
+  ]);
 
   const shopPricingSymbol = !shop
     ? ""
@@ -440,8 +476,9 @@ export function V6PayCard() {
     const next = formatUnits(cartTotalInToken, decimals);
     setAmount(next);
     setDebouncedAmount(next);
+    // The chain and token are here so a total cleared with the token it was in is set again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartTotalInToken, cartCount, shopMatchesToken, mode]);
+  }, [cartTotalInToken, cartCount, shopMatchesToken, mode, chainId, selected?.token]);
 
   const tierIds = useMemo(
     () =>
@@ -647,7 +684,7 @@ export function V6PayCard() {
 
   const openConfirm = () => {
     if (phase === "safe-proposed") return;
-    if (!selected) return;
+    if (!selected || amount !== debouncedAmount || amountTooPrecise) return;
     if (amountRaw <= 0n && !creditOnlyCheckout) return;
     if (!pairVerified) return;
     if (notStarted || surfaceError || addBalanceViaRouter || insufficientBalance) return;
@@ -1076,6 +1113,8 @@ export function V6PayCard() {
     (isConnected && !pairVerified) ||
     (isConnected &&
       (!selected ||
+        amount !== debouncedAmount ||
+        amountTooPrecise ||
         addBalanceViaRouter ||
         insufficientBalance ||
         (surface?.pausePay === true && mode === "pay") ||
@@ -1200,37 +1239,38 @@ export function V6PayCard() {
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                disabled={busy}
+                disabled={busy || tokenIndex === -1}
                 placeholder="0.00"
                 aria-label="Amount"
                 className="col-start-1 row-start-2 min-h-11 border-0 bg-transparent pl-0 pr-3 pt-1 pb-0 text-zinc-900 text-2xl w-full placeholder:text-zinc-400 focus:ring-0 focus:outline-none sm:leading-6 disabled:opacity-60"
               />
-              {tokens.length > 1 ? (
+              {tokens.length > 1 || (tokens.length === 1 && tokenIndex === -1) ? (
                 // Valued by INDEX, not address — a token can appear direct and
                 // via-router, so the option stays in lock-step with the selection.
                 <TextSelect
                   value={String(Math.min(tokenIndex, tokens.length - 1))}
                   onChange={(value) => {
-                    setTokenTouched(true);
                     setDroppedToken(null);
                     const i = Number(value);
                     setTokenIndex(i);
                     const picked = tokens[i];
-                    if (picked) {
-                      selectedKeyRef.current = payTokenKey(picked);
-                      selectedSymbolRef.current = picked.symbol;
-                    }
+                    if (picked) lastTokenRef.current = { ...picked, chainId: Number(chainId) };
                     setTokenTouched(true);
                   }}
                   disabled={busy}
                   ariaLabel="Payment token"
                   className="relative col-start-2 row-start-2 inline-flex shrink-0 justify-self-end self-center items-center gap-1"
                   labelClassName="text-right select-none text-lg text-zinc-900"
-                  options={tokens.map((t, i) => ({
-                    value: String(i),
-                    label: t.symbol,
-                    disabled: cartCount > 0 && !shopRoutes?.[payTokenKey(t)]?.supported,
-                  }))}
+                  options={[
+                    ...(tokenIndex === -1
+                      ? [{ value: "-1", label: "Choose token", disabled: true }]
+                      : []),
+                    ...tokens.map((t, i) => ({
+                      value: String(i),
+                      label: tokenLabels[i],
+                      disabled: cartCount > 0 && !shopRoutes?.[payTokenKey(t)]?.supported,
+                    })),
+                  ]}
                 />
               ) : (
                 <span className="col-start-2 row-start-2 justify-self-end self-center text-right select-none text-lg">
@@ -1507,10 +1547,16 @@ export function V6PayCard() {
           You don&apos;t have enough {selected.symbol} on {chainDisplayName(chainId)}.
         </p>
       ) : null}
+      {amountTooPrecise && selected ? (
+        <p className="mt-2 text-xs text-red-600" role="alert">
+          {selected.symbol} has {decimals} decimal place{decimals === 1 ? "" : "s"}. Enter an amount
+          it can hold.
+        </p>
+      ) : null}
       {pairLine ? <p className="mt-2 text-sm text-zinc-600">{pairLine}</p> : null}
       {droppedToken ? (
         <p className="mt-2 text-sm text-zinc-600" role="status">
-          {droppedToken} isn&apos;t accepted on {chainDisplayName(chainId)}.
+          {droppedToken}
         </p>
       ) : null}
       {otherChainCart && mode === "pay" ? (

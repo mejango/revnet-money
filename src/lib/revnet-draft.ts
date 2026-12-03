@@ -88,6 +88,36 @@ function sanitizeStage(value: unknown): StageData {
       const beneficiaries = Array.isArray(row.beneficiary) ? row.beneficiary : [];
       // Drafts saved before Sticky became a hook type carry kind "sticky".
       const sticky = row.kind === "sticky" || isStickyRow(row);
+      const overrides = beneficiaries.slice(0, 16).flatMap((beneficiary) => {
+        const item = (beneficiary ?? {}) as Record<string, unknown>;
+        const chainId = Number(item.chainId);
+        const address = text(item.address, 64);
+        const caller = item.caller === true || address.trim().toLowerCase() === zeroAddress;
+        // Older blank overrides inherited the default. A wallet explicitly selected in the new editor still needs an address after reload.
+        return Number.isSafeInteger(chainId) &&
+          chainId > 0 &&
+          (caller || address.trim() || item.caller === false)
+          ? [
+              {
+                chainId: chainId as JBChainId,
+                address: caller ? "" : address,
+                ...(caller || item.caller === false ? { caller } : {}),
+              },
+            ]
+          : [];
+      });
+      const wallet = !sticky && row.kind !== "project" && row.kind !== "hook";
+      if (
+        row.kind === "caller" ||
+        (wallet && text(row.defaultBeneficiary, 64).trim().toLowerCase() === zeroAddress)
+      ) {
+        return {
+          percentage: numericText(row.percentage),
+          defaultBeneficiary: "",
+          kind: "caller" as const,
+          beneficiary: overrides,
+        };
+      }
       return {
         percentage: numericText(row.percentage),
         defaultBeneficiary: text(row.defaultBeneficiary, 64),
@@ -120,14 +150,7 @@ function sanitizeStage(value: unknown): StageData {
                     projectId: text(row.projectId, 12),
                   }
                 : {}),
-        beneficiary: beneficiaries.slice(0, 16).flatMap((beneficiary) => {
-          const item = (beneficiary ?? {}) as Record<string, unknown>;
-          const chainId = Number(item.chainId);
-          const address = text(item.address, 64);
-          return Number.isSafeInteger(chainId) && chainId > 0 && address
-            ? [{ chainId: chainId as JBChainId, address }]
-            : [];
-        }),
+        beneficiary: overrides,
       };
     }),
     stageStart: numericText(stage.stageStart) || "0",
@@ -473,7 +496,10 @@ export async function buildRevnetDraft({
           "A deployed reserved-token split uses routing or locking the Revnet create flow cannot reproduce.",
         );
       }
-      return { percentage, defaultBeneficiary: split.beneficiary };
+      // Nobody is named: the deployed split mints to whoever sends the distribution.
+      return split.beneficiary.toLowerCase() === zeroAddress
+        ? { percentage, defaultBeneficiary: "", kind: "caller" as const }
+        : { percentage, defaultBeneficiary: split.beneficiary };
     });
     const stored = autoIssuances
       .filter((row) => row.stageIndex === index)

@@ -207,7 +207,7 @@ describe("ChangeSplitRecipientsDialog Sticky hook", () => {
   it("offers Sticky as a hook type, never as a recipient type", async () => {
     const dialog = within(await openDialog(0));
     const kind = dialog.getByRole("combobox", { name: "Recipient type" });
-    expect(optionsOf(kind)).toEqual(["Address", "Project", "Hook"]);
+    expect(optionsOf(kind)).toEqual(["Address", "Distribution caller", "Project", "Hook"]);
     expect(dialog.queryByText("Sticky")).toBeNull();
 
     fireEvent.change(kind, { target: { value: "hook" } });

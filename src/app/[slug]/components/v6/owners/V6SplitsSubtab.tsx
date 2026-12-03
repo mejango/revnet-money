@@ -22,6 +22,7 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { useJBChainId, useJBContractContext, useJBTokenContext } from "@/lib/nana/project";
 import type { JBChainId } from "@/lib/nana/types";
 import { pickRevnetOperator } from "@/lib/revnetOperator";
+import { DISTRIBUTION_CALLER, isCallerSplit } from "@/lib/split-recipient";
 import { isStickyHook } from "@/lib/sticky";
 import { formatTokenSymbol } from "@/lib/utils";
 import {
@@ -318,6 +319,9 @@ export function V6SplitsSubtab({ projects }: { projects: ProjectItem[] }) {
                                   <span className="text-sm">
                                     <StickyRecipient split={split} chainId={c.chainId} />
                                   </span>
+                                ) : isCallerSplit(split) ? (
+                                  // Nobody is named: whoever sends the distribution gets it.
+                                  <span className="text-sm">{DISTRIBUTION_CALLER}</span>
                                 ) : (
                                   <span className="inline-flex items-center gap-2 text-sm">
                                     <EthereumAddress
