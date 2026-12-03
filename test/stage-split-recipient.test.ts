@@ -47,6 +47,9 @@ describe("reserved-token split recipients", () => {
     expect(stageSplitRecipient(project, 8453).projectId).toBe(42n);
     expect(splitRowError({ ...project, projectId: "0" })).toMatch(/project ID/u);
     expect(splitRowError({ ...project, defaultBeneficiary: "" })).toMatch(/required/u);
+    expect(() => stageSplitRecipient({ ...project, defaultBeneficiary: zeroAddress }, 1)).toThrow(
+      /nonzero address/u,
+    );
   });
 
   it("encodes the Market maker as the chain's LP split hook, and refuses a chain without one", () => {
@@ -67,6 +70,7 @@ describe("reserved-token split recipients", () => {
       hook: HOOK,
     });
     expect(splitRowError({ ...custom, hookAddress: "0x12" })).toMatch(/hook/u);
+    expect(() => stageSplitRecipient({ ...custom, hookAddress: zeroAddress }, 1)).toThrow(/hook/u);
     expect(stageSplitHooks([{ splits: [project, market, custom] }])).toEqual([HOOK]);
   });
 

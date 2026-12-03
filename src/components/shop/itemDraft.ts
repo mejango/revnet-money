@@ -169,7 +169,7 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
   if (split.kind === "hook") {
     const hook = split.hook?.trim() ?? "";
     const id = split.projectId?.trim() ?? "";
-    if (!isAddress(hook)) return "needs a valid hook address.";
+    if (!isNonzeroAddress(hook, { strict: true })) return "needs a valid, nonzero hook address.";
     if (id && !SPLIT_PROJECT_ID.test(id)) return "needs a valid project ID, or none.";
     if (beneficiary && !isAddress(beneficiary)) return "needs a valid recipient address, or none.";
     return {
@@ -183,7 +183,7 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
     const address = override || beneficiary;
     // The 721 hook pays nobody for a split that names no one (it has no "caller" rule: the
     // share falls back to the project's balance), so a wallet row always names a wallet.
-    if (!isAddress(address) || !isNonzeroAddress(address)) {
+    if (!isNonzeroAddress(address, { strict: true })) {
       return "needs a valid, nonzero beneficiary address.";
     }
     return { ...plain, projectId: 0n, beneficiary: address };
@@ -198,7 +198,9 @@ function splitRecipient(split: DraftSplit, chainId?: JBChainId): SplitRecipient 
       hook: zeroAddress,
     };
   }
-  if (!isAddress(beneficiary)) return "needs a valid address to receive the project's tokens.";
+  if (!isNonzeroAddress(beneficiary, { strict: true })) {
+    return "needs a valid, nonzero address to receive the project's tokens.";
+  }
   return { ...plain, projectId: projectIdOf(id), beneficiary };
 }
 

@@ -60,7 +60,7 @@ import {
   recoverLaunchAt,
   type LaunchShown,
 } from "./helpers/launchRecovery";
-import { launchReview, type LaunchReviewRow } from "./helpers/launchReview";
+import type { LaunchReviewRow } from "./helpers/launchReview";
 import { parseDeployData } from "./helpers/parseDeployData";
 import { pinProjectMetadata } from "./helpers/pinProjectMetaData";
 import { calculateFinalStageStarts } from "./helpers/recalculateStageStarts";
@@ -244,6 +244,7 @@ export default function Page() {
     const salt = (launchKey && retrySaltOf(launchKey)) || createSalt();
     const timestamp = Math.floor(Date.now() / 1000);
 
+    const { launchReview } = await import("./helpers/launchReview");
     const relayrTransactions = [];
     const context: LaunchReviewRow[] = [];
     let directRequest: ReturnType<typeof parseDeployData> | null = null;

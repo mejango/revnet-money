@@ -2139,3 +2139,7 @@ The final direct, Safe and Relayr wallet reviews take their context from the com
 The pay form identifies an asset by its chain, address and route. A displaced asset clears the amount and requires a fresh choice. Excess payment precision blocks review while the new input is being debounced. New and edited shop discounts accept half-point precision and review displays the effective price. A zero or missing treasury quote can use face value only for that chain’s canonical USDC.
 
 The required production audit failed on the previous DOMPurify version and passed after updating 3.4.17 to 3.4.18. Independent exact-call regression coverage passed 301 tests in six suites.
+
+The split encoders require a nonzero custom hook and a nonzero beneficiary for project payments. The production bundle initially measured 2,027.8 KiB against the existing 2,023 KiB ceiling. Sharing the button, select and split encoders across create, operator and shop dialogs reduced the same candidate to 2,011.9 KiB. The launch review formatter loads on submission.
+
+The proxy burst test now holds its clock still while issuing its burst. Under load the previous wall-clock test had sometimes taken long enough to earn another request.

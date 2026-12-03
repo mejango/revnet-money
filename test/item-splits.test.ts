@@ -1,4 +1,5 @@
 import { buildTierConfigs, itemSplitHooks, newDraftItem } from "@/components/shop/itemDraft";
+import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
@@ -54,6 +55,9 @@ describe("shop item split recipients", () => {
       10,
     )[0];
     expect(full).toMatchObject({ hook: OTHER, projectId: 7n, beneficiary: WALLET });
+    expect(() =>
+      splitsOn([{ percent: "10", kind: "hook", hook: zeroAddress, beneficiary: "" }], 1),
+    ).toThrow(/nonzero hook/u);
     expect(
       itemSplitHooks(item([{ percent: "10", kind: "hook", hook: OTHER, beneficiary: "" }])),
     ).toEqual([OTHER]);
@@ -75,6 +79,9 @@ describe("shop item split recipients", () => {
     expect(refusal({ percent: "10", kind: "project", projectId: "7", beneficiary: "" })).toMatch(
       /receive the project's tokens/u,
     );
+    expect(
+      refusal({ percent: "10", kind: "project", projectId: "7", beneficiary: zeroAddress }),
+    ).toMatch(/nonzero address/u);
     // A wallet address is not a project id, even on one chain.
     expect(
       buildTierConfigs(

@@ -26,8 +26,8 @@ export type SplitRowKind = "address" | "caller" | "project" | "sticky" | "fundma
 export const DISTRIBUTION_CALLER = "Distribution caller";
 
 /** A valid address other than the zero address. */
-export function isNonzeroAddress(value: string): value is Address {
-  return isAddress(value, { strict: false }) && value.toLowerCase() !== zeroAddress;
+export function isNonzeroAddress(value: string, options = { strict: false }): value is Address {
+  return value !== zeroAddress && isAddress(value, options);
 }
 
 /** Whether a stored split is the distribution caller's: nothing routes it and nobody is named. */
@@ -110,7 +110,8 @@ export function splitRowError(row: SplitDraft): string | null {
     return null;
   }
   if (kind === "custom") {
-    if (!valid(row.hookAddress?.trim() ?? "")) return "Enter the hook's contract address";
+    if (!isNonzeroAddress(row.hookAddress?.trim() ?? ""))
+      return "Enter the hook's contract address";
     if (row.projectId?.trim() && !SPLIT_PROJECT_ID.test(row.projectId.trim())) {
       return "Enter a project ID, or none";
     }
@@ -126,6 +127,9 @@ export function splitRowError(row: SplitDraft): string | null {
     }
   }
   if (!address) return "Address is required";
+  if (kind === "project" && !isNonzeroAddress(address)) {
+    return "Enter a nonzero address to receive the project's tokens";
+  }
   return valid(address) ? null : "Invalid address";
 }
 
