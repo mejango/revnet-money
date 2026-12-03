@@ -196,12 +196,7 @@ for (const file of workflowFiles) {
   }
 }
 
-for (const name of [
-  "NEXT_PUBLIC_SITE_URL",
-  "NEXT_PUBLIC_VERSION",
-  "NEXT_PUBLIC_PARA_API_KEY",
-  "NEXT_PUBLIC_PARA_ENV",
-]) {
+for (const name of ["NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_VERSION"]) {
   if (!exampleEnvironment.includes(`${name}=`)) {
     throw new Error(`.env.example is missing ${name}`);
   }

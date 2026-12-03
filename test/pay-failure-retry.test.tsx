@@ -87,9 +87,6 @@ vi.mock("@/components/ButtonWithWallet", () => ({
     connectWalletText?: string;
   }) => <button {...props}>{children}</button>,
 }));
-vi.mock("@/components/GetFunds", () => ({
-  useOnRamp: () => ({ supported: false, buy: vi.fn() }),
-}));
 vi.mock("@/components/IpfsImage", () => ({ ImageWithFallback: () => null }));
 vi.mock("@/hooks/useTokenBalances", () => ({
   useTokenBalances: () => ({
@@ -122,8 +119,8 @@ vi.mock("@/lib/paymentTerminal", () => ({
     };
   },
 }));
-vi.mock("@/providers/ParaAuthContext", () => ({
-  useParaAuth: () => ({ requestSignIn: vi.fn() }),
+vi.mock("@/providers/SignInContext", () => ({
+  useRequestSignIn: () => vi.fn(),
 }));
 vi.mock("@/app/[slug]/components/PayCard/SelectedSuckerContext", () => ({
   useSelectedSucker: () => ({

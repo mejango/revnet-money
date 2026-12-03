@@ -1,10 +1,10 @@
 import { V6PayCard } from "@/app/[slug]/components/v6/pay/V6PayCard";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { parseUnits, type Address } from "viem";
+import { type Address } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// What the amount means, and so what the receipt and the on-ramp may do with it.
+// What the amount means, and so what the receipt may do with it.
 
 const NATIVE = "0x000000000000000000000000000000000000EEEe" as Address;
 const USDC_ETH = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as Address;
@@ -23,8 +23,6 @@ const token = (address: Address, symbol: string, decimals: number) => ({
 
 const mocks = vi.hoisted(() => ({
   chainId: 1,
-  supported: true,
-  buy: vi.fn(),
   routeAmounts: [] as bigint[],
   routeDelay: null as Promise<void> | null,
   cart: [] as Record<string, unknown>[],
@@ -51,9 +49,6 @@ vi.mock("wagmi", async (importOriginal) => ({
 }));
 vi.mock("@/hooks/useReviewedAction", () => ({
   useReviewedAction: () => ({ run: vi.fn(), phase: "idle" }),
-}));
-vi.mock("@/components/GetFunds", () => ({
-  useOnRamp: () => ({ supported: mocks.supported, buy: mocks.buy }),
 }));
 vi.mock("@/components/IpfsImage", () => ({ ImageWithFallback: () => null }));
 vi.mock("@/hooks/useTokenBalances", () => ({
@@ -100,8 +95,8 @@ vi.mock("@/lib/paymentTerminal", () => ({
     };
   },
 }));
-vi.mock("@/providers/ParaAuthContext", () => ({
-  useParaAuth: () => ({ requestSignIn: vi.fn() }),
+vi.mock("@/providers/SignInContext", () => ({
+  useRequestSignIn: () => vi.fn(),
 }));
 vi.mock("@/app/[slug]/components/PayCard/SelectedSuckerContext", () => ({
   useSelectedSucker: () => ({
@@ -157,8 +152,6 @@ const pickToken = (value: string) =>
 
 beforeEach(() => {
   mocks.chainId = 1;
-  mocks.supported = true;
-  mocks.buy.mockReset();
   mocks.routeAmounts = [];
   mocks.routeDelay = null;
   mocks.cart = [];
@@ -175,54 +168,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("Card or bank", () => {
-  it("stays picked on a first pick", async () => {
-    renderCard();
-    pickToken("buy");
-    await waitFor(() => expect(amountInput().placeholder).toBe("$0.00"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect((screen.getByLabelText("Payment token") as HTMLSelectElement).value).toBe("buy");
-  });
-
-  it("quotes $25 at what $25 buys, never 25 tokens", async () => {
-    renderCard();
-    pickToken("buy");
-    typeAmount("25");
-
-    // 25 * 0.000448363... ETH * 352 REV: about 3.9456 REV, where the bug showed 8,800.
-    await screen.findByText("3.9456 REV");
-    expect(screen.getByText("You get about")).toBeInTheDocument();
-    expect(screen.getByText("Before card or bank fees")).toBeInTheDocument();
-    expect(screen.queryByText(/^At least/)).toBeNull();
-    expect(mocks.routeAmounts).toEqual([25n * WEI_PER_DOLLAR]);
-    expect(mocks.routeAmounts).not.toContain(parseUnits("25", 18));
-  });
-
-  it("hands the provider the dollars typed", async () => {
-    renderCard();
-    pickToken("buy");
-    typeAmount("25");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Pay" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Buy ETH" }));
-    expect(mocks.buy).toHaveBeenCalledWith({ fiatQuantity: "25" });
-  });
-
-  it("clears the digits when they change unit", async () => {
-    renderCard();
-    pickToken("buy");
-    typeAmount("25");
-    pickToken("0");
-    await waitFor(() => expect(amountInput().value).toBe(""));
-  });
-
-  it("is not offered where it cannot buy anything, even to an empty wallet", async () => {
-    mocks.supported = false;
-    mocks.balance = 0n;
-    renderCard();
-    await waitFor(() => expect(amountInput().placeholder).toBe("0.00"));
-  });
-
+describe("the amount", () => {
   describe("with items in the cart", () => {
     beforeEach(() => {
       mocks.shop = {
@@ -250,16 +196,6 @@ describe("Card or bank", () => {
       mocks.cart = [
         { tierId: 1n, quantity: 1, price: 10n ** 18n, currency: 1, hook: HOOK, chainId: 1 },
       ];
-    });
-
-    it("keeps the total in tokens and buys the token, not that many dollars", async () => {
-      renderCard();
-      await waitFor(() => expect(amountInput().value).toBe("1"));
-      pickToken("buy");
-      await waitFor(() => expect(amountInput().value).toBe("1"));
-      fireEvent.click(screen.getByRole("button", { name: "Pay" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Buy ETH" }));
-      expect(mocks.buy).toHaveBeenCalledWith(undefined);
     });
 
     it("clears the total when the cart empties", async () => {

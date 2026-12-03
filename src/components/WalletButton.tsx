@@ -1,22 +1,14 @@
 "use client";
 
 import { chainDisplayName, USDC_DECIMALS } from "@/app/constants";
-import { GetFunds } from "@/components/GetFunds";
 import { ViewAsDialog } from "@/components/ViewAsDialog";
 import { useEnsName } from "@/hooks/ens/useEnsName";
-import { IS_DETERMINISTIC_BROWSER } from "@/lib/browserEnvironment";
 import { useJBProject, useJBTokenContext } from "@/lib/nana/project";
 import { isPairCheckPending, useSuckers, useSuckersUserTokenBalance } from "@/lib/nana/suckers";
 import { cn, formatEthAddress, formatTokenSymbol } from "@/lib/utils";
 import { useViewAs } from "@/lib/view-as";
-import { signOutOnce } from "@/providers/para-bridge";
-import {
-  logoutParaSession,
-  ParaLocalDisconnectError,
-  ParaSessionLogoutError,
-} from "@/providers/para-logout";
-import { useParaAuth } from "@/providers/ParaAuthContext";
-import { preloadParaHost } from "@/providers/preload-para";
+import { preloadSignIn } from "@/providers/preload-sign-in";
+import { useRequestSignIn } from "@/providers/SignInContext";
 import { USDC_ADDRESSES, type JBChainId } from "@bananapus/nana-sdk-core";
 import { useQuery } from "@tanstack/react-query";
 import { getConnections } from "@wagmi/core";
@@ -40,6 +32,18 @@ type WalletConnectButtonProps = Omit<ButtonProps, "children"> & {
   label?: string;
   menuAlign?: "left" | "right";
 };
+
+let signingOut: Promise<void> | null = null;
+
+/** One sign-out at a time, app-wide: a second call joins the one under way. */
+function signOutOnce(run: () => Promise<unknown>): Promise<void> {
+  signingOut ??= run()
+    .then(() => undefined)
+    .finally(() => {
+      signingOut = null;
+    });
+  return signingOut;
+}
 
 const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([disabled])';
 
@@ -254,15 +258,14 @@ export function WalletConnectButton({
   variant = "default",
   ...props
 }: WalletConnectButtonProps) {
-  const { requestSignIn } = useParaAuth();
+  const requestSignIn = useRequestSignIn();
   const [open, setOpen] = useState(false);
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const menu = useDismissableMenu(open, setOpen);
 
   return (
-    // The sign-in sheet now carries every way in — email, phone, socials,
-    // wallets — so a menu in front of it would only ask which door to use
-    // twice. Impersonation is the one thing left that needs its own control.
+    // The sign-in sheet carries every way in, so a menu in front of it would
+    // only ask which door to use twice.
     <div className="inline-flex items-center gap-3">
       <Button
         ref={menu.triggerRef}
@@ -270,11 +273,9 @@ export function WalletConnectButton({
         type={props.type ?? "button"}
         variant={variant}
         className={className}
-        // Fetch Para's runtime as the pointer arrives, so the click has
-        // nothing left to wait for.
-        onMouseEnter={preloadParaHost}
-        onFocus={preloadParaHost}
-        onTouchStart={preloadParaHost}
+        onMouseEnter={preloadSignIn}
+        onFocus={preloadSignIn}
+        onTouchStart={preloadSignIn}
         onClick={(event) => {
           props.onClick?.(event);
           if (event.defaultPrevented) return;
@@ -317,31 +318,10 @@ export function WalletButton() {
   const { disconnectAsync, isPending } = useDisconnect();
 
   /**
-   * End the session, whatever is holding it.
-   *
-   * Two things can outlive a click on Disconnect. Para's session is authoritative and survives
-   * Wagmi entirely, so it is asked first — and asked whenever one EXISTS, not when the active
-   * connector happens to be named "para": an email sign-in whose connector reads as anything
-   * else took the plain path, failed, and left the account signed in with nothing but "the
-   * wallet could not disconnect" to show for it.
-   *
-   * Wagmi's own disconnect can then refuse — a connector it holds but is no longer connected
-   * to. Asking each live connection to go instead is what actually clears that.
+   * Wagmi's own disconnect can refuse: a connector it holds but is no longer connected to.
+   * Asking each live connection to go instead is what clears that.
    */
   const endSession = useCallback(async () => {
-    if (!IS_DETERMINISTIC_BROWSER) {
-      let hasParaSession: boolean;
-      try {
-        const { getParaClient } = await import("@/providers/para-config");
-        hasParaSession = await getParaClient().isFullyLoggedIn();
-      } catch {
-        throw new ParaSessionLogoutError();
-      }
-      if (hasParaSession) {
-        await logoutParaSession({ disconnect: disconnectAsync });
-        return;
-      }
-    }
     try {
       await disconnectAsync();
     } catch (error) {
@@ -585,18 +565,6 @@ export function WalletButton() {
           >
             Copy address
           </button>
-          {/* One entry, not one per asset: both ride the same networks, so two rows would
-              always appear and disappear together, and the provider asks which anyway. */}
-          <GetFunds
-            symbol="ETH"
-            label="Get ETH and USDC"
-            chainId={chain?.id}
-            onNavigate={() => {
-              setOpen(false);
-              menu.triggerRef.current?.focus();
-            }}
-            className="block min-h-11 w-full px-3 py-2 text-left text-sm text-melon-950 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950"
-          />
           <button
             type="button"
             role="menuitem"
@@ -606,15 +574,7 @@ export function WalletButton() {
               setParaLogoutPending(true);
               void signOutOnce(endSession)
                 .then(() => setOpen(false))
-                .catch((error: unknown) => {
-                  setDisconnectError(
-                    error instanceof ParaSessionLogoutError
-                      ? "The embedded wallet could not sign out. Your session is still connected; try again."
-                      : error instanceof ParaLocalDisconnectError
-                        ? "You signed out, but the local wallet state did not reset. Try again or reload."
-                        : "The wallet could not disconnect. Try again.",
-                  );
-                })
+                .catch(() => setDisconnectError("The wallet could not disconnect. Try again."))
                 .finally(() => setParaLogoutPending(false));
             }}
             className={cn(

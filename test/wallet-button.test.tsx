@@ -1,7 +1,7 @@
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { WalletButton, WalletConnectButton } from "@/components/WalletButton";
 import { clearViewAs, setViewAs } from "@/lib/view-as";
-import { ParaAuthContext } from "@/providers/ParaAuthContext";
+import { SignInContext } from "@/providers/SignInContext";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Address } from "viem";
@@ -15,7 +15,6 @@ const wallet = vi.hoisted(() => ({
   connectors: vi.fn(),
   disconnectAsync: vi.fn(),
   jbChainId: vi.fn(),
-  logoutParaSession: vi.fn(),
   project: vi.fn(),
   readContract: vi.fn(),
   reset: vi.fn(),
@@ -24,9 +23,6 @@ const wallet = vi.hoisted(() => ({
   switchChainAsync: vi.fn(),
   tokenContext: vi.fn(),
 }));
-
-/** Whether Para reports a live session when Disconnect asks. */
-const paraSessionLive = vi.hoisted(() => ({ value: false, failure: false }));
 
 vi.mock("wagmi", () => ({
   useAccount: wallet.account,
@@ -54,17 +50,6 @@ vi.mock("@wagmi/core", () => ({
   getConnections: () => [],
 }));
 
-vi.mock("@/providers/para-config", () => ({
-  // Disconnect asks whether a Para session exists before deciding how to end it.
-  getParaClient: () => ({
-    isFullyLoggedIn: async () => {
-      if (paraSessionLive.failure) throw new Error("Para check unavailable: private details");
-      return paraSessionLive.value;
-    },
-  }),
-  PARA_APP: { appName: "Revnet" },
-}));
-
 vi.mock("@/lib/nana/project", () => ({
   useJBChainId: wallet.jbChainId,
   useJBProject: wallet.project,
@@ -77,16 +62,9 @@ vi.mock("@/lib/nana/suckers", () => ({
   useSuckersUserTokenBalance: wallet.suckerBalances,
 }));
 vi.mock("@/hooks/ens/useEnsName", () => ({ useEnsName: () => ({ data: null }) }));
-vi.mock("@/providers/para-logout", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/providers/para-logout")>();
-  return { ...original, logoutParaSession: wallet.logoutParaSession };
-});
-
 describe("local wallet controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    paraSessionLive.failure = false;
-    paraSessionLive.value = false;
     clearViewAs();
     wallet.account.mockReturnValue({
       address: undefined,
@@ -103,26 +81,17 @@ describe("local wallet controls", () => {
     ]);
     wallet.connectAsync.mockResolvedValue(undefined);
     wallet.disconnectAsync.mockResolvedValue(undefined);
-    wallet.logoutParaSession.mockResolvedValue(undefined);
     wallet.switchChainAsync.mockResolvedValue(undefined);
   });
 
   it("sends a disconnected visitor straight to the sign-in sheet", () => {
-    // The sheet carries email, phone, socials and wallets, so a menu in front
-    // of it would only ask which door to use twice.
+    // The sheet carries every way in, so a menu in front of it would only ask which door
+    // to use twice.
     const requestSignIn = vi.fn();
     render(
-      <ParaAuthContext.Provider
-        value={{
-          enabled: true,
-          modalOpen: false,
-          requestSignIn,
-          requestAddFunds: vi.fn(),
-          sessionVersion: 0,
-        }}
-      >
+      <SignInContext.Provider value={requestSignIn}>
         <WalletConnectButton />
-      </ParaAuthContext.Provider>,
+      </SignInContext.Provider>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -185,73 +154,21 @@ describe("local wallet controls", () => {
     expect(await screen.findByRole("button", { name: /0x1234.*5678/i })).toBeVisible();
   });
 
-  it("keeps a failed Para logout connected and offers a sanitized retry", async () => {
-    const { ParaSessionLogoutError } = await import("@/providers/para-logout");
+  it("keeps a failed disconnect signed in and says so", async () => {
     wallet.account.mockReturnValue({
       address: "0x1234567890abcdef1234567890abcdef12345678",
       chain: { name: "Ethereum" },
-      connector: { id: "para" },
       isConnected: true,
     });
-    paraSessionLive.value = true;
-    wallet.logoutParaSession.mockRejectedValueOnce(new ParaSessionLogoutError());
+    wallet.disconnectAsync.mockRejectedValueOnce(new Error("private details"));
 
     render(<WalletButton />);
     fireEvent.click(await screen.findByRole("button", { name: /0x1234.*5678/i }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
 
-    expect(
-      await screen.findByText(
-        "The embedded wallet could not sign out. Your session is still connected; try again.",
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: "Disconnect" })).toBeVisible();
-    paraSessionLive.value = false;
-  });
-
-  it("keeps a session-check failure connected and retries before any local disconnect", async () => {
-    wallet.account.mockReturnValue({
-      address: "0x1234567890abcdef1234567890abcdef12345678",
-      chain: { id: 1, name: "Ethereum" },
-      isConnected: true,
-    });
-    window.localStorage.setItem("revnet.para-session", "true");
-    paraSessionLive.failure = true;
-    render(<WalletButton />);
-    fireEvent.click(await screen.findByRole("button", { name: /0x1234.*5678/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Your session is still connected; try again.");
-    expect(alert).not.toHaveTextContent("private details");
-    expect(wallet.disconnectAsync).not.toHaveBeenCalled();
-    expect(wallet.logoutParaSession).not.toHaveBeenCalled();
-    expect(window.localStorage.getItem("revnet.para-session")).toBe("true");
-    paraSessionLive.failure = false;
-    paraSessionLive.value = true;
-    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
-    await waitFor(() => expect(wallet.logoutParaSession).toHaveBeenCalledOnce());
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    window.localStorage.removeItem("revnet.para-session");
-  });
-
-  it("ends a Para session whatever the connector calls itself", async () => {
-    // The old check keyed on `connector.id === "para"`. An email sign-in whose connector reads
-    // as anything else took the plain Wagmi path, failed, and left the visitor signed in with
-    // "the wallet could not disconnect" and no way out.
-    paraSessionLive.value = true;
-    wallet.account.mockReturnValue({
-      address: "0x1234567890abcdef1234567890abcdef12345678",
-      chain: { name: "Ethereum" },
-      connector: { id: "injected" },
-      isConnected: true,
-    });
-
-    render(<WalletButton />);
-    fireEvent.click(await screen.findByRole("button", { name: /0x1234.*5678/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
-
-    await waitFor(() => expect(wallet.logoutParaSession).toHaveBeenCalled());
-    paraSessionLive.value = false;
+    expect(alert).toHaveTextContent("The wallet could not disconnect. Try again.");
+    expect(screen.getByRole("menuitem", { name: "Disconnect" })).toBeVisible();
   });
 
   describe("the wallet balance amounts", () => {

@@ -5,9 +5,8 @@ Revnet Money is the v6-only Revnet application. Project routes use
 
 This is a [wagmi](https://wagmi.sh) + [Next.js](https://nextjs.org) + Tailwind +
 [Juicebox](https://juicebox.money) project. Installed browser wallets are
-discovered through EIP-6963 with a generic injected-provider fallback. Para v3
-provides an optional embedded email/social wallet without loading its runtime
-for anonymous visitors.
+discovered through EIP-6963 with a generic injected-provider fallback. WalletConnect,
+Coinbase Wallet and Safe load only when picked.
 
 # Getting Started
 
@@ -17,7 +16,7 @@ for anonymous visitors.
    cp .env.example .env.local
    ```
 
-   The local defaults use real Bendystraw mainnet and testnet data, Para beta,
+   The local defaults use real Bendystraw mainnet and testnet data
    and `https://dev.juicebox.center` for RPC reads and IPFS writes. No provider
    credential or Center API key is required.
 
