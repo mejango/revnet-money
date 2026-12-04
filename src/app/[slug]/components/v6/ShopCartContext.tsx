@@ -32,7 +32,7 @@ interface ShopCart {
   items: ShopCartItem[];
   previewSlot: HTMLDivElement | null;
   setPreviewSlot: (slot: HTMLDivElement | null) => void;
-  add: (item: ShopCartItem) => void;
+  add: (item: ShopCartItem, mode?: "increment" | "at-least") => void;
   remove: (tierId: bigint, chainId: number) => void;
   setQuantity: (tierId: bigint, chainId: number, quantity: number) => void;
   clear: () => void;
@@ -66,13 +66,19 @@ export function ShopCartProvider({ scope, children }: PropsWithChildren<{ scope:
   );
 
   const add = useCallback(
-    (item: ShopCartItem) => {
+    (item: ShopCartItem, mode: "increment" | "at-least" = "increment") => {
       setItems((prev) => {
         const existing = prev.find((i) => i.tierId === item.tierId && i.chainId === item.chainId);
         if (existing) {
-          return prev.map((i) =>
-            i === existing ? { ...i, quantity: i.quantity + item.quantity } : i,
-          );
+          // An offer names the target quantity. A repeated or superseded Add must not stack it.
+          if (
+            mode === "at-least" &&
+            (existing.quantity >= item.quantity ||
+              existing.hook.toLowerCase() !== item.hook.toLowerCase())
+          )
+            return prev;
+          const quantity = mode === "at-least" ? item.quantity : existing.quantity + item.quantity;
+          return prev.map((i) => (i === existing ? { ...i, quantity } : i));
         }
         return [...prev, item];
       });

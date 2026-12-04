@@ -81,4 +81,5 @@
 
 ## 2026-12-04 — Suggested shop items in the pay card
 
-- Introduce optional purchases with “Paying this could get you”. Pair each quantity and name with its thumbnail and use “Add” for the explicit cart action.
+- Introduce optional purchases with “Paying could get you”. Pair each quantity and name with its thumbnail, give every row its own “Add”, and end the list with “Add all”, including a one-row offer.
+- Correction: one Add for the whole offer left no way to take a single item. Derive the offered rows from the live plan for the whole typed amount minus what the offer-started cart already holds, set quantities instead of incrementing them, and keep the offer's remainder apart from the cart's own.

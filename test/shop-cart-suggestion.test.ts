@@ -1,4 +1,5 @@
 import {
+  remainingShopOffer,
   shopValueOfPayment,
   suggestShopCart,
 } from "@/app/[slug]/components/v6/pay/shopCartSuggestion";
@@ -109,5 +110,33 @@ describe("shop cart suggestions", () => {
     expect(suggestShopCart({ ...terms, credits: undefined })).toBeNull();
     expect(suggestShopCart({ ...terms, pricePerUnit: null })).toBeNull();
     expect(suggestShopCart({ ...terms, preventOverspending: null })).toBeNull();
+  });
+
+  it("offers only what the cart lacks of the plan, and nothing once the cart leaves the plan", () => {
+    const plan = suggestShopCart({ ...checkout, tiers: [tier(1, 4n, 2), tier(2, 1n, 5)] })!.items;
+    const whole = [
+      { tierId: 1, quantity: 2, total: 2, price: 4n },
+      { tierId: 2, quantity: 2, total: 2, price: 1n },
+    ];
+    expect(remainingShopOffer(plan, [])).toEqual(whole);
+    // An accepted row leaves; a partly held one offers the rest and still names the plan's total.
+    expect(remainingShopOffer(plan, [{ tierId: 1n, quantity: 2 }])).toEqual([whole[1]]);
+    expect(remainingShopOffer(plan, [{ tierId: 2n, quantity: 1 }])).toEqual([
+      whole[0],
+      { tierId: 2, quantity: 1, total: 2, price: 1n },
+    ]);
+    // The whole plan in the cart leaves nothing to add again.
+    expect(
+      remainingShopOffer(plan, [
+        { tierId: 1n, quantity: 2 },
+        { tierId: 2n, quantity: 2 },
+      ]),
+    ).toEqual([]);
+    // More than the plan holds, or a tier outside it, spends a budget the plan did not check.
+    expect(remainingShopOffer(plan, [{ tierId: 1n, quantity: 3 }])).toBeNull();
+    expect(remainingShopOffer(plan, [{ tierId: 9n, quantity: 1 }])).toBeNull();
+    // Stock fell below what was accepted: the new plan no longer covers the cart.
+    const shrunk = suggestShopCart({ ...checkout, tiers: [tier(1, 4n, 1), tier(2, 1n, 5)] })!.items;
+    expect(remainingShopOffer(shrunk, [{ tierId: 1n, quantity: 2 }])).toBeNull();
   });
 });
