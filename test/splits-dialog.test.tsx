@@ -207,8 +207,15 @@ describe("ChangeSplitRecipientsDialog Sticky hook", () => {
   it("offers Sticky as a hook type, never as a recipient type", async () => {
     const dialog = within(await openDialog(0));
     const kind = dialog.getByRole("combobox", { name: "Recipient type" });
-    expect(optionsOf(kind)).toEqual(["Address", "Distribution caller", "Project", "Hook"]);
+    expect(optionsOf(kind)).toEqual(["Address", "Project", "Hook", "Distribution caller"]);
     expect(dialog.queryByText("Sticky")).toBeNull();
+
+    fireEvent.change(kind, { target: { value: "caller" } });
+    expect(
+      await dialog.findByText("Goes to whoever sends this distribution permissionlessly", {
+        selector: "p",
+      }),
+    ).toBeInTheDocument();
 
     fireEvent.change(kind, { target: { value: "hook" } });
     const hookType = await dialog.findByRole("combobox", { name: "Hook type" });

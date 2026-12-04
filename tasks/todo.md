@@ -2166,3 +2166,22 @@ The mapper uses the indexed caller, sender and source-project markers. Only raw 
 The focused regression suite covers direct payments, routed and missing identities, group handling and share output. The production browser fixture reproduces the old beneficiary-as-buyer text and checks that both roles fit a narrow feed card.
 
 The reviewed client passed all 3,246 tests across 342 suites with coverage. The production standalone artifact passed its startup check. All client JavaScript measured 2,016.2 KiB gzip against the 2,023 KiB budget.
+
+## Caller option order and help text
+
+## Plan refinement
+
+- **Objective:** Place Distribution caller last and match the requested help text in both recipient forms.
+- **System fit:** Update the create and owner editor presentation. Preserve the selected values and their existing compilation.
+- **Reuse and simplicity:** Keep both existing selectors and put the shared wording beside the existing caller label.
+- **Evidence and unknowns:** The current main branch has Address, Caller, Project, Hook in both full menus, and already puts caller last in the chain override.
+- **Verification:** Check option order, caller selection and exact help text using the existing split form suites; review the final diff and merge after CI passes.
+- **Resource budget:** Use a focused local run and the repository's release checks.
+- [x] Verify the create and edit menus.
+
+### Review
+
+The create and owner editor tests exercise the last option and its exact help sentence. All 47 tests across the two form suites and the stage recipient suite passed, and the patch passed whitespace checks.
+
+The hosted production audit subsequently flagged the pinned DOMPurify 3.4.18 through GHSA-hrxw-jjj6-2g2j. Use the patched 3.5.1 minor release, verify sanitized project content and rerun the required audit.
+The updated sanitizer and split form tests passed, and the production audit passed after the dependency update.

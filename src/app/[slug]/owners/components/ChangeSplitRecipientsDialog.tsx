@@ -29,6 +29,7 @@ import { SAFE_PROPOSAL_UNCONFIRMED_LINE } from "@/lib/reviewed-call";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import {
   DISTRIBUTION_CALLER,
+  DISTRIBUTION_CALLER_HELP,
   isCallerSplit,
   marketMakerUnavailableReason,
   splitRowKind,
@@ -633,11 +634,11 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                     className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                                   >
                                                     <option value="address">Address</option>
+                                                    <option value="project">Project</option>
+                                                    <option value="hook">Hook</option>
                                                     <option value="caller">
                                                       {DISTRIBUTION_CALLER}
                                                     </option>
-                                                    <option value="project">Project</option>
-                                                    <option value="hook">Hook</option>
                                                   </select>
                                                 ) : null}
                                                 {isHook && !routing && !locked ? (
@@ -747,8 +748,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                     </p>
                                                   ) : rowKind === "caller" ? (
                                                     <p className="text-sm text-zinc-500">
-                                                      Whoever sends a distribution receives this
-                                                      share.
+                                                      {DISTRIBUTION_CALLER_HELP}
                                                     </p>
                                                   ) : rowKind === "address" ? null : (
                                                     beneficiaryField

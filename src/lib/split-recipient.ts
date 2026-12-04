@@ -24,6 +24,7 @@ export type SplitRowKind = "address" | "caller" | "project" | "sticky" | "fundma
  * or zero address. The 721 hook has no such rule: a shop split like that pays nobody.
  */
 export const DISTRIBUTION_CALLER = "Distribution caller";
+export const DISTRIBUTION_CALLER_HELP = "Goes to whoever sends this distribution permissionlessly";
 
 /** A valid address other than the zero address. */
 export function isNonzeroAddress(value: string, options = { strict: false }): value is Address {
