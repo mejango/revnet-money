@@ -95,3 +95,9 @@
 - “You get at least” belongs to a positive project-token minimum. Credits or items without one read “You get”, including a payment that issues no tokens.
 - A cart edit can change what the same payment returns. While the changed cart is quoted, the last direct quote for the same amount, token, route, terminals, shop, payer and tolerance may stay on screen only under “Previous estimate, updating”. It is never “You get at least”, never enables Pay, and no review, metadata or minimum is built from it. Another amount or scope, a failed quote or an error shows no estimate.
 - Pay-card rows show one unit's price under the name, small and muted like the Shop, with “each” only above one. A selected row reads the current tier's effective price and the inventory's resolved symbol, never the price stored at Add or a symbol guessed from the payment token, and shows none when the tier is gone or the inventory read failed.
+
+## 2026-12-04 — Item detail controls and inventory
+
+- Group the mint, media, details, discount and removal actions in the item detail modal's final Operator actions section. Mint and item management have independent eligibility. Suppress the section only when both are unavailable.
+- The item detail's Supply by chain section owns stock counts and unlimited inventory. Keep the quantity control's sold-out state and supply cap.
+- On the pay card, selected items belong to You get. Place them directly with the receipt and keep the thumbnail frame, avoiding a separate bordered card or divider against the totals.

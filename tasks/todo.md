@@ -2399,3 +2399,21 @@ All 110 focused tests passed. A separate component integration selected an inven
 ### Review
 
 All 31 focused item, permission and dialog tests passed. Chromium verified the sections at 320px, 390px and 1280px with and without the mint callback. The mint control was reachable by keyboard and invoked the fixture callback. The narrow dialogs scrolled vertically with no horizontal overflow. TypeScript and changed-file lint and formatting passed.
+
+## Complete the item detail operator section
+
+## Plan refinement
+
+- **Objective:** Group all eligible management and mint controls under Operator actions, and show stock counts once in Supply by chain.
+- **System fit:** InventorySection supplies independent mint and change callbacks. The item detail owns display and quantity selection. Mint and editing dialogs still enforce their own permissions.
+- **Reuse and simplicity:** Move the existing buttons and keep their callbacks, labels and removal lock. Drop the repeated in-stock quantity text while keeping Sold out and the quantity cap.
+- **Evidence and unknowns:** Mint and manage eligibility differ. A locked tier may allow other edits. The rules section and operator section may each be absent.
+- **Verification:** Render both, neither, mint-only and edit-only combinations and exercise callbacks and remove lock. Verify finite and unlimited supply display, sold-out feedback, quantity caps, narrow/wide placement, and review the revised patch before pushing.
+- **Resource budget:** Update the existing modal and its focused regression in PR 175, then rerun focused tests and CI.
+- [x] Verify the complete operator group and deduplicated inventory.
+
+The same PR also removes the selected cart's enclosing outline, separate background and the dividing line over its totals, so selected items sit with You get. Keep padding, artwork frames, controls and the outer receipt boundary. Verify both list edges and the retained artwork frame in the existing pay-card fixture.
+
+### Review
+
+All 93 focused tests passed, alongside TypeScript, changed-file ESLint and Prettier. Chromium checked the modal in 18 combinations of width, available actions and stock. At 320px, 390px and 1280px, selected pay-card items retained their 1px thumbnail frames and 12px spacing with no top or bottom cart divider.
