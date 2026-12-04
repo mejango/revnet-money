@@ -18,6 +18,7 @@ const shop = {
   hook: "0x4444444444444444444444444444444444444444",
   pricingCurrency: 1,
   pricingDecimals: 0,
+  pricingSymbol: "ETH",
   tiers: [{ id: 1, price: 10n, discountPercent: 0, remaining: 2, unlimited: false }],
 };
 vi.mock("next/navigation", () => ({
@@ -46,7 +47,9 @@ vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => (
     },
   }),
 }));
-vi.mock("@/app/[slug]/components/v6/shop/shopLib", () => ({
+vi.mock("@/app/[slug]/components/v6/shop/shopLib", async (importOriginal) => ({
+  // The pay card formats selected rows' unit prices with the Shop's own formatter.
+  ...(await importOriginal<typeof import("@/app/[slug]/components/v6/shop/shopLib")>()),
   useTierMedia: () => ({ data: { 1: { name: "Print", image: "/print.png" } } }),
 }));
 vi.mock("@/app/[slug]/components/v6/pay/usePaySurface", () => ({

@@ -37,6 +37,8 @@ export interface V6PayShop {
   idTarget: Address;
   pricingCurrency: number;
   pricingDecimals: number;
+  /** The inventory's resolved display symbol, or its `currency #id` fallback. */
+  pricingSymbol: string;
   suggestionsEnabled: boolean;
   preventOverspending: boolean | null;
   tiers: V6PayShopTier[];
@@ -78,6 +80,7 @@ export function usePayShop(chainId: JBChainId, projectId: bigint) {
         idTarget: resolved.idTarget,
         pricingCurrency: resolved.pricing.currency,
         pricingDecimals: resolved.pricing.decimals,
+        pricingSymbol: resolved.pricing.symbol,
         suggestionsEnabled: resolved.suggestionsEnabled,
         preventOverspending: resolved.configFlags?.preventOverspending ?? null,
         tiers: resolved.tiers.map((t) => ({

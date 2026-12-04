@@ -2329,3 +2329,19 @@ All 62 focused tests passed, including partial checkout, repeated Add all, chang
 ### Review
 
 The selected and suggested item renderers share one responsive frame style. Chromium measured each frame before and after an artwork error. Both measured 56px square at 280, 320, 375 and 639px viewports, and 64px at 640 and 1024px. Every edge had a 1px neutral border, and controls fit within the rows. All 62 focused tests, typecheck, targeted ESLint and whitespace checks passed.
+
+## Shop unit prices in the pay card
+
+## Plan refinement
+
+- **Objective:** Show a small, muted unit price below each selected and suggested item name, using the live effective price and the shop's currency. Append “each” only for quantities above one.
+- **System fit:** Shop inventory resolves the price, discount, decimals and symbol on the current chain. The suggestion already carries the calculated unit price. Selected rows currently reuse the price from when an item was added.
+- **Reuse and simplicity:** Use the existing Shop formatter, discount function and resolved inventory symbol. Restrict this to row display, including zero, and omit a selected subtitle when its tier is missing.
+- **Evidence and unknowns:** Check effective unit price independently of quantity and payment-token currency. Test discounts, changed prices and missing tiers.
+- **Verification:** Run the payment and inventory tests, TypeScript and lint. Check text and controls in narrow and wide rows, review the change, then merge on green CI.
+- **Resource budget:** Have Fable edit the two row displays and exercise them with the existing integration fixture, without changing payment or cart calculations.
+- [x] Check the displayed unit prices and payment regressions.
+
+### Review
+
+The two rows use the same subtitle and Shop formatter. Tests cover an ETH payment for two discounted items priced in USDC, a single-item price, discount changes, a removed tier and failed inventory reads. All 85 focused tests, TypeScript, targeted ESLint and whitespace checks passed. Chromium verified the 12px muted subtitle sits below the 14px title with room for the controls at 280, 375, 640 and 1024px.
