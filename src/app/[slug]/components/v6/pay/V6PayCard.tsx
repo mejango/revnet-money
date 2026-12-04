@@ -87,7 +87,7 @@ import { MemoCount } from "./MemoCount";
 import { payTokenLabels, pickedTokenIndex, type PickedPayToken } from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
-import { ShopCartOffer } from "./ShopCartOffer";
+import { PAY_ITEM_ART_FRAME, ShopCartOffer } from "./ShopCartOffer";
 import {
   appliedShopCredits,
   paymentForShopCost,
@@ -1474,7 +1474,9 @@ export function V6PayCard() {
 
                         return (
                           <div key={item.tierId.toString()} className="flex items-center gap-3">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden border border-zinc-200 bg-zinc-100 text-xs text-zinc-500">
+                            <div
+                              className={`${PAY_ITEM_ART_FRAME} bg-zinc-100 text-xs text-zinc-500`}
+                            >
                               <ImageWithFallback
                                 src={item.imageUri}
                                 alt=""

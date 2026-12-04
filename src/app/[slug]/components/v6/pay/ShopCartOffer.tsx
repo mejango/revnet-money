@@ -9,6 +9,10 @@ import type { ShopCartItem } from "../ShopCartContext";
 import { SHOP_CREDIT_NOTE, type remainingShopOffer } from "./shopCartSuggestion";
 import type { V6PayShop } from "./usePayShop";
 
+/** A pay-card item's artwork frame: 56px square, 64px from 640px, bordered even when empty. */
+export const PAY_ITEM_ART_FRAME =
+  "flex size-14 shrink-0 items-center justify-center overflow-hidden border border-zinc-200 sm:size-16";
+
 const ADD_CLASS = "shrink-0 py-1 pl-2 font-medium underline underline-offset-2";
 
 export function ShopCartOffer({
@@ -51,7 +55,7 @@ export function ShopCartOffer({
       <li key={item.tierId.toString()} className="flex min-w-0 items-center gap-2">
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white text-[10px] text-zinc-500"
+          className={`${PAY_ITEM_ART_FRAME} rounded-sm bg-white text-[10px] text-zinc-500`}
         >
           <ImageWithFallback
             src={item.imageUri}

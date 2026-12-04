@@ -2313,3 +2313,19 @@ All 47 focused payment and media tests, typecheck, targeted ESLint and whitespac
 Each row accepts its displayed quantity. Add all takes only the remaining items. Cart updates are idempotent, retain the typed amount, and leave signing to Pay. If an exact-payment shop rejects a partial cart, its remaining suggestion stays available while Pay remains blocked.
 
 All 62 focused tests passed, including partial checkout, repeated Add all, changed inventory, an unavailable quote and exact-payment recovery. Typecheck, targeted ESLint, source invariants, dead-code checks and whitespace checks passed. Chromium verified six visible rows, right-aligned Add buttons, a single-row Add all and missing artwork at widths of 280, 320, 375 and 1024 px.
+
+## Cart item artwork size
+
+## Plan refinement
+
+- **Objective:** Give selected and suggested pay-card items a visible 56px artwork frame on phones and 64px at 640px and wider, with a subtle one-pixel neutral border around every image and fallback.
+- **System fit:** The two row renderers already supply the current image, tier fallback and cart controls. Only their frames need to change.
+- **Reuse and simplicity:** Share the responsive size and border at those render sites. Keep the existing artwork recovery and controls.
+- **Evidence and unknowns:** Suggestion frames currently measure 32px and selected frames 48px. The production Tailwind breakpoints and rendered rows determine the actual sizes and fit.
+- **Verification:** Check both rows and fallback borders at the mobile breakpoint and desktop, run payment regressions, inspect the diff and merge when CI passes.
+- **Resource budget:** Have Fable edit the two existing frames, review the result, then use the current test harness and Chromium to validate it.
+- [x] Verify artwork, fallbacks, controls and responsive sizing.
+
+### Review
+
+The selected and suggested item renderers share one responsive frame style. Chromium measured each frame before and after an artwork error. Both measured 56px square at 280, 320, 375 and 639px viewports, and 64px at 640 and 1024px. Every edge had a 1px neutral border, and controls fit within the rows. All 62 focused tests, typecheck, targeted ESLint and whitespace checks passed.
