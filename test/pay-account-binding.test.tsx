@@ -331,6 +331,10 @@ describe("shop suggestions for a typed payment", () => {
     expect(mocks.simulate).not.toHaveBeenCalled();
   };
 
+  /** 56px square, 64px from 640px, with a 1px neutral border whether or not artwork loaded. */
+  const expectArtFrame = (frame: Element) =>
+    expect(frame).toHaveClass("size-14", "sm:size-16", "shrink-0", "border", "border-zinc-200");
+
   async function renderShop(typed = "1.05") {
     const cart = await vi.importActual<typeof import("@/app/[slug]/components/v6/ShopCartContext")>(
       "@/app/[slug]/components/v6/ShopCartContext",
@@ -377,9 +381,12 @@ describe("shop suggestions for a typed payment", () => {
     const print = printName.closest("li")!;
     const art = print.querySelector("img")!;
     expect(art).toHaveAttribute("src", `https://juicebox.center/ipfs/${cid}`);
+    expectArtFrame(art.parentElement!);
     fireEvent.error(art);
     expect(printName).toBeVisible();
     expect(within(print).getByText("#1")).toBeVisible();
+    // The fallback text sits directly in the same bordered frame.
+    expectArtFrame(within(print).getByText("#1"));
     // Every row carries its own visible Add, named for its item.
     const addPrint = within(print).getByRole("button", { name: "Add Print" });
     expect(addPrint).toHaveTextContent(/^Add$/);
@@ -391,6 +398,14 @@ describe("shop suggestions for a typed payment", () => {
 
     // Only that tier's whole offered quantity is in the cart; the other row is still offered.
     await pressed("Remove one Print");
+    // The selected row frames the same artwork, and its fallback, at the same size.
+    const cartArt = screen.getByText("Print").parentElement!.previousElementSibling!;
+    expectArtFrame(cartArt);
+    const cartImage = cartArt.querySelector("img")!;
+    expect(cartImage).toHaveAttribute("src", `https://juicebox.center/ipfs/${cid}`);
+    fireEvent.error(cartImage);
+    expect(within(cartArt as HTMLElement).getByText("#1")).toBeVisible();
+    expectArtFrame(cartArt);
     expect(screen.queryByText("2 × Print")).toBeNull();
     expect(offered("Add Print")).toBeNull();
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
