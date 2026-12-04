@@ -156,7 +156,6 @@ vi.mock("@/lib/safe-connector", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/safe-connector")>()),
   isSafeConnection: () => mocks.safeBatch,
 }));
-vi.mock("@/components/IpfsImage", () => ({ ImageWithFallback: () => null }));
 vi.mock("@/hooks/useReviewedAction", async (importOriginal) => {
   const { liveReviewedAction } = await import("./support/reviewed-action");
   const runner = liveReviewedAction(
@@ -311,7 +310,7 @@ describe("shop suggestions for a typed payment", () => {
       },
     ],
   };
-  const offer = { name: "Add suggested items" };
+  const offer = { name: "Add", exact: true };
 
   async function renderShop() {
     const cart = await vi.importActual<typeof import("@/app/[slug]/components/v6/ShopCartContext")>(
@@ -334,7 +333,18 @@ describe("shop suggestions for a typed payment", () => {
   }
 
   it("adds the suggested items only on request and signs for the full typed payment and exact tiers", async () => {
-    mocks.shop = inventory;
+    const cid = "bafkreihz5xk2crdko5mllpxbfa443m2o6pmzcmbg5b3uvif6ho4x45z674";
+    mocks.shop = {
+      ...inventory,
+      tiers: inventory.tiers.map((tier) =>
+        tier.id === 1
+          ? {
+              ...tier,
+              resolvedUri: `data:application/json,${encodeURIComponent(JSON.stringify({ name: "Print", image: `ipfs://${cid}` }))}`,
+            }
+          : tier,
+      ),
+    };
     const pending = deferred<void>();
     mocks.routeGate = pending.promise;
     const { amount } = await renderShop();
@@ -343,6 +353,15 @@ describe("shop suggestions for a typed payment", () => {
     pending.resolve();
 
     const add = await screen.findByRole("button", offer);
+    expect(screen.getByText("Paying this could get you")).toBeVisible();
+    const printName = await screen.findByText("2 × Print");
+    const print = printName.closest("li")!;
+    const art = print.querySelector("img")!;
+    expect(art).toHaveAttribute("src", `https://juicebox.center/ipfs/${cid}`);
+    fireEvent.error(art);
+    expect(printName).toBeVisible();
+    expect(within(print).getByText("#1")).toBeVisible();
+    expect(screen.getByText("1 × Item #2")).toBeVisible();
     expect(amount).toHaveValue("1.05");
     expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();

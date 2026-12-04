@@ -2279,3 +2279,19 @@ All 17 focused media and Overview tests passed. They verify retry uses the same 
 ### Review
 
 Chromium measured 128 px cards at 375 px and 639 px viewports, and 144 px cards at 640 px and 1440 px viewports. The square artwork measures 126 px and 142 px inside the borders. Selection, quantity changes and horizontal scrolling worked at all four widths. All three Overview integration tests, targeted ESLint and the patch whitespace check passed.
+
+## Suggested item thumbnails
+
+## Plan refinement
+
+- **Objective:** Introduce suggested items with “Paying this could get you”, pair each quantity and name with a small thumbnail, and label the opt-in action “Add”.
+- **System fit:** ShopCartOffer already resolves each offered tier's name and thumbnail and prepares the items for the existing cart.
+- **Reuse and simplicity:** Use the same image and fallback rendering as the checkout, keep long offers compact and let long names wrap.
+- **Evidence and unknowns:** A tier can have a name with no usable image or no metadata; its quantity and name or tier number must remain readable. The same item metadata populates checkout.
+- **Verification:** Verify two distinct item rows, a missing or failed thumbnail, the exact Add action, the retained amount and remainder, and the narrow display.
+- **Resource budget:** Limit changes to the suggestion component and its current payment integration coverage.
+- [x] Check the presentation and existing acceptance flow.
+
+### Review
+
+All 47 focused payment and media tests, typecheck, targeted ESLint and whitespace checks passed. Chromium at 280, 320, 375 and 1024 px confirmed 32 px thumbnails, long-name wrapping, missing and failed artwork fallbacks, expanded rows, and the Add action without horizontal overflow. The signed payment test verified the same entered amount and NFT tiers.

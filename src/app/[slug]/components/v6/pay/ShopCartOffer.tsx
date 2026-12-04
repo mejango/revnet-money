@@ -1,5 +1,6 @@
 "use client";
 
+import { ImageWithFallback } from "@/components/IpfsImage";
 import type { V6PayTokenOption } from "@/lib/v6/pay";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { formatUnits } from "viem";
@@ -37,25 +38,34 @@ export function ShopCartOffer({
     hook: shop.hook,
     chainId,
   }));
+  const rows = items.map((item) => (
+    <li key={item.tierId.toString()} className="flex min-w-0 items-center gap-2">
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white text-[10px] text-zinc-500"
+      >
+        <ImageWithFallback
+          src={item.imageUri}
+          alt=""
+          loading="lazy"
+          className="size-full object-contain"
+          fallback={`#${item.tierId}`}
+        />
+      </span>
+      <span className="min-w-0 wrap-anywhere">
+        {item.quantity} × {item.name}
+      </span>
+    </li>
+  ));
   return (
-    <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-sm">
-      {items.length > 3 ? (
-        <details className="text-zinc-700">
-          <summary className="cursor-pointer">
-            {items.reduce((count, item) => count + item.quantity, 0)} suggested items
-          </summary>
-          <ul className="mt-1">
-            {items.map((item) => (
-              <li key={item.tierId.toString()}>
-                {item.quantity} × {item.name}
-              </li>
-            ))}
-          </ul>
+    <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-sm text-zinc-700">
+      <p className="font-medium">Paying this could get you</p>
+      <ul className="mt-1 space-y-1">{rows.slice(0, 3)}</ul>
+      {rows.length > 3 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer">Show {rows.length - 3} more</summary>
+          <ul className="mt-1 space-y-1">{rows.slice(3)}</ul>
         </details>
-      ) : (
-        <p className="text-zinc-700">
-          {items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}
-        </p>
       )}
       {suggestion.remainder > 0n && (
         <p className="mt-1 text-xs text-zinc-600">
@@ -68,7 +78,7 @@ export function ShopCartOffer({
         onClick={() => onAdd(items)}
         className="mt-1 font-medium underline underline-offset-2"
       >
-        Add suggested items
+        Add
       </button>
     </div>
   );
