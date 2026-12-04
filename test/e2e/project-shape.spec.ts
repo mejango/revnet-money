@@ -494,6 +494,25 @@ test("home and discover shells stay contained and deterministic", async ({ page,
     await expect(page.getByRole("link", { name: /Fixture Revnet/ }).first()).toBeVisible();
     await expect(page.getByText("$1,250", { exact: true }).first()).toBeVisible();
   }
+  const latest = page.getByRole("tab", { name: "Latest" });
+  if ((page.viewportSize()?.width ?? 0) < 640) {
+    await retryUntilVisible(() => latest.click(), page.locator("#home-activity-panel"));
+  }
+  const payment = page.locator("li").filter({ hasText: "Paid by" }).first();
+  await expect(payment).toContainText(/Paid by 0x1111.+1111, tokens to 0x2222.+2222/);
+  const recipient = payment.getByRole("link", { name: /0x2222.+2222/ });
+  await expect(recipient).toHaveAttribute(
+    "href",
+    /\/address\/0x2222222222222222222222222222222222222222$/,
+  );
+  const recipientFits = await recipient.evaluate((link) => {
+    const row = link.closest("li")!.getBoundingClientRect();
+    const recipient = link.getBoundingClientRect();
+    return (
+      recipient.top >= row.top && recipient.bottom <= row.bottom && recipient.right <= row.right
+    );
+  });
+  expect(recipientFits).toBe(true);
   await expectContained(page, ["main", "footer"]);
   await expectNoBlockingAccessibilityFindings(page);
 

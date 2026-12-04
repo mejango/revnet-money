@@ -47,6 +47,34 @@ it("gives the amount a line the relative time does not share", () => {
   expect(amount.parentElement?.parentElement?.contains(time)).toBe(false);
 });
 
+it("names a pay's verified roles instead of leading with its beneficiary, and clips none of them", () => {
+  // Base's JBRouterTerminal from the rollout snapshot.
+  const router = "0xa0b7b55e87c781f47bda8d40f8381cb746eb0e37";
+  const routed = {
+    ...event,
+    payEvent: {
+      ...event.payEvent!,
+      caller: router,
+      beneficiary: "0x2222222222222222222222222222222222222222",
+      newlyIssuedTokenCount: "0",
+    },
+  } as typeof event;
+  render(
+    <TooltipProvider>
+      <HomepageActivityFeed initialEvents={[routed]} initialHasMore={false} />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("listitem");
+  expect(row).toHaveTextContent("Via Juicebox Router, beneficiary 0x2222...2222, paid in");
+  expect(row.textContent).not.toContain("0x1111");
+  expect(screen.getByRole("link", { name: "Juicebox Router" })).toHaveAttribute(
+    "href",
+    expect.stringContaining(`/address/${router}`),
+  );
+  expect(row.classList.contains("h-28")).toBe(false);
+  expect(row.innerHTML).not.toContain("line-clamp");
+});
+
 it("says what a bridge send sends and where", () => {
   const send = {
     id: "2",

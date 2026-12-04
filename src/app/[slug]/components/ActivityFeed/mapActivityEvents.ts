@@ -2,12 +2,14 @@ import { chainDisplayName } from "@/app/constants";
 import type { ActivityEventsQuery, EventToken } from "@/lib/bendystraw/types";
 import type { JBChainId } from "@/lib/nana/types";
 import { commaNumber, exactNumber, formatCompact, prettyNumber } from "@/lib/number";
+import { routerEntriesFor } from "@/lib/protocol-rollout";
 import { isStickyHook } from "@/lib/sticky";
 import { getTokenSymbolFromAddress, groupMixesTokens } from "@/lib/tokenUtils";
 import { JBProjectToken, mergeCrossChainActivityGroups } from "@bananapus/nana-sdk-core";
-import { Address, formatUnits } from "viem";
+import { Address, formatUnits, isAddress } from "viem";
 import { formatUsd, usdFromScaled } from "../v6/extras/projectPayers";
 import type { ActivityEvent } from "./ActivityItem";
+import type { PayAttribution } from "./payRoles";
 
 export type ActivityEventItem = ActivityEventsQuery["activityEvents"]["items"][number];
 
@@ -74,6 +76,47 @@ export function projectFeedTokenContext(
       decimals: projectForChain.decimals,
       denominateInUsd,
     };
+  };
+}
+
+/** A usable account: well-formed and not the zero address. */
+function knownAddress(value: string | null | undefined): Address | undefined {
+  return value && isAddress(value, { strict: false }) && BigInt(value) !== 0n ? value : undefined;
+}
+
+/**
+ * Who funded a pay and who it was for, from the indexed Pay event. The
+ * terminal's payer is its caller, so the caller is named as payer only when it
+ * also sent the transaction; the transaction sender alone never is. Any other
+ * caller, a known router included, is named by its real address. A fee or
+ * payout is paid by the project balance, whoever called it.
+ */
+function payAttribution(
+  pay: NonNullable<ActivityEventItem["payEvent"]>,
+  chainId: number,
+): PayAttribution {
+  const caller = knownAddress(pay.caller);
+  const recipient = knownAddress(pay.beneficiary);
+  const issued = BigInt(pay.newlyIssuedTokenCount) > 0n;
+  if (Number(pay.feeFromProject) > 0) {
+    return { lead: { kind: "fee", projectId: Number(pay.feeFromProject) }, recipient, issued };
+  }
+  if (Number(pay.distributionFromProjectId) > 0) {
+    return {
+      lead: { kind: "payout", projectId: Number(pay.distributionFromProjectId) },
+      recipient,
+      issued,
+    };
+  }
+  if (!caller) return { recipient, issued };
+  if (routerEntriesFor(chainId, [caller]).length) {
+    return { lead: { kind: "router", address: caller }, recipient, issued };
+  }
+  const payer = caller.toLowerCase() === pay.from?.toLowerCase();
+  return {
+    lead: { kind: payer ? "payer" : "via", address: caller },
+    recipient,
+    issued,
   };
 }
 
@@ -393,12 +436,12 @@ export function mapActivityEvents(
         type: "in",
         txHash: event.payEvent.txHash,
         timestamp: event.payEvent.timestamp,
-        beneficiary: (fanOut ? event.payEvent.from : event.payEvent.beneficiary) as Address,
+        beneficiary: event.payEvent.beneficiary as Address,
         chainId,
         ...(fanOut
           ? flowAmount(payTotal.amount.toString(), payTotal.usd.toString(), payTotal.asset)
           : flowAmount(event.payEvent.amount, event.payEvent.amountUsd, event.payEvent)),
-        payee: fanOut ? (event.payEvent.beneficiary as Address) : undefined,
+        attribution: payAttribution(event.payEvent, chainId),
         tokenCount,
         memo: event.payEvent.memo || undefined,
       });
