@@ -2182,3 +2182,6 @@ The reviewed client passed all 3,246 tests across 342 suites with coverage. The 
 ### Review
 
 The create and owner editor tests exercise the last option and its exact help sentence. All 47 tests across the two form suites and the stage recipient suite passed, and the patch passed whitespace checks.
+
+The hosted production audit subsequently flagged the pinned DOMPurify 3.4.18 through GHSA-hrxw-jjj6-2g2j. Use the patched 3.5.1 minor release, verify sanitized project content and rerun the required audit.
+The updated sanitizer and split form tests passed, and the production audit passed after the dependency update.
