@@ -2502,3 +2502,22 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - The homepage wordmark paints with 172px margins at full size and 46px at feed size. Pixel comparison showed the car and text retained their original positions and contents.
 - Fourteen actual project PNGs covered both metrics, true zero, missing data, lower bounds, long names, failed images and extreme volume. At 320px the widest footer preserves 25px between the Revnet signature and metrics, and 18px at the right.
 - Banny's four indexed V6 deployments supplied $0 payment volume and 154 positive-balance participant rows for 129 distinct wallet addresses. Only an image fetch reads the bounded holder page. Public release verification checks the asset hash, crawler metadata and production metrics after CI.
+
+# Center the complete homepage share card on white
+
+## Plan refinement
+- **Objective:** Center the visible hovercar, wordmark and each tagline line on a white homepage card, with balanced whitespace.
+- **System fit:** The existing generator owns the static image and shared social metadata identifies it to crawlers. Retain the already released project template.
+- **Reuse and simplicity:** Use the current transparent car cutout, wordmark, Simplon font and canonical one-liner.
+- **Evidence and unknowns:** The previous card centered only its logo. Measure the visible car including its speed lines and inspect the concentration of ink at feed size.
+- **Verification:** Render and inspect the 1200px and 320px card, measure the four visible bands and white margins, test fresh metadata and compare the live PNG with the approved local asset after CI.
+- **Resource budget:** One homepage generator and static asset revision, a focused visual regression and the existing release checks.
+
+- [x] Update the shared tagline to “Launch a token backed by your project’s revenue.” Reuse it in product introductions and preserve the guides’ factual explanations.
+- [x] Render the homepage poster and verify its common axis, balanced whitespace and new static URL.
+- [x] Review the actual images at both sizes and prepare the release diff.
+
+## Review
+
+- At 320px, the car including its speed lines, the wordmark and both lines have painted midpoints of 160, 160.5, 160.5 and 159.5 pixels. The car’s ink-weighted center is 161.4 pixels. White top and bottom margins measure 21 and 22 pixels. All edges are pure white and every pixel is opaque.
+- Two runs of the generator produced identical 1200 by 630 PNGs at the new v4 URL. The regression checks white corners, alignment at both sizes and consistency between the shared tagline and static manifest. The release check compares the public crawler image and its digest to the reviewed PNG.

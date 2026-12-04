@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { GET } from "@/app/api/project-og/[chainId]/[projectId]/route";
+import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import { NextRequest } from "next/server";
 import { existsSync, readFileSync } from "node:fs";
@@ -105,23 +106,54 @@ beforeEach(async () => {
 });
 
 describe("homepage poster", () => {
-  it("centers the visible homepage wordmark on the 1200px poster", async () => {
-    const width = REVNET_SOCIAL_IMAGE.width;
-    const { data, info } = await sharp(join("public", REVNET_SOCIAL_IMAGE.url))
-      .extract({ left: 0, top: 310, width, height: 80 })
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    let left = width;
-    let right = -1;
-    for (let i = 0; i < data.length; i += info.channels) {
-      if (data[i] > 100) continue;
-      const x = (i / info.channels) % width;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-    }
-    expect(right - left).toBeGreaterThan(800);
-    expect(left).toBe(width - 1 - right);
+  it.each([1200, 320])(
+    "centers the artwork, wordmark and tagline lines on white at %ipx",
+    async (width) => {
+      const { data, info } = await sharp(join("public", REVNET_SOCIAL_IMAGE.url))
+        .resize({ width })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const scale = width / 1200;
+      const heights = [0, 305, 414, 499, 630];
+      const bands = heights.slice(1).map((end, index) => {
+        let left = width,
+          right = -1,
+          top = info.height,
+          bottom = -1;
+        for (let y = Math.round(heights[index] * scale); y < Math.round(end * scale); y++) {
+          for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * info.channels;
+            if (data[i] >= 160) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+          }
+        }
+        return { left, right, top, bottom };
+      });
+      for (const band of bands) {
+        expect(band.right - band.left).toBeGreaterThan(width / 4);
+        expect(Math.abs(band.left - (width - 1 - band.right))).toBeLessThanOrEqual(
+          Math.ceil(5 * scale),
+        );
+      }
+      expect(Math.abs(bands[0].top - (info.height - 1 - bands[3].bottom))).toBeLessThanOrEqual(
+        Math.ceil(10 * scale),
+      );
+      for (const pixel of [0, width - 1, width * (info.height - 1), width * info.height - 1]) {
+        expect([...data.subarray(pixel * info.channels, pixel * info.channels + 3)]).toEqual([
+          255, 255, 255,
+        ]);
+      }
+    },
+  );
+
+  it("uses the shared homepage tagline in the web manifest", () => {
+    expect(JSON.parse(readFileSync("public/manifest.json", "utf8")).description).toBe(
+      REVNET_ONE_LINER,
+    );
   });
 
   it("is the 1200 by 630 PNG under 1 MB that the metadata names, beside the old one", () => {

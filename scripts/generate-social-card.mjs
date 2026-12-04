@@ -8,14 +8,15 @@ import { REVNET_SOCIAL_IMAGE } from "../src/lib/social-image.ts";
 
 const { width, height, url } = REVNET_SOCIAL_IMAGE;
 const ink = "#15281D";
-const mint = "#E1F7EA";
-// The wordmark's paint reaches both edges of its 940 unit box to within 0.15 units,
-// so centering the box centers the letters.
-const wordmarkWidth = 857;
 const image = (bytes, mime, style) =>
   createElement("img", { src: `data:image/${mime};base64,${bytes.toString("base64")}`, style });
 
-const car = await sharp("public/assets/img/hovercar-cutout.webp").trim().png().toBuffer();
+// Trim the transparent margin while keeping the speed lines in the centered artwork.
+const { data: car, info: carSize } = await sharp("public/assets/img/hovercar-cutout.webp")
+  .trim()
+  .png()
+  .toBuffer({ resolveWithObject: true });
+const carWidth = 744;
 const wordmark = await readFile("public/assets/img/revnet-hero.svg");
 const card = new ImageResponse(
   createElement(
@@ -24,44 +25,24 @@ const card = new ImageResponse(
       style: {
         display: "flex",
         flexDirection: "column",
-        position: "relative",
+        alignItems: "center",
+        justifyContent: "center",
         width,
         height,
         color: ink,
-        background: mint,
+        background: "#FFFFFF",
         fontFamily: "Simplon",
+        fontSize: 53,
+        letterSpacing: -1,
+        lineHeight: 1.13,
       },
     },
     image(car, "png", {
-      position: "absolute",
-      right: 67,
-      top: 52,
-      width: 744,
-      height: 240,
-      objectFit: "contain",
+      width: carWidth,
+      height: Math.round((carWidth * carSize.height) / carSize.width),
     }),
-    image(wordmark, "svg+xml", {
-      position: "absolute",
-      top: 310,
-      left: Math.floor((width - wordmarkWidth) / 2),
-      width: wordmarkWidth,
-      height: 80,
-    }),
-    createElement(
-      "div",
-      {
-        style: {
-          position: "absolute",
-          left: 75,
-          top: 425,
-          width: 970,
-          fontSize: 51,
-          letterSpacing: -1,
-          lineHeight: 1.13,
-        },
-      },
-      REVNET_ONE_LINER,
-    ),
+    image(wordmark, "svg+xml", { width: 857, height: 80, marginTop: 55, marginBottom: 39 }),
+    createElement("div", { style: { width: 670, textAlign: "center" } }, REVNET_ONE_LINER),
   ),
   {
     width,
