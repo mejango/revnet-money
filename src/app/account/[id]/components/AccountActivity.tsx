@@ -2,6 +2,7 @@
 
 import { ActivityItemRow } from "@/app/[slug]/components/ActivityFeed/ActivityItem";
 import { mapActivityEvents } from "@/app/[slug]/components/ActivityFeed/mapActivityEvents";
+import { displayedAddresses } from "@/app/[slug]/components/ActivityFeed/payRoles";
 import { ProfilesProvider } from "@/components/ProfilesContext";
 import { ProjectLink } from "@/components/ProjectLink";
 import { SkeletonLines } from "@/components/ui/skeleton";
@@ -69,7 +70,7 @@ export function AccountActivity({ address }: { address: Address }) {
 
   const visibleEvents = events.slice(0, visibleCount);
   const hasMore = events.length > visibleCount;
-  const addresses = visibleEvents.map((event) => event.beneficiary);
+  const addresses = displayedAddresses(visibleEvents);
 
   return (
     <section>

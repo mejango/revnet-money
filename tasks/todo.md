@@ -2143,3 +2143,26 @@ The required production audit failed on the previous DOMPurify version and passe
 The split encoders require a nonzero custom hook and a nonzero beneficiary for project payments. The production bundle initially measured 2,027.8 KiB against the existing 2,023 KiB ceiling. Sharing the button, select and split encoders across create, operator and shop dialogs reduced the same candidate to 2,011.9 KiB. The launch review formatter loads on submission.
 
 The proxy burst test now holds its clock still while issuing its burst. Under load the previous wall-clock test had sometimes taken long enough to earn another request.
+
+## Payment feed attribution
+
+## Plan refinement
+
+- **Objective:** Show who paid and, when different, who received tokens in a compact comma-separated attribution in the activity list, shared card and existing share text.
+- **System fit:** Map the indexed Pay caller, transaction sender, token beneficiary and project payment markers to verified actor roles. Reuse them for the visible and shared receipts, including grouped events.
+- **Reuse and simplicity:** Keep the existing event query, profile links and activity layout. Use deployed chain-specific router identities and existing project names.
+- **Evidence and unknowns:** Bendystraw records the transaction sender as from and event caller as caller. The normal terminal uses its caller as payer, while fee or project payout flows can use the terminal itself. Omit unsupported personal attribution when evidence is missing.
+- **Verification:** Cover same-wallet, different beneficiary, router or relayer, missing evidence, grouped payments and share copy with exercised mapping and component tests. Run client release checks, review the diff, and verify its merged revision.
+- **Resource budget:** One isolated client worktree and one Fable implementation, with bounded checks during review and hosted CI before merge.
+
+- [x] Implement compact payment attribution and regression coverage.
+- [x] Independently review the client changes and exercise role and share regressions.
+- [ ] Check reviewed revisions pass the hosted release suite and merge.
+
+## Review
+
+The mapper uses the indexed caller, sender and source-project markers. Only raw positive issuance warrants “tokens to”. An unknown or relayed caller keeps its neutral role, and an address on the canonical router list gets a link to that deployment. The homepage, project feed, account feed and native or Farcaster share text share the same comma-separated roles. Grouped payments retain each payment's payer and recipient. A memo is quoted separately without naming an author.
+
+The focused regression suite covers direct payments, routed and missing identities, group handling and share output. The production browser fixture reproduces the old beneficiary-as-buyer text and checks that both roles fit a narrow feed card.
+
+The reviewed client passed all 3,246 tests across 342 suites with coverage. The production standalone artifact passed its startup check. All client JavaScript measured 2,016.2 KiB gzip against the 2,023 KiB budget.

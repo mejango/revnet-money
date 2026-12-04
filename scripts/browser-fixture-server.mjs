@@ -515,6 +515,15 @@ const graphqlHandlers = {
     return { project: fixtureProject };
   },
   ProjectErc20Tickers(variables) {
+    if (Array.isArray(variables.where?.projectId_in)) {
+      requireExactVariables("ProjectErc20Tickers", variables, {
+        where: { chainId_in: [chainId], projectId_in: [projectId], version: 6 },
+        limit: 200,
+      });
+      return {
+        deployErc20Events: { items: [{ chainId, projectId, symbol: "FREV" }], totalCount: 1 },
+      };
+    }
     requireFixture(
       variables.where && typeof variables.where.symbol_contains_nocase === "string",
       `ProjectErc20Tickers variables=${JSON.stringify(variables)}`,
@@ -608,7 +617,7 @@ const graphqlHandlers = {
   },
   ActivityEvents(variables) {
     // Two callers: a project's own feed (scoped to its sucker group) and the homepage
-    // feed (every v6 event). Both are deterministic and empty here.
+    // feed (every v6 event). Only the homepage fixture has a payment.
     const projectScoped =
       variables.where?.suckerGroupId === suckerGroupId && variables.limit === 250;
     const homepageScoped = variables.where?.version === 6 && variables.limit === 100;
@@ -619,7 +628,64 @@ const graphqlHandlers = {
         (projectScoped || homepageScoped),
       `ActivityEvents variables=${JSON.stringify(variables)}`,
     );
-    return { activityEvents: { items: [], totalCount: 0 } };
+    if (projectScoped) return { activityEvents: { items: [], totalCount: 0 } };
+    const txHash = `0x${"aa".repeat(32)}`;
+    const timestamp = 1_760_000_000;
+    const payEvent = {
+      id: "fixture-pay",
+      feeFromProject: null,
+      distributionFromProjectId: null,
+      memo: "Hello",
+      project: null,
+      amount: "2000000",
+      amountUsd: "2000000000000000000",
+      newlyIssuedTokenCount: "3000000000000000000",
+      from: fixtureOwner,
+      caller: fixtureOwner,
+      beneficiary: fixtureParticipant,
+      token: usdc,
+      decimals: 6,
+      tokenSymbol: "USDC",
+      projectId,
+      txHash,
+      timestamp,
+    };
+    return {
+      activityEvents: {
+        items: [
+          {
+            id: "fixture-activity",
+            chainId,
+            txHash,
+            timestamp,
+            project: { ...fixtureProject, id: "fixture-project" },
+            payEvent,
+            cashOutTokensEvent: null,
+            bridgeToOutboxEvent: null,
+            bridgeClaimEvent: null,
+            borrowLoanEvent: null,
+            repayLoanEvent: null,
+            liquidateLoanEvent: null,
+            addToBalanceEvent: null,
+            mintTokensEvent: null,
+            manualMintTokensEvent: null,
+            autoIssueEvent: null,
+            deployErc20Event: null,
+            projectCreateEvent: null,
+            projectTransferEvent: null,
+            operatorPermissionsSetEvent: null,
+            rulesetQueuedEvent: null,
+            swapEvent: null,
+            buybackPoolEvent: null,
+            mintNftEvent: null,
+            sendPayoutsEvent: null,
+            sendReservedTokensToSplitsEvent: null,
+            sendReservedTokensToSplitEvent: null,
+          },
+        ],
+        totalCount: 1,
+      },
+    };
   },
   CashOutTaxSnapshots(variables) {
     requireExactVariables("CashOutTaxSnapshots", variables, { suckerGroupId });

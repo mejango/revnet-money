@@ -11,8 +11,9 @@ import type { JBChainId } from "@/lib/nana/types";
 import { stickyRecipientLabel } from "@/lib/sticky";
 import { formatTokenSymbol } from "@/lib/utils";
 import { JB_CHAINS, SPLITS_TOTAL_PERCENT } from "@bananapus/nana-sdk-core";
-import { Address } from "viem";
+import type { Address, Chain } from "viem";
 import { formatShopAmount, useShopInventory, useTierMedia } from "../v6/shop/shopLib";
+import { payRoles, type PayAttribution, type RolePart } from "./payRoles";
 
 type ActivityEventType =
   | "in"
@@ -90,17 +91,47 @@ export interface ActivityEvent {
   detail?: string;
   /** Other events from the same transaction, folded into this row's sentence. */
   also?: ActivityEvent[];
-  /** Set on a pay that shares its tx with other pays: who this one was for. */
-  payee?: Address;
+  /** A pay's funding and recipient roles, as far as the indexed evidence shows. */
+  attribution?: PayAttribution;
   /** A 721 mint: which item, what was paid for it, and for which project. */
   item?: { projectId: number; tierId: number; amountPaid: string };
   /** A reserved-split receipt paid to Sticky holders: the group and the Sticky token. */
   sticky?: { projectId: bigint; beneficiary: Address };
 }
 
-/** A tx with several pays reads "<total> from <payer>" and names who got what. */
+/** A tx with several pays reads as one payment and names who got what. */
 function fansOut(entries: ActivityEvent[]): boolean {
   return entries.filter((entry) => entry.type === "in").length > 1;
+}
+
+const issuedTokens = (event: ActivityEvent) => !!event.tokenCount && event.tokenCount !== "0";
+
+const shortAddress = (address?: Address) =>
+  address ? `${address.slice(0, 6)}…${address.slice(-4)}` : "";
+
+/** Pay roles as plain text, for the share copy. */
+const rolesText = (parts: RolePart[]) =>
+  parts
+    .map((part) => (typeof part === "string" ? part : (part.label ?? shortAddress(part.address))))
+    .join("");
+
+/** Pay roles as links: a named contract to its own address, an account to its profile. */
+function RoleParts({ parts, chain }: { parts: RolePart[]; chain: Chain }) {
+  return (
+    <>
+      {parts.map((part, index) =>
+        typeof part === "string" ? (
+          part
+        ) : part.label ? (
+          <EtherscanLink key={index} value={part.address} chain={chain}>
+            {part.label}
+          </EtherscanLink>
+        ) : (
+          <ProfileAvatar key={index} address={part.address} short chain={chain} />
+        ),
+      )}
+    </>
+  );
 }
 
 /**
@@ -117,8 +148,11 @@ function describableEntries(event: ActivityEvent): ActivityEvent[] {
   // A fan-out's buyback swaps carry the payer, not the payee; the remint each
   // one pairs with already names who got what.
   const fanOut = fansOut(entries);
+  // A pay whose funder differs from its siblings' keeps its fragment: nothing
+  // else in the row says who funded it.
+  const { legLead } = payRoles(event);
   const visible = entries.filter((entry) => {
-    if (entry.type === "in") return !!entry.tokenCount && entry.tokenCount !== "0";
+    if (entry.type === "in") return issuedTokens(entry) || legLead(entry).length > 0;
     if (entry.type === "reserved") return !hasReceipts;
     if (entry.type === "swapBuy") return !fanOut;
     return true;
@@ -135,9 +169,12 @@ function distributesReserved(event: ActivityEvent): boolean {
 export function combinedDescription(event: ActivityEvent, projectTokenSymbol: string): string {
   const distributed = distributesReserved(event);
   const fanOut = fansOut([event, ...(event.also ?? [])]);
-  const fragments = describableEntries(event).map((entry) =>
-    eventDescription(entry, projectTokenSymbol, distributed, fanOut),
-  );
+  const { legLead } = payRoles(event);
+  const fragments = describableEntries(event).map((entry) => {
+    const lead = rolesText(legLead(entry));
+    const text = eventDescription(entry, projectTokenSymbol, distributed, fanOut);
+    return lead ? `${text}, ${lead}` : text;
+  });
   if (fragments.length === 1) return fragments[0];
   if (fragments.length === 2) return `${fragments[0]} and ${fragments[1]}`;
   return `${fragments.slice(0, -1).join(", ")}, and ${fragments[fragments.length - 1]}`;
@@ -169,12 +206,14 @@ function descriptionParts(
       // buyback fragment. A buyback-routed pay issues nothing itself — the
       // same-tx remint row carries the payer's receipt, so "bought 0" would
       // misread.
-      if (fanOut && event.tokenCount && event.tokenCount !== "0") {
-        return { lead: event.payee, pre: " got ", strong: count };
+      if (!issuedTokens(event)) {
+        return fanOut && event.attribution?.recipient
+          ? { pre: "paid in, beneficiary ", recipient: event.attribution?.recipient }
+          : { pre: "paid in" };
       }
-      return event.tokenCount && event.tokenCount !== "0"
-        ? { pre: "bought ", strong: count, post: " from issuance" }
-        : { pre: "paid in" };
+      return fanOut
+        ? { lead: event.attribution?.recipient, pre: " got ", strong: count }
+        : { pre: "bought ", strong: count, post: " from issuance" };
     case "out":
       return { pre: "cashed out ", strong: count };
     case "addToBalance":
@@ -248,8 +287,6 @@ function eventDescription(
   fanOut = false,
 ): string {
   const parts = descriptionParts(event, projectTokenSymbol, distributed, fanOut);
-  const shortAddress = (address?: Address) =>
-    address ? `${address.slice(0, 6)}…${address.slice(-4)}` : "";
   return `${shortAddress(parts.lead)}${parts.pre}${parts.strong ?? ""}${parts.post ?? ""}${shortAddress(parts.recipient)}${parts.sticky ? stickyRecipientLabel(parts.sticky) : ""}`;
 }
 
@@ -353,12 +390,14 @@ export function ActivityItemRow({
   const hasFlowTitle = !!event.baseAmount || isInflow || isOutflow || isReserved;
   const distributed = distributesReserved(event);
   const fanOut = fansOut([event, ...(event.also ?? [])]);
+  const roles = payRoles(event);
   // One fragment per same-tx event: a lone one reads inline, several read as bullets.
   const fragments = describableEntries(event).map((entry, index) => {
     if (entry.type === "mintNft" && entry.item) {
       return <ItemMintBullets key={index} chainId={entry.chainId} item={entry.item} />;
     }
     const parts = descriptionParts(entry, projectTokenSymbol, distributed, fanOut);
+    const legLead = roles.legLead(entry);
     return (
       <li key={index} className={BULLET_CLASS}>
         {parts.lead ? <ProfileAvatar address={parts.lead} short chain={chain} /> : null}
@@ -376,16 +415,34 @@ export function ActivityItemRow({
         {parts.post}
         {parts.recipient ? <ProfileAvatar address={parts.recipient} short chain={chain} /> : null}
         {parts.sticky ? <StickyRecipient split={parts.sticky} chainId={entry.chainId} /> : null}
+        {legLead.length ? (
+          <>
+            {", "}
+            <RoleParts parts={legLead} chain={chain} />
+          </>
+        ) : null}
       </li>
     );
   });
   const description = combinedDescription(event, projectTokenSymbol);
+  const attributionLine = roles.row.length ? (
+    <div className="mt-1 break-words text-xs text-zinc-500">
+      <RoleParts parts={roles.row} chain={chain} />
+    </div>
+  ) : null;
 
   const handleShare = async () => {
     const embedUrl = typeof window !== "undefined" ? window.location.href : "";
-    const handle = `${event.beneficiary.slice(0, 6)}…`;
-    const shareText = isPayEvent
-      ? `⏩ ${handle} paid ${event.baseAmount} ${event.baseTokenSymbol} and received ${event.tokenCount} ${projectTokenSymbol} — "${event.memo}"`
+    const handle = shortAddress(event.beneficiary);
+    // The same roles as the rendered line, so the memo is never pinned on the recipient.
+    const attributionText = rolesText(roles.row);
+    const amount = [event.baseAmount, event.baseTokenSymbol].filter(Boolean).join(" ");
+    const body = [amount, description].filter(Boolean).join(", ");
+    // A transaction can include a different account's action or memo. Keep the
+    // payment roles on their own line and quote the memo without naming an author.
+    const hasPay = isPayEvent || event.also?.some((entry) => entry.type === "in");
+    const shareText = hasPay
+      ? `⏩ ${[body, attributionText, event.memo && `Memo “${event.memo}”`].filter(Boolean).join("\n")}`
       : event.type === "out"
         ? `⏩ ${handle} cashed out ${event.tokenCount} ${projectTokenSymbol} for ${event.baseAmount} ${event.baseTokenSymbol}`
         : `⏩ ${handle} ${description}`;
@@ -478,12 +535,17 @@ export function ActivityItemRow({
             )}
           </span>
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-zinc-500">
-          {isOutflow || isRecipient ? "to" : isInflow ? "from" : "by"}{" "}
-          <span className="min-w-0 truncate">
-            <ProfileAvatar address={event.beneficiary} short chain={chain} />
-          </span>
-        </div>
+        {/* A pay row names its verified roles instead of one actor; a pay
+            folded under another action adds them below that action's actor. */}
+        {isPayEvent ? null : (
+          <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-zinc-500">
+            {isOutflow || isRecipient ? "to" : isInflow ? "from" : "by"}{" "}
+            <span className="min-w-0 truncate">
+              <ProfileAvatar address={event.beneficiary} short chain={chain} />
+            </span>
+          </div>
+        )}
+        {attributionLine}
         {event.memo && (
           <p className="text-sm text-zinc-700 break-all mt-3">
             <button

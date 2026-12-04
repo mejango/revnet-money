@@ -13,6 +13,7 @@ import {
   mapActivityEvents,
   type ActivityEventItem,
 } from "./[slug]/components/ActivityFeed/mapActivityEvents";
+import { payRoles, type RolePart } from "./[slug]/components/ActivityFeed/payRoles";
 import type { HomepageRawActivity } from "./getHomepageActivity";
 import { homepageRowKey } from "./homepageActivityRows";
 import { HomepageLoadMore } from "./HomepageLoadMore";
@@ -56,21 +57,41 @@ function description(event: HomepageActivity, symbol: string) {
   }
 }
 
-/** One sentence for a row and its same-tx companions: "bought … via the buyback pool". */
-function combinedDescription(event: HomepageActivity, symbol: string): string {
+/**
+ * One sentence for a row and its same-tx companions: "bought … via the buyback
+ * pool". Each of several pays carries its own roles after its fragment.
+ */
+function combinedDescription(
+  event: HomepageActivity,
+  symbol: string,
+  leg: (entry: HomepageActivity) => RolePart[],
+): RolePart[] {
   // A zero-issuance pay's "paid in" adds nothing next to the amount + "in"
-  // tag — it contributes no fragment when other actions exist.
+  // tag — it contributes no fragment when other actions exist, unless it is
+  // the only place its roles can be said.
   const entries = [event, ...(event.also ?? [])];
   const visible =
     entries.length > 1
       ? entries.filter(
-          (entry) => !(entry.type === "in" && (!entry.tokenCount || entry.tokenCount === "0")),
+          (entry) =>
+            !(entry.type === "in" && (!entry.tokenCount || entry.tokenCount === "0")) ||
+            leg(entry).length > 0,
         )
       : entries;
-  const fragments = (visible.length ? visible : entries).map((entry) => description(entry, symbol));
-  if (fragments.length === 1) return fragments[0];
-  if (fragments.length === 2) return `${fragments[0]} and ${fragments[1]}`;
-  return `${fragments.slice(0, -1).join(", ")}, and ${fragments[fragments.length - 1]}`;
+  const fragments = (visible.length ? visible : entries).map((entry): RolePart[] => {
+    const roles = leg(entry);
+    return roles.length
+      ? [description(entry, symbol), ", ", ...roles]
+      : [description(entry, symbol)];
+  });
+  return fragments.flatMap((fragment, index) =>
+    index === 0
+      ? fragment
+      : [
+          fragments.length === 2 ? " and " : index === fragments.length - 1 ? ", and " : ", ",
+          ...fragment,
+        ],
+  );
 }
 
 export function HomepageActivityFeed({
@@ -158,8 +179,31 @@ export function HomepageActivityFeed({
         // token (ETH, USDC) — labelling a project-token count with it reads as
         // "bought 23.29 ETH" for a revnet that issues MARKEE.
         const symbol = event.tokenTicker?.replace(/^\$+/, "") ?? "tokens";
+        // A pay names its verified roles; any other row leads with its actor
+        // and adds the roles of a pay folded under it.
+        const roles = payRoles(activity);
+        const isPay = activity.type === "in";
+        const linked = (parts: RolePart[]) =>
+          parts.map((part, partIndex) =>
+            typeof part === "string" ? (
+              part
+            ) : explorer ? (
+              <a
+                key={partIndex}
+                href={`${explorer}/address/${part.address}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-zinc-400 underline-offset-2 hover:text-teal-700"
+              >
+                {part.label ?? formatEthAddress(part.address)}
+              </a>
+            ) : (
+              <span key={partIndex}>{part.label ?? formatEthAddress(part.address)}</span>
+            ),
+          );
         return (
-          <li key={event.id} className="relative h-28 overflow-hidden px-4 py-3">
+          // The row grows with its text: every named role stays readable on a narrow screen.
+          <li key={event.id} className="relative min-h-28 overflow-hidden px-4 py-3">
             <IssuanceFingerprint values={event.issuanceFingerprint} />
             <div className="relative z-10 flex items-start gap-3">
               <ProjectLink
@@ -170,6 +214,7 @@ export function HomepageActivityFeed({
                   tagline: project.projectTagline ?? null,
                 }}
                 className="shrink-0"
+                aria-label={name}
               >
                 <IpfsImage
                   src={project.logoUri}
@@ -222,19 +267,10 @@ export function HomepageActivityFeed({
                     <DateRelative timestamp={event.timestamp} />
                   </span>
                 </div>
-                <div className="mt-1 line-clamp-2 text-sm">
-                  {explorer ? (
-                    <a
-                      href={`${explorer}/address/${activity.beneficiary}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline decoration-zinc-400 underline-offset-2 hover:text-teal-700"
-                    >
-                      {formatEthAddress(activity.beneficiary)}
-                    </a>
-                  ) : (
-                    <span>{formatEthAddress(activity.beneficiary)}</span>
-                  )}
+                <div className="mt-1 break-words text-sm">
+                  {isPay
+                    ? linked(roles.row.length ? [...roles.row, ", "] : [])
+                    : linked([{ address: activity.beneficiary }, " "])}
                   <span
                     className="text-zinc-700"
                     title={
@@ -244,9 +280,9 @@ export function HomepageActivityFeed({
                         .join(", ") || undefined
                     }
                   >
-                    {" "}
-                    {combinedDescription(activity, symbol)}
+                    {linked(combinedDescription(activity, symbol, roles.leg))}
                   </span>
+                  {!isPay && roles.row.length ? linked([". ", ...roles.row]) : null}
                 </div>
               </div>
             </div>

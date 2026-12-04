@@ -16,6 +16,7 @@ import {
   mapActivityEvents,
   projectFeedTokenContext,
 } from "./mapActivityEvents";
+import { displayedAddresses } from "./payRoles";
 
 type Project = NonNullable<
   NonNullable<SuckerGroupQuery["suckerGroup"]>["projects"]
@@ -214,7 +215,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   );
   const visibleEvents = filteredEvents.slice(0, visibleCount);
   const hasMore = filteredEvents.length > visibleCount;
-  const addresses = visibleEvents.map((e) => e.beneficiary);
+  const addresses = displayedAddresses(visibleEvents);
 
   return (
     <div className="mt-6">

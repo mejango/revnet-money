@@ -454,8 +454,8 @@ describe("mapActivityEvents", () => {
       ),
     );
 
-    // The row is the payment: the payer and the total, not the first payee and its share.
-    expect(row.beneficiary).toBe(payer);
+    // Even when the group shows a total, each payment keeps its actual recipient.
+    expect(row.beneficiary).toBe(other);
     expect(row.baseAmount).toBe("0.01");
     expect(combinedDescription(row, "ART")).toBe(
       "0x3333…3333 got 62 ART after the 38% split and 0x2222…2222 got 124 ART after the 38% split",

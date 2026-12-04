@@ -197,7 +197,7 @@ describe("project cross-chain pool activity", () => {
   });
 
   it.each([
-    { type: "in" as const, prefix: "from" },
+    { type: "in" as const, prefix: "Paid by" },
     { type: "out" as const, prefix: "to" },
   ])("keeps $type amounts and the $prefix actor prefix", ({ type, prefix }) => {
     render(
@@ -205,6 +205,7 @@ describe("project cross-chain pool activity", () => {
         event={{
           id: "flow-1",
           type,
+          attribution: { lead: { kind: "payer", address: actor }, issued: true },
           txHash: poolUpdates[0][2],
           timestamp: poolUpdates[0][1],
           beneficiary: actor,
