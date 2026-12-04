@@ -239,16 +239,6 @@ export function TierDetailModal({
                 ))
               : null}
 
-            {onMint ? (
-              <button
-                type="button"
-                onClick={onMint}
-                className="mt-3 text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900"
-              >
-                Give to a recipient without payment →
-              </button>
-            ) : null}
-
             <div className="mt-5 border-t border-zinc-200 pt-4">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                 Supply by chain
@@ -281,26 +271,29 @@ export function TierDetailModal({
               </div>
             </div>
 
-            <dl className="mt-4 space-y-1.5 border-t border-zinc-200 pt-4 text-xs">
-              <Fact label="Item ID" value={`#${tier.id}`} />
-              <Fact label="Transfers" value={transferability} />
-              <Fact
-                label="Category"
-                value={
-                  media?.categoryName ??
-                  (tier.category === 0 ? "General" : `Category ${tier.category}`)
-                }
-              />
-              {discounted ? (
-                <Fact label="Current discount" value={discountLabel(tier.discountPercent)} />
-              ) : null}
-              {tier.reserveFrequency > 0 ? (
-                <Fact label="Items set aside" value={`1 per ${tier.reserveFrequency} sold`} />
-              ) : null}
-              {customVotingUnits(tier) !== null ? (
-                <Fact label="Voting units" value={tier.votingUnits.toLocaleString("en-US")} />
-              ) : null}
-            </dl>
+            <div className="mt-4 border-t border-zinc-200 pt-4">
+              <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">Info</h3>
+              <dl className="mt-2 space-y-1.5 text-xs">
+                <Fact label="Item ID" value={`#${tier.id}`} />
+                <Fact label="Transfers" value={transferability} />
+                <Fact
+                  label="Category"
+                  value={
+                    media?.categoryName ??
+                    (tier.category === 0 ? "General" : `Category ${tier.category}`)
+                  }
+                />
+                {discounted ? (
+                  <Fact label="Current discount" value={discountLabel(tier.discountPercent)} />
+                ) : null}
+                {tier.reserveFrequency > 0 ? (
+                  <Fact label="Items set aside" value={`1 per ${tier.reserveFrequency} sold`} />
+                ) : null}
+                {customVotingUnits(tier) !== null ? (
+                  <Fact label="Voting units" value={tier.votingUnits.toLocaleString("en-US")} />
+                ) : null}
+              </dl>
+            </div>
 
             {tier.splitPercent > 0 ? (
               <TierSaleRouting
@@ -325,6 +318,21 @@ export function TierDetailModal({
                     </div>
                   ))}
                 </div>
+              </div>
+            ) : null}
+
+            {onMint ? (
+              <div className="mt-4 border-t border-zinc-200 pt-4">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                  Operator actions
+                </h3>
+                <button
+                  type="button"
+                  onClick={onMint}
+                  className="mt-2 block text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900"
+                >
+                  Give to a recipient without payment →
+                </button>
               </div>
             ) : null}
           </div>

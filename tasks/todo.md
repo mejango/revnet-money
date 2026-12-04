@@ -2383,3 +2383,19 @@ All 100 focused tests passed, alongside an independent 700-case inventory and cr
 Each suggested row adds its own tier and offered quantity. The inventory tile controls still update the selected cart in the pay card. The project About section has no “Copy audit prompt” action to move.
 
 All 110 focused tests passed. A separate component integration selected an inventory item and checked the pay card at 375px and 1024px. Chromium confirmed the selected item, inventory quantity control and enabled Pay button were visible at both widths. TypeScript, ESLint, Prettier, the dead-code check and whitespace checks passed.
+
+## Item details and operator mint placement
+
+## Plan refinement
+
+- **Objective:** Label the item details Info above Item ID and place the existing mint action below Item rules under Operator actions.
+- **System fit:** TierDetailModal presents the item. InventorySection supplies its mint callback for qualifying in-stock tiers and MintItemModal verifies permissions on the selected chains.
+- **Reuse and simplicity:** Keep the existing callback, control text, detail rows and section styling. Render the new operator section when its action exists.
+- **Evidence and unknowns:** Revnet calls its flags section Item rules. Some items have no rules to display. Separate item management callbacks have their own permissions.
+- **Verification:** Check the actual modal order, callback and absent action with focused tests. Verify item details and the action remain reachable on narrow and wide layouts. Review the patch independently before publishing and run CI before merge.
+- **Resource budget:** Ask Claude Fable for the small rendering change, reuse lockfile-matched dependencies and keep the work in this checkout.
+- [x] Verify section placement and preserve mint visibility and behavior.
+
+### Review
+
+All 31 focused item, permission and dialog tests passed. Chromium verified the sections at 320px, 390px and 1280px with and without the mint callback. The mint control was reachable by keyboard and invoked the fixture callback. The narrow dialogs scrolled vertically with no horizontal overflow. TypeScript and changed-file lint and formatting passed.
