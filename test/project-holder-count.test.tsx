@@ -41,6 +41,7 @@ async function mount(suckerGroupId = "group") {
       <Suspense fallback="Loading header">
         <Header
           isRevnet
+          auditPrompt=""
           createdAt={0}
           operatorPromise={operatorPromise}
           projects={[

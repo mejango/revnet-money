@@ -84,7 +84,13 @@ it("names the operator by address when it has no profile", async () => {
       <QueryClientProvider client={new QueryClient()}>
         <TooltipProvider>
           <Suspense>
-            <Header isRevnet operatorPromise={known} projects={projects} createdAt={0} />
+            <Header
+              isRevnet
+              auditPrompt=""
+              operatorPromise={known}
+              projects={projects}
+              createdAt={0}
+            />
           </Suspense>
         </TooltipProvider>
       </QueryClientProvider>,
@@ -144,7 +150,13 @@ it.each([
       kind === "treasury" ? (
         <TvlDatum projects={projects} />
       ) : (
-        <Header isRevnet operatorPromise={operatorPromise} projects={projects} createdAt={0} />
+        <Header
+          isRevnet
+          auditPrompt=""
+          operatorPromise={operatorPromise}
+          projects={projects}
+          createdAt={0}
+        />
       );
     const tree = (queryClient: QueryClient) => (
       <QueryClientProvider client={queryClient}>

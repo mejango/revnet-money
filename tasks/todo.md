@@ -2441,3 +2441,23 @@ The same PR also removes the selected cart's enclosing outline, separate backgro
 All 93 focused tests passed, alongside TypeScript, changed-file ESLint and Prettier. Chromium checked the modal in 18 combinations of width, available actions and stock. At 320px, 390px and 1280px, selected pay-card items retained their 1px thumbnail frames and 12px spacing with no top or bottom cart divider.
 
 After the confirmed payment receipt merged, all 134 integrated receipt, pay-card, item detail and shop tests and the TypeScript check passed on the combined changes.
+
+# Project-specific audit prompt in the Revnet header
+
+## Plan refinement
+- **Objective:** One compact outlined Copy audit prompt action on the logo row at every width copies a read-only review prompt for the project on screen.
+- **System fit:** The resolved server route supplies the chain and project ID to the header. The action writes only to the user's clipboard, reports success or a retryable failure in place.
+- **Reuse and simplicity:** Use the existing slugFor identity, audit source index, header and clipboard conventions. Keep the full-app and transaction prompts as they are.
+- **Evidence and unknowns:** Revnet has no project prompt today. A verified handle resolves to numeric identity in the project layout. Local source and deployed project routes provide the evidence for prompt links.
+- **Verification:** Exercise two chains, contextual clipboard text, success and retry after failure, 320px and wide header geometry, long names and a 44px focusable target. Run focused regressions, quality checks and CI. After review, merge and check the actual production revision and project page.
+- **Resource budget:** One scoped client patch, existing dependencies and browser fixtures. Revisit only for measured regressions or route identity problems.
+
+- [x] Wire resolved project identity into the project header and copy action.
+- [x] Verify prompt content and copy, responsive alignment, failure recovery and existing header behavior.
+- [x] Record review and release checks.
+
+## Review
+
+- The layout builds the prompt from the resolved numeric route before passing it to the header. Revnet-specific wording requires a verified alias operator or an affirmative project flag. Ordinary projects and unknown classifications get the general review.
+- Chromium verified the native clipboard for Base project 4 and Ethereum project 21 at 320, 390, 768 and 1280 pixels. The outlined label aligned with the logo, kept a 44px hit area and visible keyboard focus, and feedback left the header height unchanged. Denial, retry and switching projects worked.
+- All 20 focused header/clipboard tests passed. Release verification checks the merged revision and the button on the public project page.
