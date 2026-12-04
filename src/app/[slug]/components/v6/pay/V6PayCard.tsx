@@ -1490,9 +1490,9 @@ export function V6PayCard() {
                 shop={shop}
                 chainId={chainId}
                 items={suggestion}
-                onAdd={(items) => {
+                onAdd={(item) => {
                   setTypedBudget({ route: cartRoute, hook: shop.hook });
-                  for (const item of items) cart.add(item, "at-least");
+                  cart.add(item, "at-least");
                 }}
               />
             ) : null}

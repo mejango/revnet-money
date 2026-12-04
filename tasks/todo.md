@@ -2365,3 +2365,21 @@ A payment of 0.8 with a retained 0.2 item now offers a 0.4 item and one more 0.2
 The receipt shows the positive net increase in the beneficiary's shop credits for their current selection, including the whole normalized payment when no items are selected. The active hook, checkout quote, paid currency and beneficiary must be verified. Only native tokens and the chain's canonical USDC currently provide reliable evidence of the amount received on a direct route.
 
 All 100 focused tests passed, alongside an independent 700-case inventory and credit calculation comparison. Chromium verified before- and after-selection receipts at 280, 375, 640 and 1024px. TypeScript, ESLint, source checks, dead-code checks and whitespace checks passed.
+
+## Remove the Add all action
+
+## Plan refinement
+
+- **Objective:** Keep one Add action for each suggested pay-card item and remove the sticky checkout summary from Shop inventory.
+- **System fit:** Each suggested row adds its own target quantity. Inventory tiles and the pay card already share checkout state.
+- **Reuse and simplicity:** Remove the bulk button, accept one item per click, and remove the inventory summary and its unused count and total.
+- **Evidence and unknowns:** Payment integration tests currently press Add all to build carts across one or several tiers.
+- **Verification:** Exercise row-by-row additions, repeated clicks, signed quantities and absence of a bulk control. Verify inventory selection still reaches the pay card on narrow and wide screens. Check CI and the production revision.
+- **Resource budget:** Use Fable on the suggestion renderer, its parent callback and affected tests. Review before publishing.
+- [x] Check row-only selection and checkout.
+
+## Review
+
+Each suggested row adds its own tier and offered quantity. The inventory tile controls still update the selected cart in the pay card. The project About section has no “Copy audit prompt” action to move.
+
+All 110 focused tests passed. A separate component integration selected an inventory item and checked the pay card at 375px and 1024px. Chromium confirmed the selected item, inventory quantity control and enabled Pay button were visible at both widths. TypeScript, ESLint, Prettier, the dead-code check and whitespace checks passed.
