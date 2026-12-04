@@ -2,7 +2,7 @@ import { getPreviewProject } from "@/app/[slug]/getProject";
 import { getPreviewSuckerGroup } from "@/app/[slug]/getSuckerGroup";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { JBCENTER_IPFS_GATEWAY } from "@/lib/jbcenter-ipfs";
-import { projectPreviewFacts, projectPreviewSlogan } from "@/lib/project-link-preview";
+import { projectPreviewSlogan } from "@/lib/project-link-preview";
 import {
   createGate,
   OG_MAX_IN_FLIGHT,
@@ -10,6 +10,7 @@ import {
   turnedAway,
 } from "@/lib/request-limits";
 import { decodeSafeDataImage, safeDataImageUrl } from "@/lib/safe-data-image";
+import { getProjectCardMetrics } from "@/lib/server/project-card-metrics";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
@@ -23,15 +24,20 @@ sharp.cache(false);
 
 export const runtime = "nodejs";
 
-// The Melon palette of tailwind.config.mjs, shared with the homepage poster
-// (scripts/generate-social-card.mjs): 950 ink, 100 mint, 200 soft mint, 400 spring.
+// Warm paper with the Melon 950 ink of tailwind.config.mjs, which the wordmark and
+// the homepage poster (scripts/generate-social-card.mjs) are drawn in. Melon 400
+// spring only backs the mark that stands in for missing artwork.
 const INK = "#15281D";
-const MINT = "#E1F7EA";
-const SOFT_MINT = "#C6EDD5";
+const SOFT_INK = "#4B594F";
+const PAPER = "#F6F3E9";
+const PLATE = "#ECE8DA";
+const KEYLINE = "#D8D3C2";
 const SPRING = "#86D5A5";
 
 /** The artwork plate's side. */
 const ART = 414;
+/** The card's side margin, which the artwork, keyline and wordmark share. */
+const MARGIN = 64;
 
 const ART_MAX_BYTES = 8 * 1024 * 1024;
 const ART_MAX_PIXELS = 16_777_216;
@@ -41,16 +47,12 @@ const ART_FETCH_TIMEOUT_MS = 6_000;
 // runtime: the repository root in development and the staged standalone directory
 // in the container.
 const asset = (path: string) => readFileSync(join(process.cwd(), "public", path));
-function brandSvg(path: string, from: string, to: string): string {
-  const svg = asset(path)
-    .toString("utf8")
-    // The wordmark's style rule would repaint every path black.
-    .replace(/<style>.*?<\/style>/su, "")
-    .replaceAll(from, to);
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-}
-const WORDMARK = brandSvg("assets/img/revnet-full-bw.svg", "#15281D", MINT);
-const MARK = brandSvg("assets/img/small-bw.svg", "#000000", INK);
+const svgUri = (svg: Buffer) => `data:image/svg+xml;base64,${svg.toString("base64")}`;
+// The full wordmark as drawn, in its own ink: the file the homepage poster uses.
+const WORDMARK = svgUri(asset("assets/img/revnet-hero.svg"));
+const MARK = svgUri(
+  Buffer.from(asset("assets/img/small-bw.svg").toString("utf8").replaceAll("#000000", INK)),
+);
 const FONTS = [
   {
     name: "Simplon",
@@ -179,106 +181,141 @@ async function render({ params }: Context): Promise<Response> {
   const suckerGroup = project.suckerGroupId
     ? await getPreviewSuckerGroup(project.suckerGroupId, chainId, projectId)
     : null;
-  const { balance, payments } = projectPreviewFacts(suckerGroup);
-  const fact = payments
-    ? `${payments.toLocaleString("en-US")} ${payments === 1 ? "payment" : "payments"}`
-    : balance
-      ? `${balance} in treasury`
-      : null;
   const name = (project.name?.trim() || `Project ${projectId}`).slice(0, 160);
   const tagline = projectPreviewSlogan(project.projectTagline, project.description);
-  const art = await projectArt(chainId, projectId, project.logoUri);
+  // The figures and the artwork are read together. A card still names its project
+  // when the figures cannot be read.
+  const [{ volume, owners }, art] = await Promise.all([
+    getProjectCardMetrics(suckerGroup, chainId, projectId).catch(() => ({
+      volume: null,
+      owners: null,
+    })),
+    projectArt(chainId, projectId, project.logoUri),
+  ]);
+  // A figure the indexer did not give is left out; a known zero is stated.
+  const metrics = [
+    { label: "Payment volume", value: volume },
+    { label: "Owners", value: owners },
+  ].filter((metric) => metric.value != null);
 
+  // From the top: a 56px margin, the 414px artwork row, 40px, the 2px keyline,
+  // 28px, the 40px signature band, and 50px below it.
   return new ImageResponse(
     <div
       style={{
-        alignItems: "center",
-        background: INK,
-        color: MINT,
+        background: PAPER,
+        color: INK,
         display: "flex",
+        flexDirection: "column",
         fontFamily: "Simplon",
         height: "100%",
-        padding: 64,
+        padding: `56px ${MARGIN}px 0`,
         width: "100%",
       }}
     >
       <div
         style={{
           alignItems: "center",
-          background: art ? MINT : SPRING,
           display: "flex",
           flexShrink: 0,
           height: ART,
-          justifyContent: "center",
-          width: ART,
+          overflow: "hidden",
         }}
-      >
-        {/* The renderer only receives converted local bytes or a bundled brand mark. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={art ?? MARK}
-          alt=""
-          width={art ? ART : 244}
-          height={art ? ART : 119}
-          style={{ objectFit: "contain" }}
-        />
-      </div>
-      <div
-        style={{ display: "flex", flex: 1, flexDirection: "column", marginLeft: 60, minWidth: 0 }}
       >
         <div
           style={{
-            display: "block",
-            fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
-            fontWeight: 700,
-            letterSpacing: -2,
-            lineClamp: 2,
-            lineHeight: 1.02,
-            wordBreak: "break-word",
+            alignItems: "center",
+            background: art ? PLATE : SPRING,
+            display: "flex",
+            flexShrink: 0,
+            height: ART,
+            justifyContent: "center",
+            width: ART,
           }}
         >
-          {name}
+          {/* The renderer only receives converted local bytes or a bundled brand mark. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={art ?? MARK}
+            alt=""
+            width={art ? ART : 244}
+            height={art ? ART : 119}
+            style={{ objectFit: "contain" }}
+          />
         </div>
-        {tagline && (
+        <div
+          style={{ display: "flex", flex: 1, flexDirection: "column", marginLeft: 56, minWidth: 0 }}
+        >
           <div
             style={{
-              color: SOFT_MINT,
               display: "block",
-              fontSize: 39,
-              lineClamp: 3,
-              lineHeight: 1.17,
-              marginTop: 20,
-              wordBreak: "break-word",
-            }}
-          >
-            {tagline}
-          </div>
-        )}
-        {fact && (
-          <div
-            style={{
-              color: SPRING,
-              display: "block",
-              fontSize: 35,
+              fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
               fontWeight: 700,
+              letterSpacing: -2,
               lineClamp: 2,
-              lineHeight: 1.12,
-              marginTop: 32,
+              lineHeight: 1.02,
               wordBreak: "break-word",
             }}
           >
-            {fact}
+            {name}
+          </div>
+          {tagline && (
+            <div
+              style={{
+                color: SOFT_INK,
+                display: "block",
+                fontSize: 39,
+                lineClamp: 3,
+                lineHeight: 1.17,
+                marginTop: 20,
+                wordBreak: "break-word",
+              }}
+            >
+              {tagline}
+            </div>
+          )}
+        </div>
+      </div>
+      <div style={{ background: KEYLINE, flexShrink: 0, height: 2, marginTop: 40 }} />
+      {/* The signature band: the wordmark under the artwork's left edge, the figures
+          against the right margin. The figures give way before they reach the wordmark. */}
+      <div
+        style={{
+          alignItems: "center",
+          display: "flex",
+          flexShrink: 0,
+          height: 40,
+          justifyContent: "space-between",
+          marginTop: 28,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img alt="Revnet" src={WORDMARK} width={331} height={31} style={{ flexShrink: 0 }} />
+        {metrics.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              fontSize: 33,
+              justifyContent: "flex-end",
+              lineHeight: 1.1,
+              marginLeft: 38,
+              minWidth: 0,
+              overflow: "hidden",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {metrics.map(({ label, value }, index) => (
+              <div
+                key={label}
+                style={{ display: "flex", alignItems: "baseline", marginLeft: index ? 32 : 0 }}
+              >
+                <div style={{ color: SOFT_INK }}>{label}</div>
+                <div style={{ fontSize: 42, fontWeight: 700, marginLeft: 12 }}>{value}</div>
+              </div>
+            ))}
           </div>
         )}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        alt="Revnet"
-        src={WORDMARK}
-        width={190}
-        height={18}
-        style={{ position: "absolute", bottom: 31, right: 63 }}
-      />
     </div>,
     {
       width: 1200,

@@ -561,7 +561,9 @@ const graphqlHandlers = {
   },
   Participants(variables) {
     requireFixture(
-      variables.where?.suckerGroupId === suckerGroupId && variables.where?.balance_gt === "0",
+      stableJson(variables.where) === stableJson({ suckerGroupId, balance_gt: "0" }) ||
+        stableJson(variables.where) ===
+          stableJson({ AND: [{ chainId }, { projectId }, { version: 6 }], balance_gt: "0" }),
       `Participants variables=${JSON.stringify(variables)}`,
     );
     requireFixture(

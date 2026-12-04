@@ -11,11 +11,16 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   project: vi.fn(),
   group: vi.fn(),
+  participants: vi.fn(),
   drawn: [] as unknown[],
 }));
 vi.mock("@/app/[slug]/getProject", () => ({ getPreviewProject: mocks.project }));
 vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getPreviewSuckerGroup: mocks.group }));
 // The real renderer still draws every card; this only keeps what it was given.
+vi.mock("@/lib/bendystraw/query.server", () => ({
+  PREVIEW_READ: { retryDelaysMs: [] },
+  queryBendystraw: mocks.participants,
+}));
 vi.mock("next/og", async (importOriginal) => {
   const { ImageResponse } = await importOriginal<typeof import("next/og")>();
   return {
@@ -91,6 +96,7 @@ beforeEach(async () => {
     .toBuffer();
   mocks.project.mockResolvedValue(project());
   mocks.group.mockResolvedValue(null);
+  mocks.participants.mockReset();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE);
   vi.stubGlobal(
     "fetch",
@@ -99,6 +105,25 @@ beforeEach(async () => {
 });
 
 describe("homepage poster", () => {
+  it("centers the visible homepage wordmark on the 1200px poster", async () => {
+    const width = REVNET_SOCIAL_IMAGE.width;
+    const { data, info } = await sharp(join("public", REVNET_SOCIAL_IMAGE.url))
+      .extract({ left: 0, top: 310, width, height: 80 })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let left = width;
+    let right = -1;
+    for (let i = 0; i < data.length; i += info.channels) {
+      if (data[i] > 100) continue;
+      const x = (i / info.channels) % width;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+    expect(right - left).toBeGreaterThan(800);
+    expect(left).toBe(width - 1 - right);
+  });
+
   it("is the 1200 by 630 PNG under 1 MB that the metadata names, beside the old one", () => {
     const bytes = readFileSync(join("public", REVNET_SOCIAL_IMAGE.url));
     expect(pngSize(bytes)).toEqual([REVNET_SOCIAL_IMAGE.width, REVNET_SOCIAL_IMAGE.height]);
@@ -110,18 +135,18 @@ describe("homepage poster", () => {
 });
 
 describe("project card", () => {
-  it("states one positive fact, and prints nothing for an unknown or empty one", async () => {
-    const items = [{ balance: "1500000000000000000", decimals: 18, tokenSymbol: "ETH" }];
-    mocks.group.mockResolvedValueOnce({ paymentsCount: 12, projects: { items } });
-    expect((await card()).texts).toEqual(["Example", "12 payments"]);
-
-    mocks.group.mockResolvedValueOnce({ paymentsCount: 1, projects: { items } });
-    expect((await card()).texts).toEqual(["Example", "1 payment"]);
-
-    mocks.group.mockResolvedValueOnce({ paymentsCount: 0, projects: { items } });
-    expect((await card()).texts).toEqual(["Example", "1.5 ETH in treasury"]);
-
-    // No group answer: neither fact is known, and neither is printed as zero.
+  it("shows proven volume and owners including zero, without inventing metrics when the group is missing", async () => {
+    const group = {
+      id: "group",
+      volumeUsd: "0",
+      projects: { items: [{ chainId: 1, projectId: 45, version: 6 }] },
+    };
+    mocks.group.mockResolvedValueOnce(group);
+    mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
+    const { texts } = await card();
+    expect(texts.join(" ")).toContain("$0");
+    expect(texts.join(" ").toLowerCase()).toContain("volume");
+    expect(texts.join(" ").toLowerCase()).toContain("owners");
     expect((await card()).texts).toEqual(["Example"]);
   });
 
