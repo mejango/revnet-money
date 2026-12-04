@@ -1,4 +1,5 @@
 import { chainRevert } from "@/lib/contract-revert";
+import { commaNumber } from "@/lib/number";
 import { jbRouterTerminalRegistryAbi, NATIVE_TOKEN } from "@bananapus/nana-sdk-core";
 import {
   parseTierMetadataJson,
@@ -126,4 +127,11 @@ export function formatPayAmount(value: bigint, decimals: number): string {
   return num.toLocaleString("en-US", {
     maximumFractionDigits: num !== 0 && num < 1 ? 6 : 4,
   });
+}
+
+/** The minimum project-token return. Drop excess places without overstating the contract floor. */
+export function formatPayMinimum(value: bigint): string {
+  const digits = value < 10n ** 18n ? 6 : 4;
+  const truncated = value / 10n ** BigInt(18 - digits);
+  return commaNumber(truncated === 0n ? formatUnits(value, 18) : formatUnits(truncated, digits));
 }

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   routeError: null as Error | null,
   terminal: "0x3333333333333333333333333333333333333333",
   minReturned: 99n * 10n ** 19n,
+  reservedTokens: 0n,
   quoteFailed: false,
   routeCalls: 0,
   routeGate: null as Promise<void> | null,
@@ -188,7 +189,7 @@ vi.mock("@/lib/paymentTerminal", () => ({
       quoteFailed: mocks.quoteFailed,
       address: mocks.terminal,
       type: "multi",
-      preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: 0n },
+      preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: mocks.reservedTokens },
       metadata: "0x5150",
       minReturnedTokens: mocks.minReturned,
     };
@@ -248,6 +249,7 @@ beforeEach(() => {
   mocks.routeError = null;
   mocks.terminal = "0x3333333333333333333333333333333333333333";
   mocks.minReturned = 99n * 10n ** 19n;
+  mocks.reservedTokens = 0n;
   mocks.quoteFailed = false;
   mocks.routeCalls = 0;
   mocks.routeGate = null;
@@ -457,6 +459,7 @@ describe("a payment bound to the account it was prepared for", () => {
     );
     const pay = screen.getByRole("button", { name: "Pay" });
     await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
+    expect(screen.queryByText("Amount due")).toBeNull();
     const release = mocks.runner!.holdReview();
     fireEvent.click(pay);
     const confirm = await screen.findByRole("dialog", { name: "Confirm payment" });
@@ -479,7 +482,8 @@ describe("a payment bound to the account it was prepared for", () => {
     expect(payment.args[6]).toBe("0x02");
   });
 
-  it("labels the card's preview an estimate and shows the enforced minimum when they differ", async () => {
+  it("shows only the enforced project-token minimum in the pay card", async () => {
+    mocks.reservedTokens = 10n ** 18n;
     mocks.minReturned = 5n * 10n ** 20n;
     render(
       <QueryClientProvider client={queryClient()}>
@@ -487,9 +491,11 @@ describe("a payment bound to the account it was prepared for", () => {
       </QueryClientProvider>,
     );
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1" } });
-    await screen.findByText("You get about", undefined, { timeout: 3_000 });
-    expect(screen.getByText("1,000 REV")).toBeInTheDocument();
-    expect(screen.getByText("At least 500 REV")).toBeInTheDocument();
+    await screen.findByText("500 REV", undefined, { timeout: 3_000 });
+    expect(screen.getByText("You get at least")).toBeInTheDocument();
+    expect(screen.queryByText("1,000 REV")).toBeNull();
+    expect(screen.queryByText("At least 500 REV")).toBeNull();
+    expect(screen.queryByText(/Other recipients get/i)).toBeNull();
   });
 
   it("says when the minimum is only the mint rate, and shows progress instead while the quote is read again", async () => {

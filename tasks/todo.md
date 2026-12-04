@@ -2185,3 +2185,21 @@ The create and owner editor tests exercise the last option and its exact help se
 
 The hosted production audit subsequently flagged the pinned DOMPurify 3.4.18 through GHSA-hrxw-jjj6-2g2j. Use the patched 3.5.1 minor release, verify sanitized project content and rerun the required audit.
 The updated sanitizer and split form tests passed, and the production audit passed after the dependency update.
+
+## Revnet pay card minimum return
+
+## Plan refinement
+
+- **Objective:** Show “You get at least” above the payment's enforceable minimum and remove the two supplementary token rows.
+- **System fit:** Read the same preview minimum supplied to buildPayTx. Keep the review, slippage controls, cart, and wallet path intact.
+- **Reuse and simplicity:** Use the existing pay preview, exact decimal units and grouping formatter. Keep the cart-only heading for an NFT receipt with no project tokens.
+- **Evidence and unknowns:** The beneficiary estimate can exceed the signed floor. Display precision must never round the floor upward or reduce a nonzero tiny amount to zero.
+- **Verification:** Exercise the rendered receipt, direct and routed payments, rounding, and preserved checkout behavior. Review the diff and verify CI before merge.
+- **Resource budget:** Reuse lockfile-matched dependencies and existing tests.
+- [x] Verify pay-card headline, formatting, and the absence of the two supporting rows.
+
+The receipt also omits the cart's duplicate Amount due row. The input still uses the computed due amount. Revnet has no USD-conversion line beneath that input.
+
+### Review
+
+All 62 focused payment, account-binding, checkout and submission tests passed. TypeScript, ESLint on the changed code and the patch whitespace check also passed. The review confirmed the headline reads the same minimum passed to the payment builder.
