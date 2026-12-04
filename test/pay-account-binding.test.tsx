@@ -1,5 +1,9 @@
 import { V6PayCard } from "@/app/[slug]/components/v6/pay/V6PayCard";
-import { PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
+import {
+  build721PayMetadata,
+  PAY_QUOTE_FAILED_MESSAGE,
+  type UserPayTiers,
+} from "@bananapus/nana-sdk-core/v6";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -32,6 +36,10 @@ const mocks = vi.hoisted(() => ({
   routeCalls: 0,
   routeGate: null as Promise<void> | null,
   shop: undefined as unknown,
+  cartHook: vi.fn(),
+  routeType: "multi" as "multi" | "swap",
+  shopRouteSupported: true,
+  payPaused: false,
   cart: [] as unknown[],
   erc20: false,
   /** A Safe app is connected: a batch run is one proposal. */
@@ -65,7 +73,7 @@ function deferred<T>() {
 const SHOP_HOOK = "0x4444444444444444444444444444444444444444" as Address;
 const SHOP = {
   hook: SHOP_HOOK,
-  idTarget: "0x5555555555555555555555555555555555555555",
+  idTarget: "0x5555555555555555555555555555555555555555" as Address,
   pricingCurrency: 61166,
   pricingDecimals: 18,
   tiers: [
@@ -93,16 +101,18 @@ const cartOf = (quantity: number) => [
   },
 ];
 
-vi.mock("@bananapus/nana-sdk-core/v6", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@bananapus/nana-sdk-core/v6")>()),
-  resolvePaymentTerminal: async () => ({ address: mocks.terminal, isRouter: false }),
-  // The metadata names how many items the payment mints, so a stale cart is visible.
-  prepareUserPay: async (_client: unknown, args: { tiers?: { tierIdsToMint: bigint[] } }) => ({
-    preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: 0n },
-    metadata: `0x${(args.tiers?.tierIdsToMint.length ?? 0).toString(16).padStart(2, "0")}`,
-    minReturnedTokens: mocks.minReturned,
-  }),
-}));
+vi.mock("@bananapus/nana-sdk-core/v6", async (importOriginal) => {
+  const sdk = await importOriginal<typeof import("@bananapus/nana-sdk-core/v6")>();
+  return {
+    ...sdk,
+    resolvePaymentTerminal: async () => ({ address: mocks.terminal, isRouter: false }),
+    prepareUserPay: async (_client: unknown, args: { tiers?: UserPayTiers }) => ({
+      preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: 0n },
+      metadata: args.tiers ? sdk.build721PayMetadata(args.tiers) : "0x",
+      minReturnedTokens: mocks.minReturned,
+    }),
+  };
+});
 
 const WAGMI_CONFIG = vi.hoisted(() => ({}));
 vi.mock("wagmi", async (importOriginal) => ({
@@ -188,7 +198,7 @@ vi.mock("@/lib/paymentTerminal", () => ({
     return {
       quoteFailed: mocks.quoteFailed,
       address: mocks.terminal,
-      type: "multi",
+      type: mocks.routeType,
       preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: mocks.reservedTokens },
       metadata: "0x5150",
       minReturnedTokens: mocks.minReturned,
@@ -205,7 +215,7 @@ vi.mock("@/app/[slug]/components/PayCard/SelectedSuckerContext", () => ({
   }),
 }));
 vi.mock("@/app/[slug]/components/v6/ShopCartContext", () => ({
-  useShopCart: () => ({ items: mocks.cart, remove: vi.fn(), setQuantity: vi.fn() }),
+  useShopCart: mocks.cartHook,
 }));
 vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/[slug]/components/v6/pay/usePayShop")>()),
@@ -216,7 +226,7 @@ vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => (
       ? {
           [`${mocks.erc20 ? TKN.toLowerCase() : "0x000000000000000000000000000000000000eeee"}:false`]:
             {
-              supported: true,
+              supported: mocks.shopRouteSupported,
               pricePerUnit: 10n ** 18n,
             },
         }
@@ -228,7 +238,9 @@ vi.mock("@/app/[slug]/components/v6/pay/usePaySurface", () => {
   const surfaceOf = (token: string, symbol: string) => ({
     tokens: [{ token, decimals: 18, currency: 61166, symbol, viaRouter: false }],
     rulesetStart: 0,
-    pausePay: false,
+    get pausePay() {
+      return mocks.payPaused;
+    },
     terminals: ["0x3333333333333333333333333333333333333333"],
   });
   const eth = surfaceOf("0x000000000000000000000000000000000000EEEe", "ETH");
@@ -254,6 +266,14 @@ beforeEach(() => {
   mocks.routeCalls = 0;
   mocks.routeGate = null;
   mocks.shop = undefined;
+  mocks.cartHook.mockReset().mockImplementation(() => ({
+    items: mocks.cart,
+    remove: vi.fn(),
+    setQuantity: vi.fn(),
+  }));
+  mocks.routeType = "multi";
+  mocks.shopRouteSupported = true;
+  mocks.payPaused = false;
   mocks.cart = [];
   mocks.erc20 = false;
   mocks.verifiedPairs = [{ peerChainId: 1, projectId: 7n }];
@@ -265,6 +285,139 @@ beforeEach(() => {
   mocks.sign.mockReset().mockResolvedValue(`0x${"cd".repeat(65)}`);
   mocks.write.mockReset().mockResolvedValue(HASH);
   mocks.simulate.mockReset().mockResolvedValue({ request: {} });
+});
+
+describe("shop suggestions for a typed payment", () => {
+  const baseTier = SHOP.tiers[0]!;
+  const inventory = {
+    ...SHOP,
+    suggestionsEnabled: true,
+    preventOverspending: false,
+    tiers: [
+      {
+        ...baseTier,
+        price: 4n * 10n ** 17n,
+        unlimited: false,
+        remaining: 2,
+        availableForPurchase: 2,
+      },
+      {
+        ...baseTier,
+        id: 2,
+        price: 2n * 10n ** 17n,
+        unlimited: false,
+        remaining: 5,
+        availableForPurchase: 5,
+      },
+    ],
+  };
+  const offer = { name: "Add suggested items" };
+
+  async function renderShop() {
+    const cart = await vi.importActual<typeof import("@/app/[slug]/components/v6/ShopCartContext")>(
+      "@/app/[slug]/components/v6/ShopCartContext",
+    );
+    mocks.cartHook.mockImplementation(cart.useShopCart);
+    const client = queryClient();
+    const view = render(<V6PayCard />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <cart.ShopCartsProvider>
+            <cart.ShopCartProvider scope="project">{children}</cart.ShopCartProvider>
+          </cart.ShopCartsProvider>
+        </QueryClientProvider>
+      ),
+    });
+    const amount = screen.getByLabelText("Amount");
+    fireEvent.change(amount, { target: { value: "1.05" } });
+    return { ...view, amount };
+  }
+
+  it("adds the suggested items only on request and signs for the full typed payment and exact tiers", async () => {
+    mocks.shop = inventory;
+    const pending = deferred<void>();
+    mocks.routeGate = pending.promise;
+    const { amount } = await renderShop();
+    await waitFor(() => expect(mocks.routeCalls).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", offer)).toBeNull();
+    pending.resolve();
+
+    const add = await screen.findByRole("button", offer);
+    expect(amount).toHaveValue("1.05");
+    expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+    fireEvent.click(add);
+
+    await screen.findByText(/Additional project payment/i);
+    expect(screen.getByText(/0\.05 ETH/)).toBeInTheDocument();
+    expect(amount).toHaveValue("1.05");
+    expect(screen.queryByRole("button", offer)).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+    const call = mocks.write.mock.calls[0]![0];
+    expect(mocks.runner!.run.mock.calls[0]![0].context).toContainEqual(
+      expect.objectContaining({ label: "Additional project payment", value: "0.05 ETH" }),
+    );
+    expect(call.value).toBe(105n * 10n ** 16n);
+    expect(call.args[2]).toBe(call.value);
+    expect(call.args[6]).toBe(
+      build721PayMetadata({ metadataIdTarget: SHOP.idTarget, tierIdsToMint: [1n, 1n, 2n] }),
+    );
+  });
+
+  it("preserves the typed payment when a selected item gets more expensive and when the last item is removed", async () => {
+    const one = { ...inventory.tiers[0]!, remaining: 1, availableForPurchase: 1 };
+    mocks.shop = { ...inventory, tiers: [one] };
+    const { amount, rerender } = await renderShop();
+    fireEvent.click(await screen.findByRole("button", offer));
+    const remove = await screen.findByRole("button", { name: /Remove one/ });
+    mocks.shop = { ...inventory, tiers: [{ ...one, price: 2n * 10n ** 18n }] };
+    rerender(<V6PayCard />);
+    expect(amount).toHaveValue("1.05");
+    expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull());
+    expect(amount).toHaveValue("1.05");
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it("stops the reviewed cart if NFT minting switches off before signing", async () => {
+    mocks.shop = inventory;
+    const { rerender } = await renderShop();
+    fireEvent.click(await screen.findByRole("button", offer));
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled());
+    const release = mocks.runner!.holdReview();
+    fireEvent.click(pay);
+    const confirm = await screen.findByRole("dialog", { name: "Confirm payment" });
+    await within(confirm).findByText("You get at least");
+    mocks.shop = { ...inventory, suggestionsEnabled: false };
+    rerender(<V6PayCard />);
+    release();
+    await within(confirm).findByText(/item checkout on this route is unavailable/i);
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it.each(["disabled", "unknown", "unsupported currency", "router", "paused"] as const)(
+    "withholds suggestions when checkout is %s",
+    async (condition) => {
+      mocks.shop =
+        condition === "disabled"
+          ? { ...inventory, suggestionsEnabled: false }
+          : condition === "unknown"
+            ? { ...inventory, preventOverspending: null }
+            : inventory;
+      mocks.shopRouteSupported = condition !== "unsupported currency";
+      mocks.payPaused = condition === "paused";
+      mocks.routeType = condition === "router" ? "swap" : "multi";
+      await renderShop();
+      await screen.findByText("990 REV");
+      expect(screen.queryByRole("button", offer)).toBeNull();
+    },
+  );
 });
 
 describe("the wallet balance under the amount", () => {
@@ -479,7 +632,12 @@ describe("a payment bound to the account it was prepared for", () => {
     const payment = mocks.write.mock.calls[0]![0] as { args: readonly unknown[] };
     // pay(projectId, token, amount, beneficiary, minReturnedTokens, memo, metadata)
     expect(payment.args[2]).toBe(2n * 10n ** 17n);
-    expect(payment.args[6]).toBe("0x02");
+    expect(payment.args[6]).toBe(
+      build721PayMetadata({
+        metadataIdTarget: SHOP.idTarget,
+        tierIdsToMint: [1n, 1n],
+      }),
+    );
   });
 
   it("shows only the enforced project-token minimum in the pay card", async () => {
@@ -732,7 +890,12 @@ describe("a payment bound to the account it was prepared for", () => {
     const payment = mocks.write.mock.calls[2]![0] as { args: readonly unknown[]; value: bigint };
     expect(payment.args[1]).toBe(TKN);
     expect(payment.args[2]).toBe(2n * 10n ** 17n);
-    expect(payment.args[6]).toBe("0x02");
+    expect(payment.args[6]).toBe(
+      build721PayMetadata({
+        metadataIdTarget: SHOP.idTarget,
+        tierIdsToMint: [1n, 1n],
+      }),
+    );
     expect(payment.value).toBe(0n);
   });
 

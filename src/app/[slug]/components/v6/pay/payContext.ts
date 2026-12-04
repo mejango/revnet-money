@@ -1,6 +1,8 @@
 import { chainDisplayName } from "@/app/constants";
 import { formatPayAmount, type V6PayMode } from "@/lib/v6/pay";
 import { PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
+import { formatUnits } from "viem";
+import { SHOP_CREDIT_NOTE } from "./shopCartSuggestion";
 
 /** What a payment sends and gets, as its progress and its one review show it. */
 export function payContext(
@@ -11,6 +13,7 @@ export function payContext(
     chainId: number;
     minReturned: bigint;
     quoteFailed: boolean;
+    additionalPayment?: bigint;
     cartRows: { quantity: number; name: string }[];
     memo: string;
     account: string;
@@ -18,10 +21,14 @@ export function payContext(
   },
   projectTokenSymbol: string,
 ): { label: string; value: string; strong?: boolean; note?: string }[] {
+  const formattedAmount =
+    prepared.additionalPayment === undefined
+      ? formatPayAmount(prepared.amount, prepared.token.decimals)
+      : formatUnits(prepared.amount, prepared.token.decimals);
   return [
     {
       label: "Send",
-      value: `${formatPayAmount(prepared.amount, prepared.token.decimals)} ${prepared.token.symbol}`,
+      value: `${formattedAmount} ${prepared.token.symbol}`,
       strong: true,
     },
     {
@@ -40,6 +47,15 @@ export function payContext(
           {
             label: "Items",
             value: prepared.cartRows.map((row) => `${row.quantity}× ${row.name}`).join(", "),
+          },
+        ]
+      : []),
+    ...(prepared.additionalPayment !== undefined && prepared.additionalPayment > 0n
+      ? [
+          {
+            label: "Additional project payment",
+            value: `${formatUnits(prepared.additionalPayment, prepared.token.decimals)} ${prepared.token.symbol}`,
+            note: SHOP_CREDIT_NOTE,
           },
         ]
       : []),

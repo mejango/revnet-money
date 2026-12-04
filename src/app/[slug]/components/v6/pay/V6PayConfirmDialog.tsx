@@ -73,6 +73,7 @@ export interface PreparedV6Pay {
   tokenApproval: PreparedV6TransactionAction | null;
   /** The exact Permit2 allowance the payer signs for this payment, free of gas; null when none is needed. */
   authorization: Permit2SignatureAuthorization | null;
+  additionalPayment?: bigint;
   cartRows: { tierId: number; quantity: number; name: string }[];
   request: {
     address: Address;

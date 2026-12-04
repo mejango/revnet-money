@@ -66,6 +66,24 @@ describe("shop tier media", () => {
     );
   });
 
+  it("renders the Banny Work Station resolver image from its original CID", async () => {
+    // Base Banny tier 5 returns nested base64 JSON and SVG pointing at a legacy gateway.
+    const cid = "QmU9uhxuqnVroHrhkzFWH768r9VEsJHJb7nFEPoLT45zwV";
+    const svg = `<svg width="400" height="400" viewBox="0 0 400 400" fill="white" xmlns="http://www.w3.org/2000/svg"><style>.o{fill:#050505;}.w{fill:#f9f9f9;}</style><image href="https://bannyverse.infura-ipfs.io/ipfs/${cid}" width="400" height="400"/></svg>`;
+    const json = {
+      name: "Work Station 50/50 remaining: Background UPC #5",
+      productName: "Work Station",
+      image: `data:image/svg+xml;base64,${btoa(svg)}`,
+    };
+    const media = await resolveTierMedia({
+      id: 5,
+      resolvedUri: `data:application/json;base64,${btoa(JSON.stringify(json))}`,
+      encodedIpfsUri: "0x",
+    });
+    expect(media.name).toBe("Work Station");
+    expect(media.image).toBe(`https://juicebox.center/ipfs/${cid}`);
+  });
+
   it("uses a tier's encoded CID directly when it resolves to artwork", async () => {
     const encodedIpfsUri = encodeIpfsCid(CID_V0);
     vi.stubGlobal(
