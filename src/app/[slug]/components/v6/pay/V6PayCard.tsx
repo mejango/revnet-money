@@ -1632,7 +1632,7 @@ export function V6PayCard() {
                 ) : null}
 
                 {cartCount > 0 && shop ? (
-                  <div className="mt-3 border border-zinc-200 bg-white p-3 text-sm">
+                  <div className="mt-3 p-3 text-sm">
                     <div className="space-y-3">
                       {chainCartItems.map((item) => {
                         const tier = shop.tiers.find(
@@ -1696,7 +1696,7 @@ export function V6PayCard() {
                       })}
                     </div>
 
-                    <div className="mt-3 space-y-1.5 border-t border-zinc-200 pt-3">
+                    <div className="mt-3 space-y-1.5 pt-3">
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-600">
                           {cartCount} item{cartCount === 1 ? "" : "s"}

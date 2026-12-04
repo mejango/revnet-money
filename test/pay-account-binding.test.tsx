@@ -514,6 +514,13 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.error(cartImage);
     expect(within(cartArt as HTMLElement).getByText("#1")).toBeVisible();
     expectArtFrame(cartArt);
+    // Selected rows sit directly under You get: no box around the list, no rule above its totals.
+    const cartList = cartArt.parentElement!.parentElement!;
+    expect(cartList).toHaveClass("space-y-3");
+    expect(cartList.nextElementSibling).toHaveTextContent("2 items");
+    for (const part of [cartList.parentElement!, cartList, cartList.nextElementSibling!]) {
+      expect(part.className).not.toMatch(/\bborder|\bbg-/);
+    }
     expect(screen.queryByText("2 × Print")).toBeNull();
     expect(offered("Add Print")).toBeNull();
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();

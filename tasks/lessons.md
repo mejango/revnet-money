@@ -99,3 +99,9 @@
 ## Confirmed payment amounts
 
 - A router can change currency and refund unused input. Show a destination amount as paid only when the confirmed terminal record and its currency agree. A terminal’s direct issuance also excludes later buyback transfers, so count verified hook movements before reporting tokens received.
+
+## 2026-12-04 — Item detail controls and inventory
+
+- Group the mint, media, details, discount and removal actions in the item detail modal's final Operator actions section. Mint and item management have independent eligibility. Suppress the section only when both are unavailable.
+- The item detail's Supply by chain section owns stock counts and unlimited inventory. Keep the quantity control's sold-out state and supply cap.
+- On the pay card, selected items belong to You get. Place them directly with the receipt and keep the thumbnail frame, avoiding a separate bordered card or divider against the totals.

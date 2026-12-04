@@ -56,6 +56,9 @@ const FLAG_DESCRIPTIONS: [keyof NonNullable<ShopTier["flags"]>, string, string][
   ],
 ];
 
+const OPERATOR_ACTION_CLASS =
+  "block text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900";
+
 /**
  * The tier detail popup (website/ openTierDetail parity): media, price,
  * supply remaining per chain, quantity stepper feeding the shared cart, and
@@ -210,44 +213,9 @@ export function TierDetailModal({
               >
                 +
               </button>
-              <span className="ml-1 text-xs text-zinc-500">
-                {soldOut
-                  ? "Sold out"
-                  : tier.unlimited
-                    ? "Unlimited inventory"
-                    : `${tier.remaining.toLocaleString("en-US")} left on ${chainDisplayName(chainId)}`}
-              </span>
+              {/* Stock counts live in Supply by chain below. */}
+              {soldOut ? <span className="ml-1 text-xs text-zinc-500">Sold out</span> : null}
             </div>
-
-            {onChangeItem
-              ? (
-                  [
-                    ["media", "Replace media across chains →"],
-                    ["details", "Edit details →"],
-                    ["discount", "Set discount →"],
-                    ...(tier.flags?.cantBeRemoved ? [] : [["remove", "Remove item →"]]),
-                  ] as [ItemChange, string][]
-                ).map(([change, label]) => (
-                  <button
-                    key={change}
-                    type="button"
-                    onClick={() => onChangeItem(change)}
-                    className="mt-3 block text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900"
-                  >
-                    {label}
-                  </button>
-                ))
-              : null}
-
-            {onMint ? (
-              <button
-                type="button"
-                onClick={onMint}
-                className="mt-3 text-sm font-medium text-teal-700 underline underline-offset-4 hover:text-teal-900"
-              >
-                Give to a recipient without payment →
-              </button>
-            ) : null}
 
             <div className="mt-5 border-t border-zinc-200 pt-4">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
@@ -281,26 +249,29 @@ export function TierDetailModal({
               </div>
             </div>
 
-            <dl className="mt-4 space-y-1.5 border-t border-zinc-200 pt-4 text-xs">
-              <Fact label="Item ID" value={`#${tier.id}`} />
-              <Fact label="Transfers" value={transferability} />
-              <Fact
-                label="Category"
-                value={
-                  media?.categoryName ??
-                  (tier.category === 0 ? "General" : `Category ${tier.category}`)
-                }
-              />
-              {discounted ? (
-                <Fact label="Current discount" value={discountLabel(tier.discountPercent)} />
-              ) : null}
-              {tier.reserveFrequency > 0 ? (
-                <Fact label="Items set aside" value={`1 per ${tier.reserveFrequency} sold`} />
-              ) : null}
-              {customVotingUnits(tier) !== null ? (
-                <Fact label="Voting units" value={tier.votingUnits.toLocaleString("en-US")} />
-              ) : null}
-            </dl>
+            <div className="mt-4 border-t border-zinc-200 pt-4">
+              <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">Info</h3>
+              <dl className="mt-2 space-y-1.5 text-xs">
+                <Fact label="Item ID" value={`#${tier.id}`} />
+                <Fact label="Transfers" value={transferability} />
+                <Fact
+                  label="Category"
+                  value={
+                    media?.categoryName ??
+                    (tier.category === 0 ? "General" : `Category ${tier.category}`)
+                  }
+                />
+                {discounted ? (
+                  <Fact label="Current discount" value={discountLabel(tier.discountPercent)} />
+                ) : null}
+                {tier.reserveFrequency > 0 ? (
+                  <Fact label="Items set aside" value={`1 per ${tier.reserveFrequency} sold`} />
+                ) : null}
+                {customVotingUnits(tier) !== null ? (
+                  <Fact label="Voting units" value={tier.votingUnits.toLocaleString("en-US")} />
+                ) : null}
+              </dl>
+            </div>
 
             {tier.splitPercent > 0 ? (
               <TierSaleRouting
@@ -324,6 +295,40 @@ export function TierDetailModal({
                       <p className="text-xs text-zinc-500">{description}</p>
                     </div>
                   ))}
+                </div>
+              </div>
+            ) : null}
+
+            {onMint || onChangeItem ? (
+              <div className="mt-4 border-t border-zinc-200 pt-4">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                  Operator actions
+                </h3>
+                <div className="mt-2 space-y-3">
+                  {onMint ? (
+                    <button type="button" onClick={onMint} className={OPERATOR_ACTION_CLASS}>
+                      Give to a recipient without payment →
+                    </button>
+                  ) : null}
+                  {onChangeItem
+                    ? (
+                        [
+                          ["media", "Replace media across chains →"],
+                          ["details", "Edit details →"],
+                          ["discount", "Set discount →"],
+                          ...(tier.flags?.cantBeRemoved ? [] : [["remove", "Remove item →"]]),
+                        ] as [ItemChange, string][]
+                      ).map(([change, label]) => (
+                        <button
+                          key={change}
+                          type="button"
+                          onClick={() => onChangeItem(change)}
+                          className={OPERATOR_ACTION_CLASS}
+                        >
+                          {label}
+                        </button>
+                      ))
+                    : null}
                 </div>
               </div>
             ) : null}

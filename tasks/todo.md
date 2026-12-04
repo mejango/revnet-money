@@ -2405,3 +2405,39 @@ The payment’s own final execution supplies the explorer hash. A unique canonic
 The 146 focused checks include five independent historical Base receipt replays covering direct and router payments, buybacks, multiple NFT mints and shop credits. For Base project 13, zero direct issuance resolved to 17.879809783858258549 received project tokens and 0.000614030443669543 shop credits. Twenty-one Chromium layout checks passed at 320px, 390px and 1280px. The checked mobile shop dialog had no WCAG A/AA violations in axe. The rendered checkout also preserves additions made in the shared cart while a prior payment receipt is open. No wallet transaction was sent.
 
 The production bundle measured 598.8 KiB gzip on the project route (597.8 on main, ceiling 604) and 2,025.1 across all client scripts (2,021.4 on main). The receipt display and log decoder load with the payment dialog. The aggregate ceiling rounds the measured total up to 2,026 KiB.
+
+## Item details and operator mint placement
+
+## Plan refinement
+
+- **Objective:** Label the item details Info above Item ID and place the existing mint action below Item rules under Operator actions.
+- **System fit:** TierDetailModal presents the item. InventorySection supplies its mint callback for qualifying in-stock tiers and MintItemModal verifies permissions on the selected chains.
+- **Reuse and simplicity:** Keep the existing callback, control text, detail rows and section styling. Render the new operator section when its action exists.
+- **Evidence and unknowns:** Revnet calls its flags section Item rules. Some items have no rules to display. Separate item management callbacks have their own permissions.
+- **Verification:** Check the actual modal order, callback and absent action with focused tests. Verify item details and the action remain reachable on narrow and wide layouts. Review the patch independently before publishing and run CI before merge.
+- **Resource budget:** Ask Claude Fable for the small rendering change, reuse lockfile-matched dependencies and keep the work in this checkout.
+- [x] Verify section placement and preserve mint visibility and behavior.
+
+### Review
+
+All 31 focused item, permission and dialog tests passed. Chromium verified the sections at 320px, 390px and 1280px with and without the mint callback. The mint control was reachable by keyboard and invoked the fixture callback. The narrow dialogs scrolled vertically with no horizontal overflow. TypeScript and changed-file lint and formatting passed.
+
+## Complete the item detail operator section
+
+## Plan refinement
+
+- **Objective:** Group all eligible management and mint controls under Operator actions, and show stock counts once in Supply by chain.
+- **System fit:** InventorySection supplies independent mint and change callbacks. The item detail owns display and quantity selection. Mint and editing dialogs still enforce their own permissions.
+- **Reuse and simplicity:** Move the existing buttons and keep their callbacks, labels and removal lock. Drop the repeated in-stock quantity text while keeping Sold out and the quantity cap.
+- **Evidence and unknowns:** Mint and manage eligibility differ. A locked tier may allow other edits. The rules section and operator section may each be absent.
+- **Verification:** Render both, neither, mint-only and edit-only combinations and exercise callbacks and remove lock. Verify finite and unlimited supply display, sold-out feedback, quantity caps, narrow/wide placement, and review the revised patch before pushing.
+- **Resource budget:** Update the existing modal and its focused regression in PR 175, then rerun focused tests and CI.
+- [x] Verify the complete operator group and deduplicated inventory.
+
+The same PR also removes the selected cart's enclosing outline, separate background and the dividing line over its totals, so selected items sit with You get. Keep padding, artwork frames, controls and the outer receipt boundary. Verify both list edges and the retained artwork frame in the existing pay-card fixture.
+
+### Review
+
+All 93 focused tests passed, alongside TypeScript, changed-file ESLint and Prettier. Chromium checked the modal in 18 combinations of width, available actions and stock. At 320px, 390px and 1280px, selected pay-card items retained their 1px thumbnail frames and 12px spacing with no top or bottom cart divider.
+
+After the confirmed payment receipt merged, all 134 integrated receipt, pay-card, item detail and shop tests and the TypeScript check passed on the combined changes.
