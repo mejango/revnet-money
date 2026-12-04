@@ -2247,3 +2247,19 @@ The Overview integration tests cover placement, chain-specific Shop links, quant
 ### Review
 
 Base tier 5 resolves to its original Work Station CID through the shared gateway. The SDK handles its nested base64 data and external image. The shop media and inventory suites passed (44 tests across six files), and the combined client typecheck passed. Shared asset availability is tracked separately.
+
+## Retry known shop artwork
+
+## Plan refinement
+
+- **Objective:** Distinguish artwork that failed to load from an item without artwork and let the visitor retry.
+- **System fit:** The Shop already retries metadata. Retry the original, verified artwork URL in its existing media element independently from cart and navigation actions.
+- **Reuse and simplicity:** Handle both states in TierMediaPreview. Keep containing controls separate from Retry so the browser can operate each button.
+- **Evidence and unknowns:** A failed browser image load currently renders the same tier number as an item without a URL. A retry can recover once the gateway has the original content.
+- **Verification:** Test absent and failed previews, retrying the same source, and keeping an Overview selection independent from the retry.
+- **Resource budget:** Use existing media and Overview tests.
+- [x] Verify media retry behavior.
+
+### Review
+
+All 17 focused media and Overview tests passed. They verify retry uses the same URL and does not add the item to the cart. An item without artwork keeps its tier placeholder.

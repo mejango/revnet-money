@@ -61,8 +61,8 @@ describe("IPFS image failure handling", () => {
     expect(screen.queryByRole("img", { name: "Unsafe project logo" })).not.toBeInTheDocument();
   });
 
-  it("keeps shop cards usable when tier media fails in the browser", () => {
-    render(
+  it("distinguishes missing artwork from a failed preview and retries the original artwork", () => {
+    const view = render(
       <TierMediaPreview
         media={{ image: `https://juicebox.center/ipfs/${CID}/item.png` }}
         tierId={7}
@@ -71,6 +71,15 @@ describe("IPFS image failure handling", () => {
     );
 
     fireEvent.error(screen.getByRole("img", { name: "Shop item" }));
+    expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry media for Shop item" }));
+    expect(screen.getByRole("img", { name: "Shop item" })).toHaveAttribute(
+      "src",
+      `https://juicebox.center/ipfs/${CID}/item.png`,
+    );
+
+    view.rerender(<TierMediaPreview media={undefined} tierId={7} alt="Shop item" />);
     expect(screen.getByText("#7")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Retry media/ })).toBeNull();
   });
 });

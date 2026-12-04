@@ -395,12 +395,7 @@ function TierCard({
         soldOut && "opacity-60",
       )}
     >
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`View details for ${name}`}
-        className="relative block aspect-square w-full bg-white text-left"
-      >
+      <div className="relative aspect-square w-full bg-white text-left">
         <TierMediaPreview media={media} tierId={tier.id} alt={name} />
         {discounted ? (
           <span className="absolute left-2 top-2 rounded-full bg-teal-500 px-2 py-0.5 text-[11px] font-medium text-melon-950">
@@ -428,7 +423,13 @@ function TierCard({
             {quantity}
           </span>
         ) : null}
-      </button>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`View details for ${name}`}
+          className="absolute inset-0 w-full"
+        />
+      </div>
 
       <div className="border-t border-zinc-200 bg-melon-50 p-3">
         <button

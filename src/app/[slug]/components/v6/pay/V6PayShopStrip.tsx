@@ -107,20 +107,19 @@ export function V6PayShopStrip({
                   {qty}
                 </span>
               ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  if (soldOut || qty > 0) return;
-                  setTierQuantity(tier, 1);
-                }}
-                disabled={busy || soldOut}
-                className="block w-full disabled:cursor-not-allowed"
-                title={soldOut ? `${name} is sold out` : `Add ${name} to cart`}
-              >
-                <span className="block aspect-square w-full overflow-hidden">
-                  <TierMediaPreview media={media} tierId={tier.id} alt={name} />
-                </span>
-              </button>
+              <div className="relative aspect-square w-full overflow-hidden">
+                <TierMediaPreview media={media} tierId={tier.id} alt={name} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (soldOut || qty > 0) return;
+                    setTierQuantity(tier, 1);
+                  }}
+                  disabled={busy || soldOut}
+                  className="absolute inset-0 w-full disabled:cursor-not-allowed"
+                  title={soldOut ? `${name} is sold out` : `Add ${name} to cart`}
+                />
+              </div>
               {soldOut ? (
                 <p className="px-2 pb-2 text-[10px] text-zinc-500">Sold out</p>
               ) : qty === 0 ? (

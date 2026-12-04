@@ -47,7 +47,7 @@ vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => (
   }),
 }));
 vi.mock("@/app/[slug]/components/v6/shop/shopLib", () => ({
-  useTierMedia: () => ({ data: { 1: { name: "Print" } } }),
+  useTierMedia: () => ({ data: { 1: { name: "Print", image: "/print.png" } } }),
 }));
 vi.mock("@/app/[slug]/components/v6/pay/usePaySurface", () => ({
   usePaySurface: () => ({ data: { tokens: [accepted] } }),
@@ -109,6 +109,12 @@ it("shows the selectable Shop above About and keeps checkout in the pay card", (
     "href",
     "/@design/shop",
   );
+  fireEvent.error(preview.getByRole("img", { name: "Print" }));
+  const retry = preview.getByRole("button", { name: "Retry media for Print" });
+  expect(retry.parentElement?.closest("button")).toBeNull();
+  fireEvent.click(retry);
+  expect(preview.getByRole("img", { name: "Print" })).toHaveAttribute("src", "/print.png");
+  expect(card.queryByText("1 item")).toBeNull();
   fireEvent.click(preview.getByTitle("Add Print to cart"));
   expect(card.getByText("1 item")).toBeInTheDocument();
   fireEvent.click(preview.getByRole("button", { name: "Add one Print" }));
