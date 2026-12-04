@@ -2461,3 +2461,24 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - The layout builds the prompt from the resolved numeric route before passing it to the header. Revnet-specific wording requires a verified alias operator or an affirmative project flag. Ordinary projects and unknown classifications get the general review.
 - Chromium verified the native clipboard for Base project 4 and Ethereum project 21 at 320, 390, 768 and 1280 pixels. The outlined label aligned with the logo, kept a 44px hit area and visible keyboard focus, and feedback left the header height unchanged. Denial, retry and switching projects worked.
 - All 20 focused header/clipboard tests passed. Release verification checks the merged revision and the button on the public project page.
+
+# Homepage and project social share cards
+
+## Plan refinement
+
+- **Objective:** Make 1200 by 630 homepage and project cards recognizable as Revnet and readable at feed size. Make the project name, its actual artwork or an intentional fallback, and meaningful available facts prominent.
+- **System fit:** The homepage metadata serves static brand artwork. The project layout resolves handles and numeric routes into the same project image endpoint, where guarded public preview reads supply identity and indexed facts; sharing performs no writes.
+- **Reuse and simplicity:** Keep the public PNG, existing project image renderer, request gates, source/formatting rules and brand assets. Only introduce an abstraction where it serves both outputs or enforces a shared invariant.
+- **Evidence and unknowns:** The current home image measures 1428 by 804, the generated project card 1200 by 630. Missing group data currently defaults to zero payments. The live Banny card shows two zero stats in addition to its project identity. For social cards, omit zero or unavailable stats and use the space for the artwork and purpose. Check long metadata, unavailable artwork, source trust, cache-version behavior and crawler tags.
+- **Verification:** Compare actual before-and-after PNGs at feed size and inspect their pixels, both home and projects. Exercise fallback, long text, confirmed zero versus unknown, status/cache headers, numeric and alias metadata, PNG dimensions and large Twitter previews. Run repository quality checks, PR CI and production samples.
+- **Resource budget:** One design patch in a fresh worktree, the current rendering dependencies and existing visual assets. Use Claude Fable for the implementation and an independent reviewer for sample renders, then verify only the relevant deployment paths.
+
+- [x] Produce homepage and project cards and check crawler metadata.
+- [x] Compare full-size and feed-size renders including recovery paths; review with the team before push.
+- [x] Record gate results, merge on green CI and verify production.
+
+## Review
+
+- Compared the released cards and fresh renders at 320 and 400 pixels. The homepage uses the existing hovercar, Revnet wordmark and platform one-liner. The project card enlarges the project art and name and makes space for the purpose and one positive indexed fact.
+- The fixture exercised 12 art/fact combinations including positive counts, treasury-only, zero, unknown, missing art, long unbroken text and a fallback project name. An alias and its numeric route identify the same PNG. The homepage generator reproduces the approved 1200 by 630 PNG byte for byte.
+- The artwork loader reports a local fallback for unreadable inputs and caps streamed bytes, decoded pixels, time and allowed destinations. Release verification checks the reviewed PR's CI, deployed revision, crawler metadata and the served images.

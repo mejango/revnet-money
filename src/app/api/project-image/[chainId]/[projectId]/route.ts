@@ -104,6 +104,8 @@ async function image({ params }: Context): Promise<Response> {
       "cache-control": "public, max-age=300, s-maxage=300",
       "content-security-policy": "sandbox; default-src 'none'",
       "x-content-type-options": "nosniff",
+      // The link-preview card draws its own fallback instead of this one.
+      "x-project-image": "fallback",
     },
   });
 }

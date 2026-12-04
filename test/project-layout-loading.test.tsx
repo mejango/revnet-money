@@ -6,6 +6,8 @@ const reads = vi.hoisted(() => ({
   project: vi.fn(),
   group: vi.fn(),
   pageGroup: vi.fn(),
+  pageProject: vi.fn(),
+  handle: vi.fn(),
   rulesets: vi.fn(),
   operator: vi.fn(),
   notFound: vi.fn(() => {
@@ -16,10 +18,10 @@ const reads = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound: reads.notFound }));
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/components/layout/Nav", () => ({ Nav: "nav" }));
-vi.mock("@/app/[slug]/canonicalHandle.server", () => ({ lookupCanonicalHandle: vi.fn() }));
+vi.mock("@/app/[slug]/canonicalHandle.server", () => ({ lookupCanonicalHandle: reads.handle }));
 vi.mock("@/app/[slug]/resolveProjectRoute.server", () => ({ resolveProjectRoute: reads.route }));
 vi.mock("@/app/[slug]/getProjectFallback", () => ({ getProjectWithFallback: reads.project }));
-vi.mock("@/app/[slug]/getProject", () => ({ getProject: vi.fn() }));
+vi.mock("@/app/[slug]/getProject", () => ({ getProject: reads.pageProject }));
 vi.mock("@/app/[slug]/getSuckerGroup", () => ({
   getIndexedSuckerGroup: reads.group,
   getSuckerGroup: reads.pageGroup,
@@ -47,7 +49,7 @@ vi.mock("@/app/[slug]/ProjectRouteContext", () => ({
 }));
 vi.mock("@/app/[slug]/components/v6/overview/V6OverviewTab", () => ({ V6OverviewTab: "overview" }));
 
-import SlugLayout from "@/app/[slug]/layout";
+import SlugLayout, { generateMetadata } from "@/app/[slug]/layout";
 import OverviewPage from "@/app/[slug]/page";
 
 const props = { params: Promise.resolve({ slug: "eth:1" }), children: "tab content" };
@@ -95,6 +97,22 @@ beforeEach(() => {
     projects: { items: [{ chainId: 1, projectId: 1, version: 6 }] },
   });
   reads.operator.mockResolvedValue(null);
+});
+
+describe("project link-preview metadata", () => {
+  it("names one 1200 by 630 card for a handle and for the numeric link", async () => {
+    reads.pageProject.mockResolvedValue({ projectId: 1, name: "Example", suckerGroupId: "group" });
+    reads.handle.mockResolvedValue(null);
+    const [alias, numeric] = await Promise.all(
+      ["@example", "eth:1"].map((slug) => generateMetadata({ params: Promise.resolve({ slug }) })),
+    );
+    const [card] = alias.openGraph?.images as { url: string; width: number; height: number }[];
+    expect(card.url).toMatch(/\/api\/project-og\/1\/1\?v=2-[0-9a-z]+$/u);
+    expect([card.width, card.height]).toEqual([1200, 630]);
+    expect(alias.twitter).toMatchObject({ card: "summary_large_image", images: [card] });
+    expect(numeric.openGraph?.images).toEqual(alias.openGraph?.images);
+    expect(numeric.twitter?.images).toEqual(alias.twitter?.images);
+  });
 });
 
 describe("project layout resolution", () => {

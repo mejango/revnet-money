@@ -67,8 +67,68 @@ export function projectPreviewSlogan(...values: Array<string | null | undefined>
   return null;
 }
 
+type PreviewGroup = {
+  paymentsCount?: number | string | null;
+  projects?: { items: BalanceDeployment[] } | null;
+};
+
+/**
+ * What a link preview may state about a project. Null means the indexer did not
+ * say. The social poster only has room for a positive, legible fact.
+ */
+export function projectPreviewFacts(group: PreviewGroup | null | undefined): {
+  balance: string | null;
+  payments: number | null;
+} {
+  const balance = formatProjectPreviewBalance(group?.projects?.items ?? [], true);
+  const count = group?.paymentsCount;
+  const payments = count == null || count === "" ? Number.NaN : Number(count);
+  return {
+    balance: balance === "Unavailable" || balance.length > 28 ? null : balance,
+    payments: Number.isSafeInteger(payments) && payments > 0 ? payments : null,
+  };
+}
+
+/** Raise this when the project card is redrawn, so every shared link fetches the new one. */
+const PROJECT_CARD_DESIGN = 2;
+
+/**
+ * The project card's path. Scrapers cache og:image by URL, so everything the card
+ * shows is folded into `v`: the card refreshes when the name, tagline, artwork,
+ * balance or payment count moves, and stays put otherwise. It is built from the
+ * resolved chain and id, so /@handle and every chain's slug share one card.
+ */
+export function projectCardPath(
+  chainId: number,
+  projectId: number | bigint,
+  project: Partial<
+    Pick<Project, "name" | "projectTagline" | "description" | "logoUri" | "metadataUri">
+  >,
+  group: PreviewGroup | null | undefined,
+): string {
+  const { balance, payments } = projectPreviewFacts(group);
+  const shown = JSON.stringify([
+    project.name ?? null,
+    projectPreviewSlogan(project.projectTagline, project.description),
+    project.logoUri ?? null,
+    project.metadataUri ?? null,
+    balance,
+    payments,
+  ]);
+  // ponytail: 32-bit FNV-1a. This names a cache entry and protects nothing, and a
+  // collision only keeps an older card until the next change.
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < shown.length; index += 1) {
+    hash = Math.imul(hash ^ shown.charCodeAt(index), 0x01000193);
+  }
+  return `/api/project-og/${chainId}/${projectId}?v=${PROJECT_CARD_DESIGN}-${(hash >>> 0).toString(36)}`;
+}
+
 /** Keep unlike treasury assets separate instead of presenting a fake total. */
-export function formatProjectPreviewBalance(deployments: readonly BalanceDeployment[]): string {
+export function formatProjectPreviewBalance(
+  deployments: readonly BalanceDeployment[],
+  positiveOnly = false,
+): string {
   const buckets = new Map<string, BalanceBucket>();
   // Holdings in a token whose symbol is unreadable are shown in USD.
   let unnamedUsd = 0;
@@ -99,9 +159,14 @@ export function formatProjectPreviewBalance(deployments: readonly BalanceDeploym
 
   // A token the project no longer holds is noise beside one it does.
   const held = [...buckets.values()].filter((bucket) => bucket.amount > 0n);
-  const values = (held.length || unnamedUsd > 0 ? held : [...buckets.values()])
+  const values = (positiveOnly || held.length || unnamedUsd > 0 ? held : [...buckets.values()])
     .sort((left, right) => left.symbol.localeCompare(right.symbol))
-    .map((bucket) => `${formatTokenAmount(bucket.amount, bucket)} ${bucket.symbol}`)
+    .flatMap((bucket) => {
+      const amount = formatTokenAmount(bucket.amount, bucket);
+      return positiveOnly && Number(amount.replaceAll(",", "")) === 0
+        ? []
+        : [`${amount} ${bucket.symbol}`];
+    })
     .concat(unnamedUsd > 0 ? [formatUsd(unnamedUsd)] : []);
   if (!values.length) return "Unavailable";
   if (values.length <= 2) return values.join(" + ");

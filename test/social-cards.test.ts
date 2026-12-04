@@ -1,0 +1,241 @@
+// @vitest-environment node
+import { GET } from "@/app/api/project-og/[chainId]/[projectId]/route";
+import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
+import { NextRequest } from "next/server";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement, isValidElement } from "react";
+import sharp from "sharp";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  project: vi.fn(),
+  group: vi.fn(),
+  drawn: [] as unknown[],
+}));
+vi.mock("@/app/[slug]/getProject", () => ({ getPreviewProject: mocks.project }));
+vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getPreviewSuckerGroup: mocks.group }));
+// The real renderer still draws every card; this only keeps what it was given.
+vi.mock("next/og", async (importOriginal) => {
+  const { ImageResponse } = await importOriginal<typeof import("next/og")>();
+  return {
+    ImageResponse: class extends ImageResponse {
+      constructor(...args: ConstructorParameters<typeof ImageResponse>) {
+        mocks.drawn.push(args[0]);
+        super(...args);
+      }
+    },
+  };
+});
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const CID = "QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG";
+const SITE = "https://revnet.example";
+const SAFE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>';
+
+const project = (overrides: Record<string, unknown> = {}) => ({
+  projectId: 45,
+  name: "Example",
+  logoUri: null,
+  metadataUri: null,
+  projectTagline: null,
+  description: null,
+  suckerGroupId: "group",
+  ...overrides,
+});
+
+/** Width and height from a PNG's header. */
+function pngSize(bytes: Buffer): [number, number] {
+  expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+  return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+}
+
+/** The text and image sources the last card was drawn from. */
+function drawn(node: unknown, into = { texts: [] as string[], images: [] as string[] }) {
+  if (typeof node === "string" || typeof node === "number") into.texts.push(String(node));
+  else if (Array.isArray(node)) node.forEach((child) => drawn(child, into));
+  else if (isValidElement<{ children?: unknown; src?: string }>(node)) {
+    if (node.props.src) into.images.push(node.props.src);
+    drawn(node.props.children, into);
+  }
+  return into;
+}
+
+/** Requests a card from a host the app does not own, and checks a real one came back. */
+async function card() {
+  const response = await GET(new NextRequest("https://attacker.example/api/project-og/1/45"), {
+    params: Promise.resolve({ chainId: "1", projectId: "45" }),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("image/png");
+  expect(pngSize(Buffer.from(await response.arrayBuffer()))).toEqual([1200, 630]);
+  return drawn(mocks.drawn.at(-1));
+}
+
+const fetched = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+
+let png: Buffer;
+
+// Next initializes its embedded renderer from a data URL on the first draw.
+// Let that local read complete before stubbing network artwork responses.
+beforeAll(async () => {
+  const { ImageResponse } = await import("next/og");
+  await new ImageResponse(createElement("div"), { width: 1, height: 1 }).arrayBuffer();
+});
+
+beforeEach(async () => {
+  png ??= await sharp({ create: { width: 8, height: 8, channels: 3, background: "#f00" } })
+    .png()
+    .toBuffer();
+  mocks.project.mockResolvedValue(project());
+  mocks.group.mockResolvedValue(null);
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(new Uint8Array(png))),
+  );
+});
+
+describe("homepage poster", () => {
+  it("is the 1200 by 630 PNG under 1 MB that the metadata names, beside the old one", () => {
+    const bytes = readFileSync(join("public", REVNET_SOCIAL_IMAGE.url));
+    expect(pngSize(bytes)).toEqual([REVNET_SOCIAL_IMAGE.width, REVNET_SOCIAL_IMAGE.height]);
+    expect(pngSize(bytes)).toEqual([1200, 630]);
+    expect(bytes.byteLength).toBeLessThan(1_000_000);
+    // Links shared before the redraw still name this file.
+    expect(existsSync("public/assets/img/revnet-social.png")).toBe(true);
+  });
+});
+
+describe("project card", () => {
+  it("states one positive fact, and prints nothing for an unknown or empty one", async () => {
+    const items = [{ balance: "1500000000000000000", decimals: 18, tokenSymbol: "ETH" }];
+    mocks.group.mockResolvedValueOnce({ paymentsCount: 12, projects: { items } });
+    expect((await card()).texts).toEqual(["Example", "12 payments"]);
+
+    mocks.group.mockResolvedValueOnce({ paymentsCount: 1, projects: { items } });
+    expect((await card()).texts).toEqual(["Example", "1 payment"]);
+
+    mocks.group.mockResolvedValueOnce({ paymentsCount: 0, projects: { items } });
+    expect((await card()).texts).toEqual(["Example", "1.5 ETH in treasury"]);
+
+    // No group answer: neither fact is known, and neither is printed as zero.
+    expect((await card()).texts).toEqual(["Example"]);
+  });
+
+  it("draws blank, long and unbroken names and taglines", async () => {
+    mocks.project.mockResolvedValueOnce(project({ name: "  ", projectTagline: " " }));
+    expect((await card()).texts).toContain("Project 45");
+
+    mocks.project.mockResolvedValueOnce(
+      project({ name: "W".repeat(300), projectTagline: "x".repeat(400) }),
+    );
+    await card();
+
+    mocks.project.mockResolvedValueOnce(
+      project({ name: "A long name of many words ".repeat(8), description: "word ".repeat(90) }),
+    );
+    await card();
+  });
+
+  it("reads artwork from the gateway or the configured origin, never the request's host", async () => {
+    mocks.project.mockResolvedValueOnce(project({ logoUri: `ipfs://${CID}` }));
+    expect((await card()).images[0]).toMatch(/^data:image\/png;base64,/u);
+    expect(fetched()).toHaveLength(1);
+    expect(fetched()[0]).toMatch(new RegExp(`^https://[^/]+/ipfs/${CID}$`, "u"));
+
+    // Artwork only the metadata names comes through this app's own route. A
+    // plain web address in the metadata is never fetched.
+    vi.mocked(fetch).mockClear();
+    mocks.project.mockResolvedValueOnce(project({ logoUri: "https://evil.example/logo.png" }));
+    expect((await card()).images[0]).toMatch(/^data:image\/png;base64,/u);
+    expect(fetched()).toEqual([`${SITE}/api/project-image/1/45`]);
+
+    // With no configured origin there is nothing safe to ask.
+    vi.mocked(fetch).mockClear();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+    const { images } = await card();
+    expect(fetched()).toEqual([]);
+    expect(images).toHaveLength(2);
+    expect(images.every((src) => src.startsWith("data:image/svg+xml;base64,"))).toBe(true);
+  });
+
+  it("only follows the project-image redirect to a validated immutable gateway path", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.redirect("https://other.example/art.png", 307));
+    expect((await card()).images[0]).toMatch(/^data:image\/svg\+xml;base64,/u);
+    expect(fetched()).toEqual([`${SITE}/api/project-image/1/45`]);
+
+    vi.mocked(fetch).mockClear();
+    const gateway = `https://juicebox.center/ipfs/${CID}`;
+    vi.mocked(fetch).mockResolvedValueOnce(Response.redirect(gateway, 307));
+    expect((await card()).images[0]).toMatch(/^data:image\/png;base64,/u);
+    expect(fetched()).toEqual([`${SITE}/api/project-image/1/45`, gateway]);
+    expect(vi.mocked(fetch).mock.lastCall?.[1]).toMatchObject({
+      redirect: "manual",
+      cache: "no-store",
+    });
+  });
+
+  it("cancels an oversized streamed image body before decoding", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(8 * 1024 * 1024 + 1));
+      },
+      cancel,
+    });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(body));
+    expect((await card()).images[0]).toMatch(/^data:image\/svg\+xml;base64,/u);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("draws inline artwork without a request, and a filtered SVG as a picture", async () => {
+    mocks.project.mockResolvedValueOnce(
+      project({ logoUri: `data:image/png;base64,${png.toString("base64")}` }),
+    );
+    expect((await card()).images[0]).toMatch(/^data:image\/png;base64,/u);
+    expect(fetched()).toEqual([]);
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(SAFE_SVG));
+    mocks.project.mockResolvedValueOnce(project({ logoUri: `ipfs://${CID}` }));
+    expect((await card()).images[0]).toMatch(/^data:image\/png;base64,/u);
+  });
+
+  it.each([
+    [
+      "an SVG that carries a script",
+      () => new Response(SAFE_SVG.replace("<rect", "<script/><rect")),
+    ],
+    ["a compressed SVG", () => new Response(new Uint8Array([0x1f, 0x8b, 8, 0, 0, 0, 0, 0]))],
+    ["bytes that are not an image", () => new Response("not an image")],
+    [
+      "an image above the pixel cap",
+      () =>
+        new Response(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="5000" height="5000"><rect width="2" height="2"/></svg>',
+        ),
+    ],
+    ["an empty body", () => new Response(null)],
+    ["a failed answer", () => new Response(null, { status: 502 })],
+    [
+      "project-image's lettered placeholder",
+      () => new Response(SAFE_SVG, { headers: { "x-project-image": "fallback" } }),
+    ],
+    [
+      "an unreachable source",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])("draws the local mark for %s, and gives the renderer no address", async (_name, answer) => {
+    vi.mocked(fetch).mockImplementation(async () => answer());
+    mocks.project.mockResolvedValueOnce(project({ logoUri: `ipfs://${CID}` }));
+    const { images } = await card();
+    // The gateway, then the app's own route. Nothing else is asked.
+    expect(fetched()).toHaveLength(2);
+    expect(images).toHaveLength(2);
+    expect(images.every((src) => src.startsWith("data:image/svg+xml;base64,"))).toBe(true);
+  });
+});

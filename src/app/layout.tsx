@@ -6,6 +6,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
+import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import localFont from "next/font/local";
 
 const simplonMono = localFont({
@@ -60,7 +61,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const fullPath = "/";
   const url = new URL(fullPath, siteOrigin);
 
-  const imgUrl = new URL("/assets/img/revnet-social.png", assetOrigin).href;
+  const imgUrl = new URL(REVNET_SOCIAL_IMAGE.url, assetOrigin).href;
+  const image = { ...REVNET_SOCIAL_IMAGE, url: imgUrl };
   return {
     metadataBase: new URL(siteOrigin),
     title: siteTitle,
@@ -69,22 +71,14 @@ export async function generateMetadata(): Promise<Metadata> {
       title: siteTitle,
       description: siteDescription,
       url: url.href,
-      images: [
-        {
-          url: imgUrl,
-          width: 1428,
-          height: 804,
-          alt: `Revnet: ${REVNET_ONE_LINER}`,
-          type: "image/png",
-        },
-      ],
+      images: [image],
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
       title: siteTitle,
       description: siteDescription,
-      images: [imgUrl],
+      images: [image],
     },
   };
 }

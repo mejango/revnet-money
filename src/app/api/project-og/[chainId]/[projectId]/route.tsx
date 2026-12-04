@@ -1,16 +1,20 @@
 import { getPreviewProject } from "@/app/[slug]/getProject";
 import { getPreviewSuckerGroup } from "@/app/[slug]/getSuckerGroup";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
-import { REVNET_ONE_LINER } from "@/lib/one-liner";
-import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
+import { JBCENTER_IPFS_GATEWAY } from "@/lib/jbcenter-ipfs";
+import { projectPreviewFacts, projectPreviewSlogan } from "@/lib/project-link-preview";
 import {
   createGate,
   OG_MAX_IN_FLIGHT,
   SHED_RETRY_AFTER_SECONDS,
   turnedAway,
 } from "@/lib/request-limits";
+import { decodeSafeDataImage, safeDataImageUrl } from "@/lib/safe-data-image";
+import { readBoundedBody } from "@/lib/server/readBoundedBody";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 
 // One libvips thread and no operation cache: this route runs per request.
@@ -19,50 +23,128 @@ sharp.cache(false);
 
 export const runtime = "nodejs";
 
-const LOGO_MAX_BYTES = 8 * 1024 * 1024;
-const LOGO_FETCH_TIMEOUT_MS = 6_000;
+// The Melon palette of tailwind.config.mjs, shared with the homepage poster
+// (scripts/generate-social-card.mjs): 950 ink, 100 mint, 200 soft mint, 400 spring.
+const INK = "#15281D";
+const MINT = "#E1F7EA";
+const SOFT_MINT = "#C6EDD5";
+const SPRING = "#86D5A5";
+
+/** The artwork plate's side. */
+const ART = 414;
+
+const ART_MAX_BYTES = 8 * 1024 * 1024;
+const ART_MAX_PIXELS = 16_777_216;
+const ART_FETCH_TIMEOUT_MS = 6_000;
+
+// The site's own files, read once. `public/` sits beside the server in every
+// runtime: the repository root in development and the staged standalone directory
+// in the container.
+const asset = (path: string) => readFileSync(join(process.cwd(), "public", path));
+function brandSvg(path: string, from: string, to: string): string {
+  const svg = asset(path)
+    .toString("utf8")
+    // The wordmark's style rule would repaint every path black.
+    .replace(/<style>.*?<\/style>/su, "")
+    .replaceAll(from, to);
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+const WORDMARK = brandSvg("assets/img/revnet-full-bw.svg", "#15281D", MINT);
+const MARK = brandSvg("assets/img/small-bw.svg", "#000000", INK);
+const FONTS = [
+  {
+    name: "Simplon",
+    data: asset("fonts/SimplonNorm-Regular.otf"),
+    weight: 400 as const,
+    style: "normal" as const,
+  },
+  {
+    name: "Simplon",
+    data: asset("fonts/SimplonNorm-Bold.otf"),
+    weight: 700 as const,
+    style: "normal" as const,
+  },
+];
 
 /**
- * The logo as a 360px PNG data URI, or null. Satori only draws PNG, JPEG, GIF
- * and SVG, so a webp/avif logo rendered as a blank square; a fetch it cannot
- * complete rendered the same. Converting here covers every format sharp reads
- * and keeps the card independent of the renderer's own network reach.
+ * The artwork as a PNG data URI no larger than the plate. Satori only draws PNG,
+ * JPEG, GIF and SVG, and would fetch a URL itself; converting here covers every
+ * format sharp reads and leaves the renderer nothing to fetch. An SVG reaches the
+ * rasterizer only through the filter inline metadata images already pass.
  */
-async function logoDataUri(url: string): Promise<string | null> {
-  try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(LOGO_FETCH_TIMEOUT_MS),
-      next: { revalidate: 60 * 60 * 24 },
-    });
-    if (!response.ok) return null;
-    if (Number(response.headers.get("content-length") ?? 0) > LOGO_MAX_BYTES) return null;
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > LOGO_MAX_BYTES) return null;
-    const png = await sharp(Buffer.from(buffer), { animated: false })
-      .resize(360, 360, { fit: "inside", withoutEnlargement: true })
-      .png()
-      .toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
-  } catch {
-    return null;
+async function artPng(bytes: Uint8Array): Promise<string | null> {
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return null; // gzip: a compressed SVG
+  const svg = /<svg/iu.test(new TextDecoder("latin1").decode(bytes.subarray(0, 1024)));
+  if (svg) {
+    if (bytes.length > 256_000) return null;
+    const inline = `data:image/svg+xml,${encodeURIComponent(new TextDecoder().decode(bytes))}`;
+    if (!safeDataImageUrl(inline)) return null;
   }
-}
-
-/** A headline size the 704px column fits in two lines at 700 weight. */
-function nameFontSize(name: string): number {
-  if (name.length > 48) return 40;
-  if (name.length > 34) return 48;
-  if (name.length > 22) return 56;
-  return 68;
+  const image = sharp(bytes, { animated: false, limitInputPixels: ART_MAX_PIXELS });
+  // The sniff above is wider than libvips's own, and this holds if that ever changes.
+  if (!svg && (await image.metadata()).format === "svg") return null;
+  const png = await image
+    .resize(ART, ART, { fit: "inside", withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
 }
 
 /**
- * One size for both stat values so the pair fits the 704px column on one
- * line: bold digits run about 0.66em wide, and the gap between them is 48px.
+ * The project's artwork, or null when there is none to show. Only three sources
+ * are read: an inline image that passes the data-image filter, the gateway copy of
+ * a content-addressed logo, and this app's own project-image route, which serves
+ * artwork that only the project's metadata names. That last address is built from
+ * the configured site origin, never from the request, whose host a caller chooses
+ * and which behind the platform proxy is the container's bind address.
  */
-function statFontSize(balance: string, payments: string): number {
-  const fitted = Math.floor((704 - 48) / (0.66 * (balance.length + payments.length)));
-  return Math.max(32, Math.min(60, fitted));
+async function projectArt(
+  chainId: number,
+  projectId: number,
+  logoUri: string | null,
+): Promise<string | null> {
+  try {
+    const inline = decodeSafeDataImage(logoUri);
+    if (inline) return await artPng(inline.bytes);
+  } catch {
+    // Not an image sharp reads. The metadata may still name one.
+  }
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const projectImageUrl =
+    site && URL.parse(`/api/project-image/${chainId}/${projectId}`, site)?.href;
+  for (const url of [ipfsUriToAppUrl(logoUri), projectImageUrl]) {
+    if (!url) continue;
+    try {
+      const options = {
+        signal: AbortSignal.timeout(ART_FETCH_TIMEOUT_MS),
+        cache: "no-store" as const,
+        redirect: "manual" as const,
+      };
+      let response = await fetch(url, options);
+      // project-image can redirect only to a validated content-addressed gateway path.
+      if (url === projectImageUrl && response.status === 307) {
+        const location = response.headers.get("location");
+        await response.body?.cancel();
+        if (!location?.startsWith(JBCENTER_IPFS_GATEWAY)) continue;
+        const gatewayUrl = ipfsUriToAppUrl(
+          `ipfs://${location.slice(JBCENTER_IPFS_GATEWAY.length)}`,
+        );
+        if (gatewayUrl !== location) continue;
+        response = await fetch(gatewayUrl, options);
+      }
+      // project-image marks its lettered placeholder; this card draws its own.
+      if (!response.ok || response.headers.has("x-project-image")) {
+        await response.body?.cancel();
+        continue;
+      }
+      const bytes = await readBoundedBody(response.body, ART_MAX_BYTES);
+      const art = bytes?.byteLength ? await artPng(bytes) : null;
+      if (art) return art;
+    } catch {
+      // Unreachable, slow or unreadable: try the next source, then the local mark.
+    }
+  }
+  return null;
 }
 
 const gate = createGate(OG_MAX_IN_FLIGHT);
@@ -71,7 +153,7 @@ type Context = { params: Promise<{ chainId: string; projectId: string }> };
 
 export async function GET(request: NextRequest, context: Context) {
   const response = await gate(async () => {
-    const card = await render(request, context);
+    const card = await render(context);
     // ImageResponse draws while its body streams, so the body is read here to
     // keep the render inside the gate.
     return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
@@ -79,7 +161,7 @@ export async function GET(request: NextRequest, context: Context) {
   return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
 }
 
-async function render(request: NextRequest, { params }: Context): Promise<Response> {
+async function render({ params }: Context): Promise<Response> {
   const raw = await params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);
@@ -97,107 +179,111 @@ async function render(request: NextRequest, { params }: Context): Promise<Respon
   const suckerGroup = project.suckerGroupId
     ? await getPreviewSuckerGroup(project.suckerGroupId, chainId, projectId)
     : null;
-  const deployments = suckerGroup?.projects?.items ?? [];
-  const balance = formatProjectPreviewBalance(deployments);
-  const paymentsCount = suckerGroup?.paymentsCount ?? 0;
-  const name = project.name ?? `Project ${projectId}`;
-  const tagline =
-    projectPreviewSlogan(project.projectTagline, project.description) || REVNET_ONE_LINER;
-
-  // Not `request.nextUrl.origin`: behind the platform proxy that is the container's bind
-  // address, which this renderer cannot fetch, and the card silently loses its logo.
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? request.nextUrl.origin;
-  // The gateway copy of an ipfs:// logo is fetched and transcoded directly; anything
-  // else (inline data images, the initial fallback) still comes through project-image.
-  const imageUrl =
-    (await logoDataUri(
-      ipfsUriToAppUrl(project.logoUri) ??
-        new URL(`/api/project-image/${chainId}/${projectId}`, origin).href,
-    )) ?? new URL(`/api/project-image/${chainId}/${projectId}`, origin).href;
-  const payments = paymentsCount.toLocaleString("en-US");
-  const statSize = statFontSize(balance, payments);
+  const { balance, payments } = projectPreviewFacts(suckerGroup);
+  const fact = payments
+    ? `${payments.toLocaleString("en-US")} ${payments === 1 ? "payment" : "payments"}`
+    : balance
+      ? `${balance} in treasury`
+      : null;
+  const name = (project.name?.trim() || `Project ${projectId}`).slice(0, 160);
+  const tagline = projectPreviewSlogan(project.projectTagline, project.description);
+  const art = await projectArt(chainId, projectId, project.logoUri);
 
   return new ImageResponse(
     <div
       style={{
-        background: "#f5fcf8",
-        color: "#15281f",
+        alignItems: "center",
+        background: INK,
+        color: MINT,
         display: "flex",
+        fontFamily: "Simplon",
         height: "100%",
-        padding: "64px 72px",
+        padding: 64,
         width: "100%",
       }}
     >
       <div
         style={{
           alignItems: "center",
+          background: art ? MINT : SPRING,
           display: "flex",
-          height: 360,
+          flexShrink: 0,
+          height: ART,
           justifyContent: "center",
-          overflow: "hidden",
-          width: 360,
+          width: ART,
         }}
       >
-        {/* Satori rejects string width/height ("Invalid value 360…") and then renders nothing,
-            which left a hole where every project logo belongs. */}
+        {/* The renderer only receives converted local bytes or a bundled brand mark. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={imageUrl} alt="" width={360} height={360} style={{ objectFit: "contain" }} />
+        <img
+          src={art ?? MARK}
+          alt=""
+          width={art ? ART : 244}
+          height={art ? ART : 119}
+          style={{ objectFit: "contain" }}
+        />
       </div>
       <div
-        style={{
-          display: "flex",
-          flex: 1,
-          flexDirection: "column",
-          marginLeft: "64px",
-          minWidth: 0,
-        }}
+        style={{ display: "flex", flex: 1, flexDirection: "column", marginLeft: 60, minWidth: 0 }}
       >
-        {/* Satori does not clip overflow: an unclamped name or tagline runs
-            straight through the stats below, so both are held to two lines and
-            the stats refuse to shrink. */}
         <div
           style={{
             display: "block",
-            fontSize: nameFontSize(name),
+            fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
             fontWeight: 700,
+            letterSpacing: -2,
             lineClamp: 2,
-            lineHeight: 1.05,
+            lineHeight: 1.02,
+            wordBreak: "break-word",
           }}
         >
           {name}
         </div>
-        <div
-          style={{
-            color: "#2c3f36",
-            display: "block",
-            fontSize: 32,
-            lineClamp: 2,
-            lineHeight: 1.3,
-            marginTop: "22px",
-          }}
-        >
-          {tagline}
-        </div>
-
-        <div style={{ display: "flex", flexShrink: 0, gap: 48, marginTop: "auto", paddingTop: 24 }}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ color: "#4d6459", display: "flex", fontSize: 26 }}>Balance</div>
-            <div style={{ display: "flex", fontSize: statSize, fontWeight: 700, marginTop: 6 }}>
-              {balance}
-            </div>
+        {tagline && (
+          <div
+            style={{
+              color: SOFT_MINT,
+              display: "block",
+              fontSize: 39,
+              lineClamp: 3,
+              lineHeight: 1.17,
+              marginTop: 20,
+              wordBreak: "break-word",
+            }}
+          >
+            {tagline}
           </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ color: "#4d6459", display: "flex", fontSize: 26 }}>Payments</div>
-            <div style={{ display: "flex", fontSize: statSize, fontWeight: 700, marginTop: 6 }}>
-              {payments}
-            </div>
+        )}
+        {fact && (
+          <div
+            style={{
+              color: SPRING,
+              display: "block",
+              fontSize: 35,
+              fontWeight: 700,
+              lineClamp: 2,
+              lineHeight: 1.12,
+              marginTop: 32,
+              wordBreak: "break-word",
+            }}
+          >
+            {fact}
           </div>
-        </div>
+        )}
       </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        alt="Revnet"
+        src={WORDMARK}
+        width={190}
+        height={18}
+        style={{ position: "absolute", bottom: 31, right: 63 }}
+      />
     </div>,
     {
       width: 1200,
       height: 630,
+      fonts: FONTS,
       headers: {
         "cache-control": "public, max-age=300, s-maxage=300",
       },
