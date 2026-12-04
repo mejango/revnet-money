@@ -73,3 +73,8 @@
 ## 2026-11-16: A shared query key is only as fresh as its liveliest reader
 - Correction: removing "static" project and sucker-group polls froze total supply and ownership percentages, because the supply display shared the key and relied on another hook's poll. Review also found retries removed for failures nothing else retries, a shared server answer stacked on a client poll, and a merge that trusted held rows without a time bound.
 - Rule: before removing a poll, list every reader of that query key and every field each reads; the reader that shows a moving value owns the refresh. Keep one client retry except for a rate limit. Count staleness as server lifetime plus client interval. Any list kept across refreshes gets a full reload bound.
+
+## 2026-12-04 — Overview Shop artwork size
+
+- User preference: give the artwork more space in the Overview strip, even when fewer items fit.
+- Check the narrow and wide card sizes in a browser with enough items to scroll and with the price and quantity controls visible.

@@ -98,7 +98,7 @@ export function V6PayShopStrip({
           return (
             <div
               key={tier.id}
-              className={`relative w-24 shrink-0 overflow-hidden border bg-white text-center transition ${
+              className={`relative w-32 shrink-0 overflow-hidden border bg-white text-center transition sm:w-36 ${
                 qty > 0 ? "border-teal-500" : "border-zinc-200 hover:border-teal-300"
               } ${soldOut ? "opacity-40" : ""}`}
             >
