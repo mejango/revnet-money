@@ -12,7 +12,7 @@ import {
 } from "react";
 
 /**
- * The 721 shop cart shared between the v6 pay card's shop strip and the Shop tab
+ * The 721 shop cart shared by Overview, the Shop tab and the pay card
  * (mirrors website/'s single nftCart driving both surfaces).
  */
 export interface ShopCartItem {
@@ -30,6 +30,8 @@ export interface ShopCartItem {
 
 interface ShopCart {
   items: ShopCartItem[];
+  previewSlot: HTMLDivElement | null;
+  setPreviewSlot: (slot: HTMLDivElement | null) => void;
   add: (item: ShopCartItem) => void;
   remove: (tierId: bigint, chainId: number) => void;
   setQuantity: (tierId: bigint, chainId: number, quantity: number) => void;
@@ -55,6 +57,7 @@ export function ShopCartProvider({ scope, children }: PropsWithChildren<{ scope:
   const shared = useContext(ShopCartsCtx);
   if (!shared) throw new Error("ShopCartProvider must be used inside ShopCartsProvider");
   const [carts, setCarts] = shared;
+  const [previewSlot, setPreviewSlot] = useState<HTMLDivElement | null>(null);
   const items = useMemo(() => carts[scope] ?? [], [carts, scope]);
   const setItems = useCallback(
     (update: (prev: ShopCartItem[]) => ShopCartItem[]) =>
@@ -100,8 +103,8 @@ export function ShopCartProvider({ scope, children }: PropsWithChildren<{ scope:
   const clear = useCallback(() => setItems(() => []), [setItems]);
 
   const value = useMemo(
-    () => ({ items, add, remove, setQuantity, clear }),
-    [items, add, remove, setQuantity, clear],
+    () => ({ items, add, remove, setQuantity, clear, previewSlot, setPreviewSlot }),
+    [items, add, remove, setQuantity, clear, previewSlot],
   );
 
   return <ShopCartCtx.Provider value={value}>{children}</ShopCartCtx.Provider>;

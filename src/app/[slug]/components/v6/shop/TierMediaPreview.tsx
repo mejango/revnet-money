@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { TierMedia } from "./shopLib";
 
 type MediaKind = "image" | "video" | "audio" | "other";
@@ -34,13 +34,28 @@ export function TierMediaPreview({
   detail?: boolean;
 }) {
   const source = media?.animationUrl || media?.image || "";
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [source]);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
 
-  if (!source || failed) {
+  if (!source) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-zinc-100 text-sm text-zinc-500">
         #{tierId}
+      </div>
+    );
+  }
+
+  if (failedSource === source) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-100 text-center text-xs text-zinc-600">
+        <span>Preview unavailable</span>
+        <button
+          type="button"
+          aria-label={`Retry media for ${alt}`}
+          onClick={() => setFailedSource(null)}
+          className="relative z-10 rounded-sm px-1 font-medium underline underline-offset-2"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -55,7 +70,7 @@ export function TierMediaPreview({
         alt={alt}
         loading={detail ? "eager" : "lazy"}
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSource(source)}
         className={detail ? "max-h-96 w-full object-contain" : "h-full w-full object-contain"}
       />
     );
@@ -73,7 +88,7 @@ export function TierMediaPreview({
         autoPlay={!detail}
         playsInline
         preload={detail ? "metadata" : "none"}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSource(source)}
         className={detail ? "max-h-96 w-full object-contain" : "h-full w-full object-contain"}
       />
     );
@@ -87,7 +102,7 @@ export function TierMediaPreview({
         preload="none"
         aria-label={alt}
         className="w-full"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSource(source)}
       />
     );
   }

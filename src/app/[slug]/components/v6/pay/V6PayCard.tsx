@@ -36,6 +36,7 @@ import {
   payTokenKey,
   V6PayMode,
 } from "@/lib/v6/pay";
+import { useViewAs } from "@/lib/view-as";
 import { heldLineOf } from "@/lib/write-hold";
 import { useRequestSignIn } from "@/providers/SignInContext";
 import {
@@ -68,6 +69,7 @@ import {
 } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Address,
   encodeFunctionData,
@@ -82,14 +84,17 @@ import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { useShopCart } from "../ShopCartContext";
 import { MemoCount } from "./MemoCount";
-import {
-  payPanelLayoutClasses,
-  payTokenLabels,
-  pickedTokenIndex,
-  type PickedPayToken,
-} from "./payCardLayout";
+import { payTokenLabels, pickedTokenIndex, type PickedPayToken } from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
+import { ShopCartOffer } from "./ShopCartOffer";
+import {
+  appliedShopCredits,
+  paymentForShopCost,
+  SHOP_CREDIT_NOTE,
+  shopValueOfPayment,
+  suggestShopCart,
+} from "./shopCartSuggestion";
 import { TextSelect } from "./TextSelect";
 import {
   BASE_CURRENCY_ETH,
@@ -146,6 +151,7 @@ export function V6PayCard() {
   );
 
   const { address, isConnected } = useAccount();
+  const { viewAs } = useViewAs();
   const wagmiConfig = useConfig();
   const publicClient = usePublicClient({ chainId });
   // Every wallet action confirms through the one transaction safety check —
@@ -305,19 +311,20 @@ export function V6PayCard() {
   }, [debouncedAmount, decimals]);
 
   // ---- 721 shop ----
-  const { data: shop } = usePayShop(chainId, projectId);
-  const { data: shopCredits = 0n, isLoading: shopCreditsLoading } = usePayShopCredits(
-    chainId,
-    shop?.hook,
-  );
-  const { data: shopRoutes, isLoading: shopRoutesLoading } = usePayShopRoutes(
-    chainId,
-    projectId,
-    shop,
-    tokens,
-  );
+  const { data: shop, isError: shopError } = usePayShop(chainId, projectId);
+  const creditQuery = usePayShopCredits(chainId, shop?.hook);
+  const { data: shopCredits = 0n, isLoading: shopCreditsLoading } = creditQuery;
+  const knownCredits = address ? (creditQuery.isError ? undefined : creditQuery.data) : 0n;
+  const {
+    data: shopRoutes,
+    isLoading: shopRoutesLoading,
+    isError: shopRoutesError,
+  } = usePayShopRoutes(chainId, projectId, shop, tokens);
 
   const cart = useShopCart();
+  const [suggestedCart, setSuggestedCart] = useState<{ route: string; hook: Address } | null>(null);
+  const cartRoute = [chainId, projectId, selected ? payTokenKey(selected) : ""].join("|");
+  const keepTypedAmount = suggestedCart !== null && suggestedCart.route === cartRoute;
   const chainCartItems = useMemo(
     () =>
       cart.items.filter(
@@ -346,15 +353,17 @@ export function V6PayCard() {
   useEffect(() => {
     const hadItems = previousCartCount.current > 0;
     previousCartCount.current = cartCount;
-    if (hadItems && cartCount === 0) {
+    if (suggestedCart && (!keepTypedAmount || cart.items.length === 0)) setSuggestedCart(null);
+    if (hadItems && cartCount === 0 && !keepTypedAmount) {
       setAmount("");
       setDebouncedAmount("");
     }
-  }, [cartCount]);
+  }, [cartCount, cart.items.length, keepTypedAmount, suggestedCart]);
 
   // Clamp stale cart quantities against live per-chain supply; drop dead tiers.
   useEffect(() => {
-    if (!shop) return;
+    // An accepted offer keeps its reviewed quantities visible if inventory moves.
+    if (!shop || keepTypedAmount) return;
     for (const item of chainCartItems) {
       const tier = shop.tiers.find((t) => t.id === Number(item.tierId));
       if (!tier) {
@@ -365,7 +374,7 @@ export function V6PayCard() {
       if (item.quantity > cap) cart.setQuantity(item.tierId, item.chainId, cap);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shop, chainCartItems]);
+  }, [shop, chainCartItems, keepTypedAmount]);
 
   const selectedShopRoute = selected ? shopRoutes?.[payTokenKey(selected)] : undefined;
   const shopMatchesToken = !!selectedShopRoute?.supported;
@@ -447,11 +456,7 @@ export function V6PayCard() {
       return sum + effectiveTierPrice(tier.price, tier.discountPercent) * BigInt(qty);
     }, 0n);
   }, [shop, chainCartItems]);
-  const shopCreditApplied = useMemo(() => {
-    const eligible = cartTotal - restrictedCartTotal;
-    if (eligible <= 0n || shopCredits <= 0n) return 0n;
-    return shopCredits < eligible ? shopCredits : eligible;
-  }, [cartTotal, restrictedCartTotal, shopCredits]);
+  const shopCreditApplied = appliedShopCredits(cartTotal, restrictedCartTotal, shopCredits);
   const cartAmountDue = cartTotal - shopCreditApplied;
 
   // Keep the entered amount at least the verified checkout total. The price
@@ -460,12 +465,11 @@ export function V6PayCard() {
   const cartTotalInToken = useMemo(() => {
     const pricePerUnit = selectedShopRoute?.pricePerUnit;
     if (!shop || mode !== "pay" || cartAmountDue === 0n || !selected || !pricePerUnit) return 0n;
-    const denominator = 10n ** BigInt(shop.pricingDecimals);
-    return (cartAmountDue * pricePerUnit + denominator - 1n) / denominator;
+    return paymentForShopCost(cartAmountDue, shop.pricingDecimals, pricePerUnit);
   }, [shop, mode, cartAmountDue, selected, selectedShopRoute]);
 
   useEffect(() => {
-    if (mode !== "pay" || cartCount === 0 || !shopMatchesToken) return;
+    if (mode !== "pay" || cartCount === 0 || !shopMatchesToken || keepTypedAmount) return;
     const current = (() => {
       try {
         return parseUnits(amount.trim() || "0", decimals);
@@ -479,7 +483,15 @@ export function V6PayCard() {
     setDebouncedAmount(next);
     // The chain and token are here so a total cleared with the token it was in is set again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartTotalInToken, cartCount, shopMatchesToken, mode, chainId, selected?.token]);
+  }, [
+    cartTotalInToken,
+    cartCount,
+    shopMatchesToken,
+    keepTypedAmount,
+    mode,
+    chainId,
+    selected?.token,
+  ]);
 
   const tierIds = useMemo(
     () =>
@@ -648,6 +660,93 @@ export function V6PayCard() {
         phase === "signing" ||
         phase === "pending"));
 
+  const quoteSettled = !!preview && !previewIsPrevious && !previewError && !previewLoading;
+  const shopRouteReady =
+    !!selected &&
+    !selected.viaRouter &&
+    !!selectedShopRoute?.supported &&
+    !!selectedShopRoute.pricePerUnit &&
+    !shopRoutesError &&
+    !shopRoutesLoading;
+  const canSuggest =
+    mode === "pay" &&
+    !!shop?.suggestionsEnabled &&
+    !shopError &&
+    pairVerified &&
+    surface?.pausePay === false &&
+    !surfaceError &&
+    !notStarted &&
+    !viewAs &&
+    shopRouteReady &&
+    !shopCreditsLoading &&
+    !amountTooPrecise &&
+    amount === debouncedAmount &&
+    !confirmOpen &&
+    !busy &&
+    quoteSettled &&
+    !preview.quoteFailed &&
+    preview.routeType === "multi" &&
+    cart.items.length === 0;
+  const suggestion = useMemo(
+    () =>
+      canSuggest && shop
+        ? suggestShopCart({
+            tiers: shop.tiers,
+            amount: amountRaw,
+            pricingDecimals: shop.pricingDecimals,
+            pricePerUnit: selectedShopRoute?.pricePerUnit,
+            preventOverspending: shop.preventOverspending,
+            credits: knownCredits,
+          })
+        : null,
+    [canSuggest, shop, amountRaw, selectedShopRoute, knownCredits],
+  );
+
+  // If inventory or pricing moves after acceptance, let the payer change the cart or amount.
+  // Keep the amount they offered; automatically charging more would be a different payment.
+  const suggestedCartProblem = (() => {
+    if (!keepTypedAmount || mode !== "pay" || !cart.items.length) return null;
+    if (
+      !shop?.suggestionsEnabled ||
+      shopError ||
+      shop.hook.toLowerCase() !== suggestedCart.hook.toLowerCase() ||
+      !shopRouteReady ||
+      !selectedShopRoute?.pricePerUnit ||
+      knownCredits === undefined ||
+      shop.preventOverspending == null ||
+      (quoteSettled && (preview.routeType !== "multi" || preview.quoteFailed))
+    ) {
+      return "Item checkout on this route is unavailable.";
+    }
+    if (
+      chainCartItems.some(
+        (item) =>
+          item.quantity >
+          (shop.tiers.find((tier) => tier.id === Number(item.tierId))?.availableForPurchase ?? 0),
+      )
+    )
+      return "Some items are no longer available in this quantity. Adjust your cart to continue.";
+    if (amountRaw < cartTotalInToken)
+      return "The items cost more than the payment amount. Adjust the amount or cart to continue.";
+    if (
+      shop.preventOverspending &&
+      shopValueOfPayment(amountRaw, shop.pricingDecimals, selectedShopRoute.pricePerUnit) +
+        knownCredits !==
+        cartTotal
+    ) {
+      return "This shop requires an exact payment. Adjust the amount or cart to continue.";
+    }
+    return null;
+  })();
+  const additionalPayment =
+    keepTypedAmount &&
+    cartCount > 0 &&
+    !suggestedCartProblem &&
+    amount === debouncedAmount &&
+    amountRaw > cartTotalInToken
+      ? amountRaw - cartTotalInToken
+      : 0n;
+
   const creditOnlyCheckout = mode === "pay" && cartCount > 0 && cartAmountDue === 0n;
 
   // Everything a preparation is built from. If any of it changes, the reviewed
@@ -663,10 +762,11 @@ export function V6PayCard() {
     tiersKey,
     memo.trim(),
     slippageBps ?? "",
+    suggestedCartProblem ?? "",
+    keepTypedAmount ? additionalPayment : "",
     // A notice that arrives or changes after the review opened is reviewed again.
     projectNotice,
   ].join("|");
-  const quoteSettled = !!preview && !previewIsPrevious && !previewError && !previewLoading;
   const preparationChanged =
     !!prepared &&
     (prepared.identity !== payIdentity ||
@@ -685,7 +785,7 @@ export function V6PayCard() {
     if (phase === "safe-proposed") return;
     if (!selected || amount !== debouncedAmount || amountTooPrecise) return;
     if (amountRaw <= 0n && !creditOnlyCheckout) return;
-    if (!pairVerified) return;
+    if (!pairVerified || suggestedCartProblem) return;
     if (notStarted || surfaceError || addBalanceViaRouter || insufficientBalance) return;
     if (mode === "pay" && (surface?.pausePay || !previewReady)) return;
     if (cartCount > 0 && (shopRoutesLoading || shopCreditsLoading || !shopMatchesToken)) return;
@@ -705,6 +805,7 @@ export function V6PayCard() {
       if (!pairVerified) {
         throw new Error("Couldn't confirm this chain belongs to this project. Nothing was sent.");
       }
+      if (suggestedCartProblem) throw new Error(suggestedCartProblem);
       const cartRows = chainCartItems.map((item) => ({
         tierId: Number(item.tierId),
         quantity: item.quantity,
@@ -769,6 +870,7 @@ export function V6PayCard() {
           tokenApprovalComplete: false,
           ...authorization,
           cartRows,
+          ...(keepTypedAmount ? { additionalPayment } : {}),
           request: {
             address: request.address,
             abi,
@@ -842,7 +944,18 @@ export function V6PayCard() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmOpen, phase, address, publicClient, chainId, selected, amountRaw, tiers, mode]);
+  }, [
+    confirmOpen,
+    phase,
+    address,
+    publicClient,
+    chainId,
+    selected,
+    amountRaw,
+    tiers,
+    mode,
+    suggestedCartProblem,
+  ]);
 
   // A changed input or route rebuilds the payment for review again.
   useEffect(() => {
@@ -1114,6 +1227,7 @@ export function V6PayCard() {
       (!selected ||
         amount !== debouncedAmount ||
         amountTooPrecise ||
+        !!suggestedCartProblem ||
         addBalanceViaRouter ||
         insufficientBalance ||
         (surface?.pausePay === true && mode === "pay") ||
@@ -1138,11 +1252,6 @@ export function V6PayCard() {
     !surface?.pausePay &&
     !insufficientBalance;
 
-  const hasShopStrip = Boolean(shop && shop.tiers.length > 0 && mode === "pay");
-  const payPanelLayout = payPanelLayoutClasses({
-    mode,
-    shopTierCount: shop?.tiers.length,
-  });
   const showPayReceipt =
     mode === "pay" &&
     (cartCount > 0 ||
@@ -1159,16 +1268,28 @@ export function V6PayCard() {
     <div>
       <div className="w-full">
         <div className="relative w-full border border-b-0 border-melon-600">
-          {/* 721 shop strip — same gray as the pay block, flush inside the outline. */}
-          {hasShopStrip ? (
-            <div className="w-full bg-zinc-100 px-4 pt-3">
-              <V6PayShopStrip
-                shop={shop!}
-                chainId={chainId}
-                pricingSymbol={shopPricingSymbol}
-                busy={busy}
-              />
-              {cartCount > 0 && shopRoutesLoading ? (
+          {cart.previewSlot && shop?.tiers.length
+            ? createPortal(
+                <V6PayShopStrip
+                  shop={shop}
+                  chainId={chainId}
+                  projectId={projectId}
+                  pricingSymbol={shopPricingSymbol}
+                  busy={busy}
+                  onSelect={() => {
+                    if (mode !== "addbalance") return;
+                    setSuggestedCart(null);
+                    setMode("pay");
+                    setAmount("");
+                    setDebouncedAmount("");
+                  }}
+                />,
+                cart.previewSlot,
+              )
+            : null}
+          {mode === "pay" && cartCount > 0 && shop?.tiers.length ? (
+            <div className="w-full bg-zinc-100 px-4 pt-3 empty:hidden">
+              {shopRoutesLoading ? (
                 <div
                   className="mb-2 flex items-center gap-2"
                   role="status"
@@ -1176,13 +1297,13 @@ export function V6PayCard() {
                 >
                   <Skeleton className="h-3 w-36" />
                 </div>
-              ) : cartCount > 0 && supportedShopTokenIndexes.length === 0 ? (
+              ) : supportedShopTokenIndexes.length === 0 ? (
                 <p className="mb-2 text-xs text-red-600">
                   {shopRouteCheckFailed
                     ? "Couldn't read the prices needed to pay for these items. Try again in a moment."
                     : "None of the accepted payment tokens has a verified price for these items."}
                 </p>
-              ) : cartCount > 0 && !shopMatchesToken ? (
+              ) : !shopMatchesToken ? (
                 <p className="mb-2 text-xs text-zinc-500">
                   Switching to a supported checkout currency…
                 </p>
@@ -1193,7 +1314,7 @@ export function V6PayCard() {
           <div className="flex justify-center items-center flex-col [&>*:last-child]:border-b-0">
             {/* Pay block: mode dropdown in the label spot, big amount input, token selector at right */}
             <div
-              className={`grid w-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center bg-zinc-100 px-4 ${payPanelLayout} ${
+              className={`grid w-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] content-center bg-zinc-100 px-4 ${
                 showPayReceipt ? "border-b border-melon-200" : ""
               }`}
             >
@@ -1290,6 +1411,19 @@ export function V6PayCard() {
                 </div>
               ) : null}
             </div>
+
+            {suggestion && shop && selected ? (
+              <ShopCartOffer
+                shop={shop}
+                chainId={chainId}
+                token={selected}
+                suggestion={suggestion}
+                onAdd={(items) => {
+                  setSuggestedCart({ route: cartRoute, hook: shop.hook });
+                  for (const item of items) cart.add(item);
+                }}
+              />
+            ) : null}
 
             {/* Receipt — hidden while idle; item checkouts expand into a detailed cart. */}
             {showPayReceipt ? (
@@ -1414,6 +1548,13 @@ export function V6PayCard() {
                           </span>
                         </div>
                       ) : null}
+                      {additionalPayment > 0n && selected ? (
+                        <div className="text-zinc-600">
+                          Additional project payment:{" "}
+                          {formatUnits(additionalPayment, selected.decimals)} {selected.symbol}
+                          <p className="text-xs">{SHOP_CREDIT_NOTE}</p>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -1421,6 +1562,12 @@ export function V6PayCard() {
             ) : mode === "addbalance" ? (
               <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-zinc-600">
                 Adds to the project balance. You get no {projectTokenLabel}.
+              </p>
+            ) : null}
+
+            {suggestedCartProblem ? (
+              <p role="status" className="w-full bg-zinc-100 px-4 py-2 text-xs text-red-600">
+                {suggestedCartProblem}
               </p>
             ) : null}
 

@@ -21,6 +21,7 @@ import {
   JBChainId,
   JBCoreContracts,
   NATIVE_TOKEN,
+  RevnetCoreContracts,
   SPLITS_TOTAL_PERCENT,
 } from "@bananapus/nana-sdk-core";
 import {
@@ -94,6 +95,8 @@ export interface ShopTier {
   /** Full (undiscounted) price in the shop's pricing units. */
   price: bigint;
   remaining: number;
+  /** Public mints the store can fulfill after setting aside reserve entitlements. */
+  availableForPurchase: number | null;
   initial: number;
   unlimited: boolean;
   category: number;
@@ -121,6 +124,7 @@ export interface ShopInventory {
   pricing: { currency: number; decimals: number; symbol: string };
   tiers: ShopTier[];
   configFlags: ShopConfigFlags | null;
+  suggestionsEnabled: boolean;
   /** True when every precommitted stage keeps tier-level non-transferability enforced. */
   fixedTierTransferability: boolean | null;
   /** Whether the active stage pauses tiers which opted into transfer control. */
@@ -174,11 +178,13 @@ async function readTierPage(
   store: Address,
   hook: Address,
   startingId: bigint,
+  blockNumber: bigint | undefined,
 ) {
   return client.readContract({
     address: store,
     abi: jb721TiersHookStoreAbi,
     functionName: "tiersOf",
+    blockNumber,
     args: [
       hook,
       [],
@@ -189,13 +195,18 @@ async function readTierPage(
   });
 }
 
-async function readAllActiveTiers(client: PublicClient, store: Address, hook: Address) {
+async function readAllActiveTiers(
+  client: PublicClient,
+  store: Address,
+  hook: Address,
+  blockNumber: bigint | undefined,
+) {
   const tiers: Awaited<ReturnType<typeof readTierPage>>[number][] = [];
   const seen = new Set<number>();
   let startingId = 0n;
 
   for (;;) {
-    const page = await readTierPage(client, store, hook, startingId);
+    const page = await readTierPage(client, store, hook, startingId, blockNumber);
     if (page.length === 0) break;
     if (startingId !== 0n && BigInt(page[0].id) !== startingId) {
       throw new Error("Tier inventory changed while it was being read.");
@@ -254,9 +265,11 @@ export async function loadShopInventory(
   });
   if (!resolved) return null;
 
+  // The store's reserve counts and inventory must refer to the same supply.
+  const inventoryBlock = await client.getBlockNumber().catch(() => undefined);
   const [rawTiers, symbol, configFlags, collectionMeta, currentRuleset, allRulesets] =
     await Promise.all([
-      readAllActiveTiers(client, resolved.store, resolved.hook),
+      readAllActiveTiers(client, resolved.store, resolved.hook, inventoryBlock),
       resolveShopPricingSymbol(client, chainId, projectId, resolved.pricing.currency),
       client
         .readContract({
@@ -300,6 +313,27 @@ export async function loadShopInventory(
   // the store. Keeping this bounded by category avoids asking the RPC to expand
   // every token URI in a large collection.
   const tierIdsToResolve = new Set(resolvedUriTierIds(activeTiers));
+  const usedReserveTiers = activeTiers.filter(
+    (tier) =>
+      tier.reserveFrequency > 0 &&
+      tier.remainingSupply > 0 &&
+      tier.remainingSupply < tier.initialSupply,
+  );
+  const reserveCounts =
+    inventoryBlock !== undefined && usedReserveTiers.length > 0
+      ? client
+          .multicall({
+            blockNumber: inventoryBlock,
+            contracts: usedReserveTiers.map((tier) => ({
+              address: resolved.store,
+              abi: jb721TiersHookStoreAbi,
+              functionName: "numberOfReservesMintedFor" as const,
+              args: [resolved.hook, BigInt(tier.id)] as const,
+            })),
+          })
+          .catch(() => [])
+      : [];
+
   const resolvedUriEntries = await Promise.all(
     activeTiers
       .filter((tier) => tierIdsToResolve.has(tier.id))
@@ -317,6 +351,11 @@ export async function loadShopInventory(
       }),
   );
   const resolvedUriById = new Map(resolvedUriEntries);
+  const mintedReserves = new Map(
+    (await reserveCounts).flatMap((read, index) =>
+      read.status === "success" ? [[usedReserveTiers[index].id, Number(read.result)] as const] : [],
+    ),
+  );
 
   return {
     hook: resolved.hook,
@@ -325,6 +364,14 @@ export async function loadShopInventory(
     collection: { name: collectionMeta[0], symbol: collectionMeta[1] },
     pricing: { ...resolved.pricing, symbol },
     configFlags,
+    suggestionsEnabled:
+      !!currentRuleset &&
+      currentRuleset.ruleset.id > 0 &&
+      currentRuleset.ruleset.start <= Math.floor(Date.now() / 1000) &&
+      currentRuleset.metadata.pausePay === false &&
+      currentRuleset.metadata.useDataHookForPay === true &&
+      currentRuleset.metadata.dataHook.toLowerCase() ===
+        getJBContractAddress(RevnetCoreContracts.REVOwner, 6, chainId).toLowerCase(),
     fixedTierTransferability:
       allRulesets === null || allRulesets.length === 0
         ? null
@@ -351,6 +398,7 @@ export async function loadShopInventory(
       id: tier.id,
       price: tier.price,
       remaining: tier.remainingSupply,
+      availableForPurchase: publicStock(tier, mintedReserves.get(tier.id)),
       initial: tier.initialSupply,
       unlimited: tier.initialSupply >= TIER_UNLIMITED_SUPPLY,
       category: tier.category,
@@ -363,6 +411,19 @@ export async function loadShopInventory(
       flags: { ...tier.flags },
     })),
   };
+}
+
+/** A paid mint must leave room for ceil(public mints / reserve frequency) reserve NFTs. */
+function publicStock(
+  tier: { initialSupply: number; remainingSupply: number; reserveFrequency: number },
+  reservesMinted: number | undefined,
+): number | null {
+  const { initialSupply, remainingSupply, reserveFrequency } = tier;
+  if (!reserveFrequency || remainingSupply === 0) return remainingSupply;
+  const minted = initialSupply - remainingSupply;
+  if (minted > 0 && reservesMinted === undefined) return null;
+  const publicMinted = minted - (reservesMinted ?? 0);
+  return Math.floor((initialSupply * reserveFrequency) / (reserveFrequency + 1)) - publicMinted;
 }
 
 async function resolveShopPricingSymbol(

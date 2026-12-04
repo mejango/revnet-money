@@ -2203,3 +2203,63 @@ The receipt also omits the cart's duplicate Amount due row. The input still uses
 ### Review
 
 All 62 focused payment, account-binding, checkout and submission tests passed. TypeScript, ESLint on the changed code and the patch whitespace check also passed. The review confirmed the headline reads the same minimum passed to the payment builder.
+
+## Move the selectable Shop preview above About
+
+## Plan refinement
+
+- **Objective:** Display the project Shop preview above About on Overview, with an All link to the full Shop.
+- **System fit:** Keep the existing selected payment chain, inventory cache, busy state, shared cart and checkout-currency feedback.
+- **Reuse and simplicity:** Mount the existing preview in an Overview slot using React's portal, and remove the spacing that used to be reserved by the pay card. Use project navigation for handle verification.
+- **Evidence and unknowns:** The preview and checkout currently share chain selection, local payment mode and signing state. Overview is a sibling of the card in the project layout.
+- **Verification:** Test section order, Shop navigation, item and quantity controls, empty inventory and checkout regressions.
+- **Resource budget:** Use the existing cart context and inventory queries.
+- [x] Verify the relocated preview and checkout.
+
+## Suggest Shop items for a typed payment
+
+## Plan refinement
+
+- **Objective:** Let the payer explicitly add the highest-priced available items that fit their typed payment and eligible credits, then show the remainder as an additional project payment.
+- **System fit:** Check the current Revnet ruleset and mint hook, purchase supply, mandatory reserves, discount, payment route and collection overspending policy. Keep the typed amount through receipt, confirmation and the transaction.
+- **Reuse and simplicity:** Use the same checkout conversion, existing shared cart and tier metadata. Preserve the ordinary manually built cart's due-amount behavior. Skip free items; cap a suggestion at 99 mints.
+- **Evidence and unknowns:** The hook floors the payment in shop units and leaves unused value as beneficiary shop credits. Exact-payment collections reject any leftover normalized payment or applicable credit. Unknown inventory or eligibility must not yield an unaffordable recommendation.
+- **Verification:** Exercise expensive-first fitting, stable ties, credit restrictions, reserve stock, aggregate limits, exact-only rules and integer conversion. Test the rendered opt-in and actual prepared amount. Review all changes and merge on green checks.
+- **Resource budget:** Reuse bounded inventory and existing RPC reads, request media only for suggested tiers, run focused tests before hosted release checks.
+- [x] Verify suggestion and final checkout amounts.
+
+### Review
+
+The Overview integration tests cover placement, chain-specific Shop links, quantity controls, empty stock and switching from Add to balance after explicitly choosing an item. The suggestion tests cover stock, discounts, credits, exact-payment shops and the 99-item cap. The account-binding suite verifies the amount, additional project payment and tier IDs through wallet review and signing, including repricing and the active minting flag changing before submission. TypeScript, targeted ESLint, dead-code and source-invariant checks passed.
+
+## Banny shop previews
+
+## Plan refinement
+
+- **Objective:** Verify that Revnet previews collection body and accessory art through the project shop and checkout.
+- **System fit:** Resolve the active hook's tier metadata through the installed NFT SDK. Keep SVG display inside image elements and external IPFS artwork on Juicebox Center.
+- **Reuse and simplicity:** The SDK already unwraps Banny's base64 SVG image wrapper. The clients share a gateway, so missing hosted content can be recovered once for both.
+- **Evidence and unknowns:** Base Banny tier 5 wraps its Work Station CID in an obsolete Infura gateway URL. Tier 1 provides self-contained body art. Restoring missing CID availability is a shared delivery task.
+- **Verification:** Test the Base tier 5 wrapper and confirm the Revnet shop resolves its original immutable CID with the existing gateway.
+- **Resource budget:** Use actual metadata from the shared investigation and the existing shop media test.
+- [x] Verify Banny resolver media.
+
+### Review
+
+Base tier 5 resolves to its original Work Station CID through the shared gateway. The SDK handles its nested base64 data and external image. The shop media and inventory suites passed (44 tests across six files), and the combined client typecheck passed. Shared asset availability is tracked separately.
+
+## Retry known shop artwork
+
+## Plan refinement
+
+- **Objective:** Distinguish artwork that failed to load from an item without artwork and let the visitor retry.
+- **System fit:** The Shop already retries metadata. Retry the original, verified artwork URL in its existing media element independently from cart and navigation actions.
+- **Reuse and simplicity:** Handle both states in TierMediaPreview. Keep containing controls separate from Retry so the browser can operate each button.
+- **Evidence and unknowns:** A failed browser image load currently renders the same tier number as an item without a URL. A retry can recover once the gateway has the original content.
+- **Verification:** Test absent and failed previews, retrying the same source, and keeping an Overview selection independent from the retry.
+- **Resource budget:** Use existing media and Overview tests.
+- [x] Verify media retry behavior.
+
+### Review
+
+All 17 focused media and Overview tests passed. They verify retry uses the same URL and does not add the item to the cart. An item without artwork keeps its tier placeholder.

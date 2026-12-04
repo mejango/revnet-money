@@ -3,17 +3,10 @@
 import { useViewedAccount } from "@/hooks/useViewedAccount";
 import { chainRevert } from "@/lib/contract-revert";
 import { payTokenKey, V6PayTokenOption } from "@/lib/v6/pay";
-import {
-  jb721TiersHookAbi,
-  JBChainId,
-  JBCoreContracts,
-  jbPricesAbi,
-  jbV6ContractAddress,
-  NATIVE_TOKEN,
-} from "@bananapus/nana-sdk-core";
+import { jb721TiersHookAbi, JBChainId, jbPricesAbi } from "@bananapus/nana-sdk-core";
 import { BASE_CURRENCY_ETH, BASE_CURRENCY_USD } from "@bananapus/nana-sdk-core/v6";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Address, PublicClient } from "viem";
+import { Address, PublicClient, zeroAddress } from "viem";
 import { usePublicClient } from "wagmi";
 import { loadShopInventory } from "../shop/shopLib";
 
@@ -24,6 +17,7 @@ export interface V6PayShopTier {
   /** Out of 200 (DISCOUNT_DENOMINATOR). */
   discountPercent: number;
   remaining: number;
+  availableForPurchase: number | null;
   unlimited: boolean;
   /** True when shop credits can't fund this tier — fresh payment required. */
   cantBuyWithCredits: boolean;
@@ -43,6 +37,8 @@ export interface V6PayShop {
   idTarget: Address;
   pricingCurrency: number;
   pricingDecimals: number;
+  suggestionsEnabled: boolean;
+  preventOverspending: boolean | null;
   tiers: V6PayShopTier[];
 }
 
@@ -82,11 +78,14 @@ export function usePayShop(chainId: JBChainId, projectId: bigint) {
         idTarget: resolved.idTarget,
         pricingCurrency: resolved.pricing.currency,
         pricingDecimals: resolved.pricing.decimals,
+        suggestionsEnabled: resolved.suggestionsEnabled,
+        preventOverspending: resolved.configFlags?.preventOverspending ?? null,
         tiers: resolved.tiers.map((t) => ({
           id: t.id,
           price: t.price,
           discountPercent: t.discountPercent,
           remaining: t.remaining,
+          availableForPurchase: t.availableForPurchase,
           unlimited: t.unlimited,
           // Fail closed if the store doesn't return flags: charging fresh
           // funds is safer than underfunding a credit-restricted mint.
@@ -138,15 +137,27 @@ export function usePayShopRoutes(
       "v6PayShopRoutes",
       chainId,
       projectId.toString(),
+      shop?.hook,
       shop?.pricingCurrency,
       shop?.pricingDecimals,
-      tokens.map(payTokenKey).join(","),
+      tokens.map((token) => `${payTokenKey(token)}:${token.currency}:${token.decimals}`).join(","),
     ],
     enabled: !!publicClient && !!shop && tokens.length > 0,
     staleTime: 60_000,
     retry: 1,
     queryFn: async (): Promise<Record<string, V6ShopPayRoute>> => {
-      const prices = jbV6ContractAddress[JBCoreContracts.JBPrices][chainId];
+      const needsFeed = tokens.some(
+        (token) => !token.viaRouter && token.currency !== shop!.pricingCurrency,
+      );
+      const prices = needsFeed
+        ? await (publicClient as PublicClient)
+            .readContract({
+              address: shop!.hook,
+              abi: jb721TiersHookAbi,
+              functionName: "PRICES",
+            })
+            .catch(() => null)
+        : null;
       const entries = await Promise.all(
         tokens.map(async (payToken) => {
           const key = payTokenKey(payToken);
@@ -161,24 +172,24 @@ export function usePayShopRoutes(
             ] as const;
           }
 
-          const sameCurrency =
-            payToken.currency === shop!.pricingCurrency ||
-            (shop!.pricingCurrency === BASE_CURRENCY_ETH &&
-              payToken.token.toLowerCase() === NATIVE_TOKEN.toLowerCase());
-          if (sameCurrency) {
+          if (payToken.currency === shop!.pricingCurrency) {
             return [
               key,
               { supported: true, pricePerUnit: 10n ** BigInt(payToken.decimals) },
             ] as const;
           }
 
-          if (!prices) {
+          if (!prices || prices === zeroAddress) {
             return [
               key,
               {
                 supported: false,
                 pricePerUnit: null,
-                reason: "No price contract is available on this chain.",
+                reason:
+                  prices === null
+                    ? "Couldn't check the shop's price contract. Try again in a moment."
+                    : "This shop has no price contract for this currency.",
+                unavailable: prices === null,
               },
             ] as const;
           }
