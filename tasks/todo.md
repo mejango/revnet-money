@@ -2384,6 +2384,28 @@ Each suggested row adds its own tier and offered quantity. The inventory tile co
 
 All 110 focused tests passed. A separate component integration selected an inventory item and checked the pay card at 375px and 1024px. Chromium confirmed the selected item, inventory quantity control and enabled Pay button were visible at both widths. TypeScript, ESLint, Prettier, the dead-code check and whitespace checks passed.
 
+## Confirmed payment receipt
+
+## Plan refinement
+
+- **Objective:** Give a confirmed Revnet payment a compact project receipt with the paid amount and chain, proven tokens, minted items and earned credits where available, beneficiary when different, Done and the chain explorer.
+- **System fit:** The existing reviewed send owns signature, pending, Safe and confirmation. A successful payment-step execution and attributable protocol logs own outcomes. Prepared project and item metadata supply labels and artwork only.
+- **Reuse and simplicity:** Use the SDK’s confirmed receipt, frozen preparation, existing explorer, safe media and amount formatters. Keep the receipt behind the existing lazy payment dialog.
+- **Evidence and unknowns:** A proposal hash is not an execution hash. The terminal Pay count can omit a buyback hook return. Check the pinned SDK and contracts before attributing any outcome. A missing, unrelated or ambiguous event leaves that row absent.
+- **Verification:** Exercise minted items, positive net credit, alternate beneficiaries, pending/reverted/approval-only/Safe and router routing, incomplete logs, fallback artwork and mobile layout. Run type, lint and focused tests, then CI and verify deployment. Use fixtures only.
+- **Resource budget:** Fable implements the local change. Independently trace protocol evidence and review the code and tests before pushing. No wallet sends or new dependencies.
+- [x] Bind a confirmed payment to evidence and render its receipt.
+- [x] Verify actual results, fallbacks, lifecycle and responsive behavior before release.
+
+
+### Review
+
+The payment’s own final execution supplies the explorer hash. A unique canonical terminal payment and its matching hook records provide the amount, minted items, project-token movements and net credits. For a routed payment, only a proven destination amount and currency can appear as paid. An optional historical project-token read runs after confirmation. Earlier held payments and approval-only proposals keep their separate outcomes.
+
+The 146 focused checks include five independent historical Base receipt replays covering direct and router payments, buybacks, multiple NFT mints and shop credits. For Base project 13, zero direct issuance resolved to 17.879809783858258549 received project tokens and 0.000614030443669543 shop credits. Twenty-one Chromium layout checks passed at 320px, 390px and 1280px. The checked mobile shop dialog had no WCAG A/AA violations in axe. The rendered checkout also preserves additions made in the shared cart while a prior payment receipt is open. No wallet transaction was sent.
+
+The production bundle measured 598.8 KiB gzip on the project route (597.8 on main, ceiling 604) and 2,025.1 across all client scripts (2,021.4 on main). The receipt display and log decoder load with the payment dialog. The aggregate ceiling rounds the measured total up to 2,026 KiB.
+
 ## Item details and operator mint placement
 
 ## Plan refinement
@@ -2417,3 +2439,5 @@ The same PR also removes the selected cart's enclosing outline, separate backgro
 ### Review
 
 All 93 focused tests passed, alongside TypeScript, changed-file ESLint and Prettier. Chromium checked the modal in 18 combinations of width, available actions and stock. At 320px, 390px and 1280px, selected pay-card items retained their 1px thumbnail frames and 12px spacing with no top or bottom cart divider.
+
+After the confirmed payment receipt merged, all 134 integrated receipt, pay-card, item detail and shop tests and the TypeScript check passed on the combined changes.

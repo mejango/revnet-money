@@ -307,7 +307,8 @@ const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 949);
 // SDK 6.9.0's pay route run as the payer measures 2811.2 KiB, rounded up only.
 // SDK 6.10.3's refusal status and hidden fee review pause measure 2813.1 KiB, rounded up only.
 // Para removed: all client JS measures 2022.2 KiB; rounded up only.
-const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2023);
+// Confirmed payment receipts: 2025.1 KiB across all client scripts (main 2021.4); the project route grows 1.0 KiB.
+const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2026);
 const totalBudget = totalBudgetKiB * 1024;
 const allClientBudget = allClientBudgetKiB * 1024;
 const buildDirectory = resolve(process.cwd(), ".next");
