@@ -95,3 +95,7 @@
 - “You get at least” belongs to a positive project-token minimum. Credits or items without one read “You get”, including a payment that issues no tokens.
 - A cart edit can change what the same payment returns. While the changed cart is quoted, the last direct quote for the same amount, token, route, terminals, shop, payer and tolerance may stay on screen only under “Previous estimate, updating”. It is never “You get at least”, never enables Pay, and no review, metadata or minimum is built from it. Another amount or scope, a failed quote or an error shows no estimate.
 - Pay-card rows show one unit's price under the name, small and muted like the Shop, with “each” only above one. A selected row reads the current tier's effective price and the inventory's resolved symbol, never the price stored at Add or a symbol guessed from the payment token, and shows none when the tier is gone or the inventory read failed.
+
+## Confirmed payment amounts
+
+- A router can change currency and refund unused input. Show a destination amount as paid only when the confirmed terminal record and its currency agree. A terminal’s direct issuance also excludes later buyback transfers, so count verified hook movements before reporting tokens received.

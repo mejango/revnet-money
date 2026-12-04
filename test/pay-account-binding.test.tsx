@@ -441,6 +441,23 @@ describe("shop suggestions for a typed payment", () => {
     return mocks.write.mock.calls[0]![0] as { value: bigint; args: readonly unknown[] };
   };
 
+  it("preserves selections made in the Shop while the paid cart's receipt is open", async () => {
+    mocks.shop = inventory;
+    const { amount } = await renderShop("1.05");
+    fireEvent.click(await pressed("Add Item #1"));
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
+    fireEvent.click(pay);
+    const receipt = await screen.findByRole("dialog", { name: "Payment confirmed" });
+    fireEvent.click(screen.getByRole("button", { name: "Shop pick #2" }));
+    await pressed("Remove one Item #2");
+    fireEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    expect(await pressed("Remove one Item #1")).toBeVisible();
+    expect(await pressed("Remove one Item #2")).toBeVisible();
+    expect(amount).toHaveValue("1.05");
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
   it("adds each offered tier by its own row, with no bulk action, and signs for the full typed payment and exact tiers", async () => {
     const cid = "bafkreihz5xk2crdko5mllpxbfa443m2o6pmzcmbg5b3uvif6ho4x45z674";
     mocks.shop = {
@@ -1779,6 +1796,57 @@ describe("a payment bound to the account it was prepared for", () => {
     expect(mocks.runner!.state.phase).toBe("proposed");
     // The Safe runs it: the card, still following it, takes its success.
     act(() => mocks.runner!.set({ phase: "done", held: null }));
+    await waitFor(() => expect(screen.getByLabelText("Amount")).toHaveValue(""));
+  });
+
+  it("keeps the typed payment, and claims nothing of it, when the run ends on an earlier payment's success", async () => {
+    // Core closes the run on a success already held under this intent: nothing is submitted.
+    (
+      mocks.runner!.run as unknown as { mockImplementationOnce: (run: () => unknown) => void }
+    ).mockImplementationOnce(async () => ({ status: "done", hashes: [], receipts: [] }));
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <V6PayCard />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1" } });
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
+    fireEvent.click(pay);
+
+    const done = await screen.findByRole("dialog", { name: "Payment confirmed" });
+    await within(done).findByText("Your payment went through.");
+    // Not this payment's amount, and no transaction of its own to link.
+    expect(within(done).queryByText(/sent on|paid on/)).toBeNull();
+    expect(within(done).queryByRole("link")).toBeNull();
+    fireEvent.click(within(done).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByLabelText("Amount")).toHaveValue("1");
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it("names its own confirmed payment's project and sent amount when its logs prove nothing", async () => {
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <V6PayCard />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1" } });
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
+    fireEvent.click(pay);
+
+    const done = await screen.findByRole("dialog", { name: "Payment confirmed" });
+    // No name the page can vouch for, and a terminal that is not the protocol's own.
+    await within(done).findByText("Project #7");
+    expect(within(done).getByText(/sent on/)).toHaveTextContent("1 ETH sent on");
+    within(done).getByText("Your payment went through.");
+    expect(within(done).queryByText("Tokens received")).toBeNull();
+    expect(within(done).getByRole("link", { name: "View transaction" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(HASH),
+    );
+    fireEvent.click(within(done).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.getByLabelText("Amount")).toHaveValue(""));
   });
 
