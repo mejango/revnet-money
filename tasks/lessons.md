@@ -105,3 +105,8 @@
 - Group the mint, media, details, discount and removal actions in the item detail modal's final Operator actions section. Mint and item management have independent eligibility. Suppress the section only when both are unavailable.
 - The item detail's Supply by chain section owns stock counts and unlimited inventory. Keep the quantity control's sold-out state and supply cap.
 - On the pay card, selected items belong to You get. Place them directly with the receipt and keep the thumbnail frame, avoiding a separate bordered card or divider against the totals.
+
+## Project audit prompts
+
+- The small outline frames the label while the button keeps a 44px touch target. Align it with the top of the project logo and give the title room below on narrow screens.
+- Copy the resolved chain and project ID so a shared prompt identifies the reviewed deployment even after a handle changes. Ask for Revnet-specific checks only when applicable.

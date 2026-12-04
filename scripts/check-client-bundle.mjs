@@ -119,7 +119,8 @@ const routes = [
   { route: "/[slug]/owners", path: "/eth:1/owners", kib: 642 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
-  { route: "/[slug]/extras", path: "/eth:1/extras", kib: 624 },
+  // The project-header audit action brings Extras to 624.5 KiB.
+  { route: "/[slug]/extras", path: "/eth:1/extras", kib: 625 },
   { route: "/account/[id]", path: `/account/${account}`, kib: 433 },
   { route: "/account/[id]/holdings", path: `/account/${account}/holdings`, kib: 422 },
   { route: "/account/[id]/projects", path: `/account/${account}/projects`, kib: 435 },

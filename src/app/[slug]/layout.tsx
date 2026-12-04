@@ -2,6 +2,7 @@ import { Nav } from "@/components/layout/Nav";
 import { ProjectHeaderSkeleton, ProjectPageSkeleton } from "@/components/loading/LoadingSkeletons";
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
+import { projectAuditPrompt } from "@/lib/project-audit-prompt";
 import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
 import { indexedGroupStatus } from "@/lib/projectIndexStatus";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
@@ -239,6 +240,8 @@ async function ProjectLayoutContent({
   };
 
   const projects = suckerGroup.projects?.items ?? [];
+  // The resolved route, never the requested path: /@handle and every alias name the same project.
+  const canonicalSlug = slugFor(chainId, projectId);
 
   return (
     <>
@@ -250,7 +253,7 @@ async function ProjectLayoutContent({
         description={projectPreviewSlogan(project.projectTagline, project.description)}
         logoUri={project.logoUri}
         path={`/${decodeProjectRouteSlug(slug) ?? slug}`}
-        identifier={slugFor(chainId, projectId) ?? `${chainId}:${projectId}`}
+        identifier={canonicalSlug ?? `${chainId}:${projectId}`}
       />
       <ProjectRouteBoundary slug={slug} snapshot={projectRouteSnapshot(route)}>
         <ProjectProviders
@@ -293,6 +296,12 @@ async function ProjectLayoutContent({
                 >
                   <Header
                     isRevnet={isRevnet}
+                    auditPrompt={projectAuditPrompt({
+                      chainId,
+                      projectId,
+                      slug: canonicalSlug,
+                      isRevnet: Boolean(route.verifiedOperator) || project.isRevnet === true,
+                    })}
                     operatorPromise={operatorPromise}
                     projects={projects}
                     createdAt={project.createdAt}
