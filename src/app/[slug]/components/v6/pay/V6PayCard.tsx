@@ -26,6 +26,7 @@ import { resolveBestV6PayRoute } from "@/lib/paymentTerminal";
 import { ACCOUNT_CHANGED, failedLine, revertedStep, reviewedCall } from "@/lib/reviewed-call";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { Token } from "@/lib/token";
+import { canonicalTokenSymbol } from "@/lib/tokenUtils";
 import { formatTokenSymbol, formatWalletError } from "@/lib/utils";
 import {
   formatPayAmount,
@@ -90,9 +91,8 @@ import { PayNoticeNote } from "./PayNoticeNote";
 import { PAY_ITEM_ART_FRAME, ShopCartOffer, ShopUnitPrice } from "./ShopCartOffer";
 import {
   appliedShopCredits,
+  earnedShopCredits,
   paymentForShopCost,
-  remainingShopOffer,
-  SHOP_CREDIT_NOTE,
   shopValueOfPayment,
   suggestShopCart,
 } from "./shopCartSuggestion";
@@ -323,9 +323,14 @@ export function V6PayCard() {
   } = usePayShopRoutes(chainId, projectId, shop, tokens);
 
   const cart = useShopCart();
-  const [suggestedCart, setSuggestedCart] = useState<{ route: string; hook: Address } | null>(null);
+  const selectedShopRoute = selected ? shopRoutes?.[payTokenKey(selected)] : undefined;
+  const shopMatchesToken = !!selectedShopRoute?.supported;
+  // The entered amount belongs to this payment route even if Shop inventory is still loading.
+  const [typedBudget, setTypedBudget] = useState<{ route: string; hook?: Address } | null>(null);
   const cartRoute = [chainId, projectId, selected ? payTokenKey(selected) : ""].join("|");
-  const keepTypedAmount = suggestedCart !== null && suggestedCart.route === cartRoute;
+  const budgetHook =
+    typedBudget?.hook ?? (shop?.suggestionsEnabled && shopMatchesToken ? shop.hook : undefined);
+  const keepTypedAmount = mode === "pay" && typedBudget?.route === cartRoute && !!budgetHook;
   const chainCartItems = useMemo(
     () =>
       cart.items.filter(
@@ -354,12 +359,22 @@ export function V6PayCard() {
   useEffect(() => {
     const hadItems = previousCartCount.current > 0;
     previousCartCount.current = cartCount;
-    if (suggestedCart && (!keepTypedAmount || cart.items.length === 0)) setSuggestedCart(null);
+    if (typedBudget) {
+      if (
+        mode !== "pay" ||
+        typedBudget.route !== cartRoute ||
+        (!amount.trim() && cartCount === 0)
+      ) {
+        setTypedBudget(null);
+      } else if (!typedBudget.hook && budgetHook) {
+        setTypedBudget({ route: cartRoute, hook: budgetHook });
+      }
+    }
     if (hadItems && cartCount === 0 && !keepTypedAmount) {
       setAmount("");
       setDebouncedAmount("");
     }
-  }, [cartCount, cart.items.length, keepTypedAmount, suggestedCart]);
+  }, [amount, budgetHook, cartCount, cartRoute, keepTypedAmount, mode, typedBudget]);
 
   // Clamp stale cart quantities against live per-chain supply; drop dead tiers.
   useEffect(() => {
@@ -377,8 +392,6 @@ export function V6PayCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shop, chainCartItems, keepTypedAmount]);
 
-  const selectedShopRoute = selected ? shopRoutes?.[payTokenKey(selected)] : undefined;
-  const shopMatchesToken = !!selectedShopRoute?.supported;
   // A feed the app could not READ is not a feed the protocol lacks. Both hide the route, but
   // only one of them is permanent, and only one of them is worth retrying.
   const shopRouteCheckFailed = useMemo(
@@ -433,13 +446,7 @@ export function V6PayCard() {
     chainId,
   ]);
 
-  const shopPricingSymbol = !shop
-    ? ""
-    : shop.pricingCurrency === BASE_CURRENCY_ETH
-      ? nativeSymbol
-      : shop.pricingCurrency === BASE_CURRENCY_USD
-        ? "USD"
-        : (tokens.find((t) => t.currency === shop.pricingCurrency)?.symbol ?? "units");
+  const shopPricingSymbol = shop?.pricingSymbol ?? "";
 
   // Checkout totals, in the shop's pricing units.
   const cartTotal = useMemo(() => {
@@ -523,6 +530,23 @@ export function V6PayCard() {
     if (payerSlippage && payerSlippage.payment !== paymentInputs) setPayerSlippage(null);
   }, [payerSlippage, paymentInputs]);
 
+  // Everything a quote is read for except the items it mints.
+  const quoteScope = [
+    mode,
+    chainId,
+    surface?.terminals?.join(",") ?? "",
+    surface?.rulesetStart ?? "",
+    surface?.pausePay ?? "",
+    projectId,
+    selected ? payTokenKey(selected) : "",
+    amountRaw,
+    address ?? "",
+    slippageBps ?? "",
+    shop?.hook ?? "",
+    shop?.idTarget ?? "",
+    shop?.suggestionsEnabled ?? "",
+  ].join("|");
+
   // ---- Debounced live preview via the best route (multi vs router) ----
   const {
     data: preview,
@@ -533,22 +557,13 @@ export function V6PayCard() {
     isStale: previewIsStale,
     refetch: refetchPreview,
   } = useQuery({
-    queryKey: [
-      "v6PayPreview",
-      chainId,
-      surface?.terminals?.join(",") ?? null,
-      projectId.toString(),
-      selected ? payTokenKey(selected) : "",
-      amountRaw.toString(),
-      tiersKey,
-      address ?? zeroAddress,
-      slippageBps ?? null,
-    ],
+    queryKey: ["v6PayPreview", quoteScope, tiersKey],
     enabled: !!publicClient && !!selected && mode === "pay" && (amountRaw > 0n || cartCount > 0),
-    // A different amount's quote is a dimmed hint; another token's or chain's is no hint at all.
+    // Only a change to tier metadata can retain the preceding direct quote as a display estimate.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === chainId &&
-      previousQuery?.queryKey[4] === (selected ? payTokenKey(selected) : "")
+      previousQuery?.queryKey[1] === quoteScope &&
+      previous?.routeType === "multi" &&
+      !previous.quoteFailed
         ? previous
         : undefined,
     retry: false,
@@ -675,7 +690,7 @@ export function V6PayCard() {
       ? shopValueOfPayment(amountRaw, shop.pricingDecimals, selectedShopRoute.pricePerUnit) +
         knownCredits
       : null;
-  const canSuggest =
+  const shopBudgetReady =
     mode === "pay" &&
     !!shop?.suggestionsEnabled &&
     !shopError &&
@@ -689,42 +704,56 @@ export function V6PayCard() {
     !amountTooPrecise &&
     amount === debouncedAmount &&
     !confirmOpen &&
-    !busy &&
+    !busy;
+  const canSuggest =
+    shopBudgetReady &&
     (cart.items.length === 0
       ? directOfferQuote
       : // Keep the rest while the cart is quoted. An exact-payment shop can reject a
-        // partial cart until the payer adds the rest of the verified full-budget offer.
+        // partial cart until the payer adds what the rest of the amount covers.
         keepTypedAmount &&
-        suggestedCart.hook.toLowerCase() === shop.hook.toLowerCase() &&
+        budgetHook.toLowerCase() === shop.hook.toLowerCase() &&
         cart.items.length === chainCartItems.length &&
         !(quoteSettled && preview.routeType !== "multi") &&
         (directOfferQuote ||
           ((previewLoading || previewIsPrevious) && !previewError) ||
           (exactCheckoutValue !== null && exactCheckoutValue > cartTotal)));
-  // The plan is always for the whole typed amount; the offer is what the cart lacks of it.
-  const suggestion = useMemo(() => {
-    if (!canSuggest || !shop) return null;
-    const plan = suggestShopCart({
-      tiers: shop.tiers,
-      amount: amountRaw,
-      pricingDecimals: shop.pricingDecimals,
-      pricePerUnit: selectedShopRoute?.pricePerUnit,
-      preventOverspending: shop.preventOverspending,
-      credits: knownCredits,
-    });
-    if (!plan) return null;
-    const items = remainingShopOffer(plan.items, chainCartItems);
-    return items?.length ? { items, remainder: plan.remainder } : null;
-  }, [canSuggest, shop, amountRaw, selectedShopRoute, knownCredits, chainCartItems]);
+  const shopBudget = useMemo(
+    () =>
+      shopBudgetReady && shop
+        ? {
+            tiers: shop.tiers,
+            held: chainCartItems,
+            amount: amountRaw,
+            pricingDecimals: shop.pricingDecimals,
+            pricePerUnit: selectedShopRoute?.pricePerUnit,
+            preventOverspending: shop.preventOverspending,
+            credits: knownCredits,
+          }
+        : null,
+    [shopBudgetReady, shop, amountRaw, selectedShopRoute, knownCredits, chainCartItems],
+  );
+  // Retain the current items first. Only the remaining budget can fund suggested items.
+  const suggestion = useMemo(
+    () => (canSuggest && shopBudget ? suggestShopCart(shopBudget) : null),
+    [canSuggest, shopBudget],
+  );
 
   // If inventory or pricing moves after acceptance, let the payer change the cart or amount.
   // Keep the amount they offered; automatically charging more would be a different payment.
-  const suggestedCartProblem = (() => {
-    if (!keepTypedAmount || mode !== "pay" || !cart.items.length) return null;
+  const cartBudgetProblem = (() => {
+    if (
+      !keepTypedAmount ||
+      !cart.items.some(
+        (item) =>
+          item.chainId === Number(chainId) && item.hook.toLowerCase() === budgetHook.toLowerCase(),
+      )
+    )
+      return null;
     if (
       !shop?.suggestionsEnabled ||
       shopError ||
-      shop.hook.toLowerCase() !== suggestedCart.hook.toLowerCase() ||
+      shop.hook.toLowerCase() !== budgetHook.toLowerCase() ||
       !shopRouteReady ||
       !selectedShopRoute?.pricePerUnit ||
       knownCredits === undefined ||
@@ -751,11 +780,26 @@ export function V6PayCard() {
   const additionalPayment =
     keepTypedAmount &&
     cartCount > 0 &&
-    !suggestedCartProblem &&
+    !cartBudgetProblem &&
     amount === debouncedAmount &&
     amountRaw > cartTotalInToken
       ? amountRaw - cartTotalInToken
       : 0n;
+
+  // Shop credit the payment on screen newly earns, promised only beside its own settled direct
+  // quote for the cart as it is now. The hook credits the signed-in payer as beneficiary. The
+  // terminal counts an ERC-20's balance change, so only the native token or this chain's USDC by
+  // address is taken to arrive as typed.
+  const canShowEarnedCredits =
+    !!address &&
+    !insufficientBalance &&
+    directOfferQuote &&
+    !cartBudgetProblem &&
+    canonicalTokenSymbol({ chainId, token: selected?.token }) !== null;
+  const earnedCredits = useMemo(
+    () => (canShowEarnedCredits && shopBudget ? earnedShopCredits(shopBudget) : 0n),
+    [canShowEarnedCredits, shopBudget],
+  );
 
   const creditOnlyCheckout = mode === "pay" && cartCount > 0 && cartAmountDue === 0n;
 
@@ -772,7 +816,7 @@ export function V6PayCard() {
     tiersKey,
     memo.trim(),
     slippageBps ?? "",
-    suggestedCartProblem ?? "",
+    cartBudgetProblem ?? "",
     keepTypedAmount ? additionalPayment : "",
     // A notice that arrives or changes after the review opened is reviewed again.
     projectNotice,
@@ -795,7 +839,7 @@ export function V6PayCard() {
     if (phase === "safe-proposed") return;
     if (!selected || amount !== debouncedAmount || amountTooPrecise) return;
     if (amountRaw <= 0n && !creditOnlyCheckout) return;
-    if (!pairVerified || suggestedCartProblem) return;
+    if (!pairVerified || cartBudgetProblem) return;
     if (notStarted || surfaceError || addBalanceViaRouter || insufficientBalance) return;
     if (mode === "pay" && (surface?.pausePay || !previewReady)) return;
     if (cartCount > 0 && (shopRoutesLoading || shopCreditsLoading || !shopMatchesToken)) return;
@@ -815,7 +859,7 @@ export function V6PayCard() {
       if (!pairVerified) {
         throw new Error("Couldn't confirm this chain belongs to this project. Nothing was sent.");
       }
-      if (suggestedCartProblem) throw new Error(suggestedCartProblem);
+      if (cartBudgetProblem) throw new Error(cartBudgetProblem);
       const cartRows = chainCartItems.map((item) => ({
         tierId: Number(item.tierId),
         quantity: item.quantity,
@@ -880,7 +924,7 @@ export function V6PayCard() {
           tokenApprovalComplete: false,
           ...authorization,
           cartRows,
-          ...(keepTypedAmount ? { additionalPayment } : {}),
+          ...(keepTypedAmount && cartCount > 0 ? { additionalPayment } : {}),
           request: {
             address: request.address,
             abi,
@@ -964,7 +1008,7 @@ export function V6PayCard() {
     amountRaw,
     tiers,
     mode,
-    suggestedCartProblem,
+    cartBudgetProblem,
   ]);
 
   // A changed input or route rebuilds the payment for review again.
@@ -1237,7 +1281,7 @@ export function V6PayCard() {
       (!selected ||
         amount !== debouncedAmount ||
         amountTooPrecise ||
-        !!suggestedCartProblem ||
+        !!cartBudgetProblem ||
         addBalanceViaRouter ||
         insufficientBalance ||
         (surface?.pausePay === true && mode === "pay") ||
@@ -1265,6 +1309,7 @@ export function V6PayCard() {
   const showPayReceipt =
     mode === "pay" &&
     (cartCount > 0 ||
+      earnedCredits > 0n ||
       (amountRaw > 0n &&
         !previewError &&
         (previewLoading || (!!preview && preview.beneficiaryTokenCount > 0n))));
@@ -1273,6 +1318,21 @@ export function V6PayCard() {
     amount === debouncedAmount && !previewIsPrevious && !previewError ? preview : undefined;
   const receiptPending = amount !== debouncedAmount || previewLoading || previewIsPrevious;
   const receiptPendingClass = receiptPending ? "opacity-40" : "";
+  // A cart edit changes only the items the hook mints, which can still change the tokens returned.
+  // The last direct quote for this same payment stays on screen as a labelled estimate until the
+  // new one arrives. It never enables Pay, and no review or minimum is built from it.
+  const previousEstimate =
+    amount === debouncedAmount &&
+    previewIsPrevious &&
+    !previewError &&
+    !shopError &&
+    !surfaceError &&
+    !!shop?.suggestionsEnabled &&
+    !!preview &&
+    preview.beneficiaryTokenCount > 0n
+      ? preview
+      : undefined;
+  const receiptShown = receipt ?? previousEstimate;
 
   return (
     <div>
@@ -1288,7 +1348,7 @@ export function V6PayCard() {
                   busy={busy}
                   onSelect={() => {
                     if (mode !== "addbalance") return;
-                    setSuggestedCart(null);
+                    setTypedBudget(null);
                     setMode("pay");
                     setAmount("");
                     setDebouncedAmount("");
@@ -1369,7 +1429,10 @@ export function V6PayCard() {
                 type="text"
                 inputMode="decimal"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  if (mode === "pay") setTypedBudget({ route: cartRoute, hook: budgetHook });
+                }}
                 disabled={busy || tokenIndex === -1}
                 placeholder="0.00"
                 aria-label="Amount"
@@ -1426,11 +1489,9 @@ export function V6PayCard() {
               <ShopCartOffer
                 shop={shop}
                 chainId={chainId}
-                token={selected}
-                items={suggestion.items}
-                remainder={suggestion.remainder}
+                items={suggestion}
                 onAdd={(items) => {
-                  setSuggestedCart({ route: cartRoute, hook: shop.hook });
+                  setTypedBudget({ route: cartRoute, hook: shop.hook });
                   for (const item of items) cart.add(item, "at-least");
                 }}
               />
@@ -1440,18 +1501,20 @@ export function V6PayCard() {
             {showPayReceipt ? (
               <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2.5">
                 <p className="text-sm text-zinc-500">
-                  {cartCount > 0 && !receipt?.beneficiaryTokenCount
-                    ? "You get"
-                    : "You get at least"}
+                  {previousEstimate
+                    ? "Previous estimate, updating"
+                    : (cartCount > 0 || earnedCredits > 0n) && !receipt?.beneficiaryTokenCount
+                      ? "You get"
+                      : "You get at least"}
                 </p>
-                {receipt && receipt.beneficiaryTokenCount > 0n ? (
+                {receiptShown && receiptShown.beneficiaryTokenCount > 0n ? (
                   <p
-                    title={`${formatUnits(receipt.minReturned, 18)} ${projectTokenLabel}`}
+                    title={`${formatUnits(receiptShown.minReturned, 18)} ${projectTokenLabel}`}
                     aria-live="polite"
                     aria-busy={receiptPending}
                     className={`text-xl font-semibold text-zinc-900 transition-opacity ${receiptPendingClass}`}
                   >
-                    {formatPayMinimum(receipt.minReturned)} {projectTokenLabel}
+                    {formatPayMinimum(receiptShown.minReturned)} {projectTokenLabel}
                   </p>
                 ) : amountRaw > 0n && receiptPending ? (
                   <Skeleton
@@ -1459,6 +1522,15 @@ export function V6PayCard() {
                     role="status"
                     aria-label="Calculating token return"
                   />
+                ) : null}
+                {earnedCredits > 0n && shop ? (
+                  <p
+                    className={`wrap-anywhere text-zinc-900 ${
+                      receipt?.beneficiaryTokenCount ? "text-sm" : "text-xl font-semibold"
+                    }`}
+                  >
+                    {`${formatUnits(earnedCredits, shop.pricingDecimals)} ${shop.pricingSymbol} of shop credits`}
+                  </p>
                 ) : null}
 
                 {cartCount > 0 && shop ? (
@@ -1564,13 +1636,6 @@ export function V6PayCard() {
                           </span>
                         </div>
                       ) : null}
-                      {additionalPayment > 0n && selected ? (
-                        <div className="text-zinc-600">
-                          Additional project payment:{" "}
-                          {formatUnits(additionalPayment, selected.decimals)} {selected.symbol}
-                          <p className="text-xs">{SHOP_CREDIT_NOTE}</p>
-                        </div>
-                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -1581,9 +1646,9 @@ export function V6PayCard() {
               </p>
             ) : null}
 
-            {suggestedCartProblem ? (
+            {cartBudgetProblem ? (
               <p role="status" className="w-full bg-zinc-100 px-4 py-2 text-xs text-red-600">
-                {suggestedCartProblem}
+                {cartBudgetProblem}
               </p>
             ) : null}
 

@@ -1,4 +1,5 @@
 import { V6PayCard } from "@/app/[slug]/components/v6/pay/V6PayCard";
+import { USDC_ADDRESSES } from "@bananapus/nana-sdk-core";
 import {
   build721PayMetadata,
   PAY_QUOTE_FAILED_MESSAGE,
@@ -31,11 +32,18 @@ const mocks = vi.hoisted(() => ({
   routeError: null as Error | null,
   terminal: "0x3333333333333333333333333333333333333333",
   minReturned: 99n * 10n ** 19n,
+  /** Project tokens every quote issues the beneficiary. */
+  beneficiaryTokens: 10n ** 21n,
   reservedTokens: 0n,
   quoteFailed: false,
   failingCartTierCount: 0,
   routeCalls: 0,
   routeGate: null as Promise<void> | null,
+  /** Item checkout quotes: how many were asked for, what holds them, and their own outcome. */
+  itemQuoteCalls: 0,
+  itemQuoteGate: null as Promise<void> | null,
+  itemQuoteFailed: false,
+  credits: 0n,
   shop: undefined as unknown,
   /** The live inventory read failed, though the last inventory is still held. */
   shopError: false,
@@ -45,6 +53,9 @@ const mocks = vi.hoisted(() => ({
   payPaused: false,
   cart: [] as unknown[],
   erc20: false,
+  /** The ERC-20 paid with when `erc20` is set: its address, and the ticker it claims. */
+  erc20Token: "0x7777777777777777777777777777777777777777" as string,
+  erc20Symbol: "TKN",
   /** A Safe app is connected: a batch run is one proposal. */
   safeBatch: false,
   /** How the run of a sent hash ends, as core's would. */
@@ -111,12 +122,15 @@ vi.mock("@bananapus/nana-sdk-core/v6", async (importOriginal) => {
     ...sdk,
     resolvePaymentTerminal: async () => ({ address: mocks.terminal, isRouter: false }),
     prepareUserPay: async (_client: unknown, args: { tiers?: UserPayTiers }) => {
+      mocks.itemQuoteCalls += 1;
+      if (mocks.itemQuoteGate) await mocks.itemQuoteGate;
       if (args.tiers?.tierIdsToMint.length === mocks.failingCartTierCount)
         throw new Error("Item quote unavailable");
       return {
-        preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: 0n },
+        preview: { beneficiaryTokenCount: mocks.beneficiaryTokens, reservedTokenCount: 0n },
         metadata: args.tiers ? sdk.build721PayMetadata(args.tiers) : "0x",
         minReturnedTokens: mocks.minReturned,
+        quoteFailed: mocks.itemQuoteFailed,
       };
     },
   };
@@ -206,7 +220,10 @@ vi.mock("@/lib/paymentTerminal", () => ({
       quoteFailed: mocks.quoteFailed,
       address: mocks.terminal,
       type: mocks.routeType,
-      preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: mocks.reservedTokens },
+      preview: {
+        beneficiaryTokenCount: mocks.beneficiaryTokens,
+        reservedTokenCount: mocks.reservedTokens,
+      },
       metadata: "0x5150",
       minReturnedTokens: mocks.minReturned,
     };
@@ -227,11 +244,11 @@ vi.mock("@/app/[slug]/components/v6/ShopCartContext", () => ({
 vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/[slug]/components/v6/pay/usePayShop")>()),
   usePayShop: () => ({ data: mocks.shop, isError: mocks.shopError }),
-  usePayShopCredits: () => ({ data: 0n, isLoading: false }),
+  usePayShopCredits: () => ({ data: mocks.credits, isLoading: false }),
   usePayShopRoutes: () => ({
     data: mocks.shop
       ? {
-          [`${mocks.erc20 ? TKN.toLowerCase() : "0x000000000000000000000000000000000000eeee"}:false`]:
+          [`${mocks.erc20 ? mocks.erc20Token.toLowerCase() : "0x000000000000000000000000000000000000eeee"}:false`]:
             {
               supported: mocks.shopRouteSupported,
               pricePerUnit: 10n ** 18n,
@@ -251,8 +268,14 @@ vi.mock("@/app/[slug]/components/v6/pay/usePaySurface", () => {
     terminals: ["0x3333333333333333333333333333333333333333"],
   });
   const eth = surfaceOf("0x000000000000000000000000000000000000EEEe", "ETH");
-  const tkn = surfaceOf("0x7777777777777777777777777777777777777777", "TKN");
-  return { usePaySurface: () => ({ data: mocks.erc20 ? tkn : eth, isError: false }) };
+  // One stable surface per ERC-20 identity, as a settled query returns.
+  const erc20 = new Map<string, ReturnType<typeof surfaceOf>>();
+  const erc20Surface = () => {
+    const key = `${mocks.erc20Token}:${mocks.erc20Symbol}`;
+    if (!erc20.has(key)) erc20.set(key, surfaceOf(mocks.erc20Token, mocks.erc20Symbol));
+    return erc20.get(key)!;
+  };
+  return { usePaySurface: () => ({ data: mocks.erc20 ? erc20Surface() : eth, isError: false }) };
 });
 vi.mock("@/app/[slug]/components/v6/pay/V6PayShopStrip", () => ({ V6PayShopStrip: () => null }));
 
@@ -268,11 +291,16 @@ beforeEach(() => {
   mocks.routeError = null;
   mocks.terminal = "0x3333333333333333333333333333333333333333";
   mocks.minReturned = 99n * 10n ** 19n;
+  mocks.beneficiaryTokens = 10n ** 21n;
   mocks.reservedTokens = 0n;
   mocks.quoteFailed = false;
   mocks.failingCartTierCount = 0;
   mocks.routeCalls = 0;
   mocks.routeGate = null;
+  mocks.itemQuoteCalls = 0;
+  mocks.itemQuoteGate = null;
+  mocks.itemQuoteFailed = false;
+  mocks.credits = 0n;
   mocks.shop = undefined;
   mocks.shopError = false;
   mocks.cartHook.mockReset().mockImplementation(() => ({
@@ -285,6 +313,8 @@ beforeEach(() => {
   mocks.payPaused = false;
   mocks.cart = [];
   mocks.erc20 = false;
+  mocks.erc20Token = TKN;
+  mocks.erc20Symbol = "TKN";
   mocks.verifiedPairs = [{ peerChainId: 1, projectId: 7n }];
   mocks.suckersVerified = true;
   mocks.end = () => undefined;
@@ -320,7 +350,8 @@ describe("shop suggestions for a typed payment", () => {
       },
     ],
   };
-  const HEADING = "Paying could get you";
+  const HEADING = "Paying could also get you";
+  const ESTIMATE = "Previous estimate, updating";
   const pressed = (name: string) => screen.findByRole("button", { name }, { timeout: 3_000 });
   const offered = (name: string) => screen.queryByRole("button", { name });
   const tiersOf = (...tierIdsToMint: bigint[]) =>
@@ -339,25 +370,66 @@ describe("shop suggestions for a typed payment", () => {
   const expectArtFrame = (frame: Element) =>
     expect(frame).toHaveClass("size-14", "sm:size-16", "shrink-0", "border", "border-zinc-200");
 
-  async function renderShop(typed = "1.05") {
+  /** `typed` null leaves the amount alone, as for a cart picked in the Shop before any typing. */
+  async function renderShop(typed: string | null = "1.05") {
     const cart = await vi.importActual<typeof import("@/app/[slug]/components/v6/ShopCartContext")>(
       "@/app/[slug]/components/v6/ShopCartContext",
     );
     mocks.cartHook.mockImplementation(cart.useShopCart);
     const client = queryClient();
+    /** Picks an item the way the Shop does, outside any offer. */
+    const ShopPick = () => {
+      const { add } = cart.useShopCart();
+      return (
+        <>
+          {inventory.tiers.map((tier) => (
+            <button
+              key={tier.id}
+              onClick={() =>
+                add({
+                  tierId: BigInt(tier.id),
+                  quantity: 1,
+                  price: tier.price,
+                  currency: SHOP.pricingCurrency,
+                  hook: SHOP_HOOK,
+                  chainId: 1,
+                })
+              }
+            >
+              Shop pick #{tier.id}
+            </button>
+          ))}
+        </>
+      );
+    };
     const view = render(<V6PayCard />, {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>
           <cart.ShopCartsProvider>
-            <cart.ShopCartProvider scope="project">{children}</cart.ShopCartProvider>
+            <cart.ShopCartProvider scope="project">
+              <ShopPick />
+              {children}
+            </cart.ShopCartProvider>
           </cart.ShopCartsProvider>
         </QueryClientProvider>
       ),
     });
     const amount = screen.getByLabelText("Amount");
-    fireEvent.change(amount, { target: { value: typed } });
+    if (typed !== null) fireEvent.change(amount, { target: { value: typed } });
     return { ...view, amount };
   }
+  /** The receipt answers what is typed and in the cart now, not an amount still being read. */
+  const quoted = () => screen.findByText("You get at least", undefined, { timeout: 3_000 });
+  const typeAmount = (amount: HTMLElement, value: string) =>
+    fireEvent.change(amount, { target: { value } });
+  /** pay(projectId, token, amount, beneficiary, minReturnedTokens, memo, metadata) */
+  const payAndRead = async () => {
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
+    fireEvent.click(pay);
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+    return mocks.write.mock.calls[0]![0] as { value: bigint; args: readonly unknown[] };
+  };
 
   it("adds one offered tier on request, then the rest once, and signs for the full typed payment and exact tiers", async () => {
     const cid = "bafkreihz5xk2crdko5mllpxbfa443m2o6pmzcmbg5b3uvif6ho4x45z674";
@@ -396,7 +468,10 @@ describe("shop suggestions for a typed payment", () => {
     expect(addPrint).toHaveTextContent(/^Add$/);
     const other = () => screen.getByText("1 × Item #2").closest("li")!;
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
-    expect(screen.getByText(/after adding all: 0\.05 ETH/)).toBeVisible();
+    // Nothing is selected yet: the hook keeps the whole payment as new shop credit.
+    expect(screen.getByText("You get at least")).toBeVisible();
+    expect(screen.getByText("1.05 ETH of shop credits")).toBeVisible();
+    expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull();
     fireEvent.click(addPrint);
 
@@ -413,13 +488,14 @@ describe("shop suggestions for a typed payment", () => {
     expect(screen.queryByText("2 × Print")).toBeNull();
     expect(offered("Add Print")).toBeNull();
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
-    // The cart's remainder is its own; the offer's is what adding everything would leave.
-    expect(screen.getByText(/Additional project payment: 0\.25 ETH/)).toBeInTheDocument();
-    expect(screen.getByText(/after adding all: 0\.05 ETH/)).toBeVisible();
+    // The credit is what the selected cart leaves, never what adding the offer would leave.
+    await screen.findByText("0.25 ETH of shop credits");
+    expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
     fireEvent.click(screen.getByRole("button", { name: "Add all" }));
-    await screen.findByText(/Additional project payment: 0\.05 ETH/);
+    await screen.findByText("0.05 ETH of shop credits");
+    expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expect(screen.queryByText(HEADING)).toBeNull();
     expect(offered("Add all")).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
@@ -459,7 +535,7 @@ describe("shop suggestions for a typed payment", () => {
     mocks.shop = inventory;
     const { amount } = await renderShop();
     fireEvent.click(await pressed("Add Item #2"));
-    await screen.findByText(/Additional project payment: 0\.85 ETH/);
+    await screen.findByText("0.85 ETH of shop credits");
     expect(offered("Add Item #1")).toBeVisible();
     expectOnlyTheCartChanged(amount, "1.05");
 
@@ -527,7 +603,7 @@ describe("shop suggestions for a typed payment", () => {
       fireEvent.click(addAll);
       fireEvent.click(addAll);
     });
-    await screen.findByText(/Additional project payment: 0\.05 ETH/);
+    await screen.findByText("0.05 ETH of shop credits");
     expect(screen.queryByText(HEADING)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
@@ -571,9 +647,13 @@ describe("shop suggestions for a typed payment", () => {
     mocks.shop = { ...inventory, preventOverspending: true };
     mocks.failingCartTierCount = 2;
     const { amount } = await renderShop("1");
-    fireEvent.click(await pressed("Add Item #1"));
+    const addFirst = await pressed("Add Item #1");
+    // An exact-payment shop keeps no excess, with or without items.
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    fireEvent.click(addFirst);
     await screen.findByText(/couldn.t check what you will receive/i);
     expect(screen.getByText(/requires an exact payment/)).toBeVisible();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
     const pay = screen.getByRole("button", { name: "Pay" });
     expect(pay).toBeDisabled();
     fireEvent.click(pay);
@@ -583,7 +663,7 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add all" }));
     await waitFor(() => expect(pay).toBeEnabled());
     expect(screen.queryByText(/requires an exact payment/)).toBeNull();
-    expect(screen.queryByText(/Additional project payment/)).toBeNull();
+    expect(screen.queryByText(/of shop credits|Additional project payment/)).toBeNull();
     expectOnlyTheCartChanged(amount, "1");
     fireEvent.click(pay);
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
@@ -600,26 +680,261 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(await pressed("Add Item #1"));
     await screen.findByText(/couldn.t check what you will receive/i);
     expect(offered("Add all")).toBeNull();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
     expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
     expectOnlyTheCartChanged(amount, "1.05");
   });
 
-  it("keeps suggestions out of a cart built by hand, whatever is typed over its total", async () => {
+  it("keeps the typed amount when the first item is picked by hand", async () => {
+    const { amount, rerender } = await renderShop("0.45");
+    // Inventory can finish after the payer has typed but before they select anything.
     mocks.shop = inventory;
-    mocks.cart = cartOf(1);
-    render(
-      <QueryClientProvider client={queryClient()}>
-        <V6PayCard />
-      </QueryClientProvider>,
-    );
-    const amount = screen.getByLabelText("Amount");
+    rerender(<V6PayCard />);
+    await pressed("Add all");
+    fireEvent.click(screen.getByRole("button", { name: "Shop pick #2" }));
+    await pressed("Remove one Item #2");
+    expect(await screen.findByText("1 × Item #2")).toBeVisible();
+    expectOnlyTheCartChanged(amount, "0.45");
+  });
+
+  it("lets a cart built by hand set its own total until the payer types an amount, then offers what the rest covers", async () => {
+    mocks.shop = inventory;
+    const { amount } = await renderShop(null);
+    fireEvent.click(screen.getByRole("button", { name: "Shop pick #2" }));
+    // Nothing typed: the cart owns the amount, follows its quantities, and leaves nothing to offer.
+    await waitFor(() => expect(amount).toHaveValue("0.2"));
+    fireEvent.click(await pressed("Add one Item #2"));
     await waitFor(() => expect(amount).toHaveValue("0.4"));
-    // Enough for the whole offer, and the cart is a part of it, but the payer never took the offer.
-    fireEvent.change(amount, { target: { value: "1.05" } });
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await screen.findByText("990 REV");
+    fireEvent.click(screen.getByRole("button", { name: "Remove one Item #2" }));
+    await waitFor(() => expect(amount).toHaveValue("0.2"));
+    await quoted();
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(offered("Add all")).toBeNull();
+    // The payment equals the cart's cost: no credit is earned.
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+
+    // 0.45 with an empty cart would buy one Item #1. The held Item #2 stays, and the rest buys
+    // one more of it.
+    typeAmount(amount, "0.45");
+    expect(await screen.findByText("1 × Item #2", undefined, { timeout: 3_000 })).toBeVisible();
+    expect(screen.getByText(HEADING)).toBeVisible();
+    expect(offered("Add Item #1")).toBeNull();
+    await screen.findByText("0.25 ETH of shop credits", undefined, { timeout: 3_000 });
+
+    typeAmount(amount, "0.85");
+    expect(await screen.findByText("1 × Item #1", undefined, { timeout: 3_000 })).toBeVisible();
+    expect(screen.getByText("1 × Item #2")).toBeVisible();
+    await screen.findByText("0.65 ETH of shop credits", undefined, { timeout: 3_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Add Item #1" }));
+    await screen.findByText("0.25 ETH of shop credits");
+    expect(offered("Add Item #1")).toBeNull();
+    expect(offered("Add Item #2")).toBeVisible();
+    expectOnlyTheCartChanged(amount, "0.85");
+
+    const call = await payAndRead();
+    expect(reviewed()).toContainEqual(
+      expect.objectContaining({ label: "Additional project payment", value: "0.25 ETH" }),
+    );
+    expect(call.value).toBe(85n * 10n ** 16n);
+    expect(call.args[2]).toBe(call.value);
+    expect(call.args[6]).toBe(tiersOf(2n, 1n));
+  });
+
+  it("offers extras again after an accepted tier is removed and after the amount changes over kept items", async () => {
+    mocks.shop = inventory;
+    const { amount } = await renderShop();
+    fireEvent.click(await pressed("Add all"));
+    await screen.findByText("0.05 ETH of shop credits");
+    expect(screen.queryByText(HEADING)).toBeNull();
+
+    // The removed tier's share of the typed amount is on offer again; the amount is untouched.
+    // Each removal raises the credit by that item's price once the smaller cart is quoted.
+    fireEvent.click(screen.getByRole("button", { name: "Remove one Item #2" }));
+    expect(await screen.findByText("1 × Item #2")).toBeVisible();
+    expect(offered("Add Item #1")).toBeNull();
+    await screen.findByText("0.25 ETH of shop credits");
+    fireEvent.click(screen.getByRole("button", { name: "Remove one Item #1" }));
+    expect(await screen.findByText("1 × Item #1")).toBeVisible();
+    expect(screen.getByText("1 × Item #2")).toBeVisible();
+    await screen.findByText("0.65 ETH of shop credits");
+    expectOnlyTheCartChanged(amount, "1.05");
+
+    // A larger payment keeps the one held, then spends what is left on the stock that remains.
+    typeAmount(amount, "2");
+    expect(await screen.findByText("5 × Item #2", undefined, { timeout: 3_000 })).toBeVisible();
+    expect(screen.getByText("1 × Item #1")).toBeVisible();
+    const addAll = screen.getByRole("button", { name: "Add all" });
+    act(() => {
+      fireEvent.click(addAll);
+      fireEvent.click(addAll);
+    });
+    await screen.findByText("0.2 ETH of shop credits");
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expectOnlyTheCartChanged(amount, "2");
+
+    const call = await payAndRead();
+    expect(reviewed()).toContainEqual(
+      expect.objectContaining({ label: "Additional project payment", value: "0.2 ETH" }),
+    );
+    expect(call.value).toBe(2n * 10n ** 18n);
+    expect(call.args[2]).toBe(call.value);
+    // Each tier holds its offered total once, however often the offer was pressed.
+    expect(call.args[6]).toBe(tiersOf(1n, 1n, 2n, 2n, 2n, 2n, 2n));
+  });
+
+  it("counts shop credit toward kept items and extras, and stops a payment the credit cannot stretch", async () => {
+    mocks.shop = inventory;
+    mocks.credits = 2n * 10n ** 17n;
+    const { amount } = await renderShop("0.85");
+    // 0.85 and 0.2 of credit cover both of Item #1 and one Item #2.
+    const addFirst = await pressed("Add Item #1");
+    // The 0.2 already held is not new: only the payment itself is.
+    expect(screen.getByText("0.85 ETH of shop credits")).toBeVisible();
+    fireEvent.click(addFirst);
+    // 0.85 fresh against the cart's full 0.8, not against the 0.6 left after the credit applied.
+    await screen.findByText("0.05 ETH of shop credits");
+    expect(screen.queryByText("0.25 ETH of shop credits")).toBeNull();
+    expect(screen.getByText("Shop credit applied")).toBeVisible();
+    expect(screen.getByText("1 × Item #2")).toBeVisible();
+
+    // 0.5 and the credit fall short of the 0.8 in the cart: nothing more, and nothing to pay.
+    typeAmount(amount, "0.5");
+    await screen.findByText(/cost more than the payment amount/, undefined, { timeout: 3_000 });
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
+
+    // 0.6 and the credit pay for the cart exactly.
+    typeAmount(amount, "0.6");
+    const call = await payAndRead();
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(screen.queryByText(/of shop credits|Additional project payment/)).toBeNull();
+    expect(call.value).toBe(6n * 10n ** 17n);
+    expect(call.args[6]).toBe(tiersOf(1n, 1n));
+  });
+
+  it("offers an exact-payment shop's kept cart only extras that land on the exact total", async () => {
+    mocks.shop = { ...inventory, preventOverspending: true };
+    const { amount } = await renderShop("1");
+    fireEvent.click(await pressed("Add all"));
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove one Item #2" }));
+    await screen.findByText(/requires an exact payment/);
+    expect(offered("Add Item #2")).toBeVisible();
+    expect(pay).toBeDisabled();
+
+    // 0.1 over the kept items buys nothing, so no extras could make 0.9 exact.
+    typeAmount(amount, "0.9");
+    await quoted();
+    expect(screen.getByText(/requires an exact payment/)).toBeVisible();
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(pay).toBeDisabled();
+
+    typeAmount(amount, "0.8");
+    const call = await payAndRead();
+    expect(screen.queryByText(/requires an exact payment/)).toBeNull();
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(call.value).toBe(8n * 10n ** 17n);
+    expect(call.args[6]).toBe(tiersOf(1n, 1n));
+  });
+
+  it("keeps the last quote as a labelled estimate while a changed cart is quoted, and signs only the fresh minimum", async () => {
+    mocks.shop = inventory;
+    const { amount } = await renderShop();
+    const add = await pressed("Add Item #1");
+    expect(screen.getByText("You get at least")).toBeVisible();
+    expect(screen.getByText("990 REV")).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByText("1.05 ETH of shop credits")).toBeVisible();
+
+    // The cart's own quote is held: the hook can change what the same payment returns.
+    const cartQuote = deferred<void>();
+    mocks.itemQuoteGate = cartQuote.promise;
+    fireEvent.click(add);
+    await waitFor(() => expect(mocks.itemQuoteCalls).toBeGreaterThan(0));
+    expect(screen.getByText(ESTIMATE)).toBeVisible();
+    expect(screen.getByText("990 REV")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("You get at least")).toBeNull();
+    // An estimate promises no credit: neither the empty cart's nor the changed cart's.
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByRole("status", { name: "Calculating token return" })).toBeNull();
+    const pay = screen.getByRole("button", { name: "Pay" });
+    expect(pay).toBeDisabled();
+    fireEvent.click(pay);
+    expectOnlyTheCartChanged(amount, "1.05");
+
+    mocks.minReturned = 5n * 10n ** 20n;
+    cartQuote.resolve();
+    expect(await screen.findByText("500 REV")).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByText("You get at least")).toBeVisible();
+    expect(screen.getByText("0.25 ETH of shop credits")).toBeVisible();
+    expect(screen.queryByText(ESTIMATE)).toBeNull();
+    expect(screen.queryByText("990 REV")).toBeNull();
+
+    // Another amount is another payment: its last quote is no estimate for it.
+    const amountQuote = deferred<void>();
+    mocks.itemQuoteGate = amountQuote.promise;
+    const asked = mocks.itemQuoteCalls;
+    typeAmount(amount, "1.1");
+    await waitFor(() => expect(mocks.itemQuoteCalls).toBeGreaterThan(asked), { timeout: 3_000 });
+    expect(screen.queryByText(ESTIMATE)).toBeNull();
+    expect(screen.queryByText("You get at least")).toBeNull();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText("500 REV")).toBeNull();
+    expect(screen.getByRole("status", { name: "Calculating token return" })).toBeInTheDocument();
+    expect(pay).toBeDisabled();
+
+    mocks.minReturned = 6n * 10n ** 20n;
+    amountQuote.resolve();
+    await screen.findByText("600 REV");
+    const call = await payAndRead();
+    expect(call.value).toBe(11n * 10n ** 17n);
+    expect(call.args[2]).toBe(call.value);
+    expect(call.args[4]).toBe(6n * 10n ** 20n);
+    expect(call.args[6]).toBe(tiersOf(1n, 1n));
+  });
+
+  it("drops the estimate when the changed cart's quote fails", async () => {
+    mocks.shop = inventory;
+    mocks.failingCartTierCount = 3;
+    const { amount } = await renderShop();
+    fireEvent.click(await pressed("Add Item #1"));
+    const pay = screen.getByRole("button", { name: "Pay" });
+    await waitFor(() => expect(pay).toBeEnabled());
+
+    const cartQuote = deferred<void>();
+    mocks.itemQuoteGate = cartQuote.promise;
+    fireEvent.click(screen.getByRole("button", { name: "Add Item #2" }));
+    expect(await screen.findByText(ESTIMATE)).toBeVisible();
+    expect(screen.getByText("990 REV")).toBeVisible();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    cartQuote.resolve();
+    await screen.findByText(/couldn.t check what you will receive/i);
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(ESTIMATE)).toBeNull();
+    expect(screen.queryByText("You get at least")).toBeNull();
+    expect(screen.queryByText("990 REV")).toBeNull();
+    expect(pay).toBeDisabled();
+    expectOnlyTheCartChanged(amount, "1.05");
+  });
+
+  it("shows no estimate from a quote that failed to price the payment", async () => {
+    mocks.shop = inventory;
+    mocks.itemQuoteFailed = true;
+    await renderShop();
+    fireEvent.click(await pressed("Add Item #1"));
+    await screen.findByText(PAY_QUOTE_FAILED_MESSAGE, { exact: false }, { timeout: 3_000 });
+    // A quote that could not price the payment is no evidence of what the hook will keep.
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+
+    mocks.itemQuoteGate = new Promise(() => {});
+    const asked = mocks.itemQuoteCalls;
+    fireEvent.click(screen.getByRole("button", { name: "Remove one Item #1" }));
+    await waitFor(() => expect(mocks.itemQuoteCalls).toBeGreaterThan(asked));
+    expect(screen.queryByText(ESTIMATE)).toBeNull();
+    expect(screen.queryByText("990 REV")).toBeNull();
+    expect(screen.getByRole("status", { name: "Calculating token return" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
   });
 
   it("preserves the typed payment when a selected item gets more expensive and when the last item is removed", async () => {
@@ -664,8 +979,52 @@ describe("shop suggestions for a typed payment", () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
+  it("shows credits alone under You get when the payment issues no tokens, to the last unit, and signs the full amount", async () => {
+    mocks.shop = inventory;
+    mocks.beneficiaryTokens = 0n;
+    mocks.minReturned = 0n;
+    const typed = "0.200000000000000001";
+    const { amount } = await renderShop(typed);
+    // No rounding up to another amount or down to none.
+    expect(
+      await screen.findByText(`${typed} ETH of shop credits`, undefined, { timeout: 3_000 }),
+    ).toBeVisible();
+    expect(screen.getByText("You get")).toBeVisible();
+    expect(screen.queryByText("You get at least")).toBeNull();
+    expect(screen.queryByText(/REV$/)).toBeNull();
+
+    fireEvent.click(await pressed("Add Item #2"));
+    await screen.findByText("0.000000000000000001 ETH of shop credits");
+    expect(screen.getByText("You get")).toBeVisible();
+    expectOnlyTheCartChanged(amount, typed);
+
+    const call = await payAndRead();
+    expect(call.value).toBe(2n * 10n ** 17n + 1n);
+    expect(call.args[2]).toBe(call.value);
+    expect(call.args[4]).toBe(0n);
+    expect(call.args[6]).toBe(tiersOf(2n));
+  });
+
+  it("promises credits for this chain's USDC by address, and none for a token that only carries the ticker", async () => {
+    mocks.shop = { ...inventory, pricingSymbol: "USDC" };
+    mocks.erc20 = true;
+    mocks.erc20Symbol = "USDC";
+    // The terminal credits what an arbitrary ERC-20 actually delivers, which can be less than typed.
+    const impostor = await renderShop();
+    await screen.findByText(HEADING);
+    expect(screen.getByText("990 REV")).toBeVisible();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    impostor.unmount();
+    window.localStorage.clear();
+
+    mocks.erc20Token = USDC_ADDRESSES[1];
+    mocks.balances = new Map([[mocks.erc20Token, 10n ** 20n]]);
+    await renderShop();
+    expect(await screen.findByText("1.05 USDC of shop credits")).toBeVisible();
+  });
+
   it.each(["disabled", "unknown", "unsupported currency", "router", "paused"] as const)(
-    "withholds suggestions when checkout is %s",
+    "withholds suggestions and credits when checkout is %s",
     async (condition) => {
       mocks.shop =
         condition === "disabled"
@@ -680,6 +1039,7 @@ describe("shop suggestions for a typed payment", () => {
       await screen.findByText("990 REV");
       expect(screen.queryByText(HEADING)).toBeNull();
       expect(offered("Add all")).toBeNull();
+      expect(screen.queryByText(/of shop credits/)).toBeNull();
     },
   );
 });

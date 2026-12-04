@@ -2345,3 +2345,23 @@ The selected and suggested item renderers share one responsive frame style. Chro
 ### Review
 
 The two rows use the same subtitle and Shop formatter. Tests cover an ETH payment for two discounted items priced in USDC, a single-item price, discount changes, a removed tier and failed inventory reads. All 85 focused tests, TypeScript, targeted ESLint and whitespace checks passed. Chromium verified the 12px muted subtitle sits below the 14px title with room for the controls at 280, 375, 640 and 1024px.
+
+## Suggestions after cart and payment edits
+
+## Plan refinement
+
+- **Objective:** Keep hand-picked or retained cart items, suggest additional items the entered amount can cover, and introduce them with “Paying could also get you”. Smooth cart-only receipt updates while accurately labelling anything awaiting a fresh quote. Replace the additional-payment and credit explanation in the pay card with the positive new shop credits the current payment actually earns, including before any item is selected.
+- **System fit:** The live tiers, verified route, credits and supply own affordability. The payer's explicit amount edit owns the budget. Only an exact current-cart preview or fresh preparation can authorize payment and populate review. A display hint can never supply a signed minimum or transaction metadata.
+- **Reuse and simplicity:** Extend the existing planner to reserve held quantities, eligible credits, fresh payment, public stock and slots before choosing additional items. Preserve idempotent Add targets and the automatic due for a cart with no explicitly typed amount.
+- **Evidence and unknowns:** The current planner requires held tiers to be a subset of a greedy empty-cart plan, so edited budgets can suppress affordable suggestions. Cart edits change the hook metadata and may change the quote or route. Retain a previous displayed amount only as explicitly provisional and only for otherwise identical verified quote inputs.
+- **Verification:** Assert credit gain from the direct payment to the verified active tier hook uses max(0, normalized fresh funds minus all selected unit prices), including no selections. Suppress on stale or failed quotes and exact-only collections. Keep the original typed payment in final review. Reproduce add, remove, edit amount and manual basket scenarios, including a cheaper kept item displaced by an otherwise better full-budget pick. Check stock, credits, exact-only restrictions, mismatched routes, 99 combined slots and repeated acceptance. Defer a changed-cart quote, prove Pay is blocked until refreshed, then verify the final exact signed metadata and minimum, with no stale hints on unrelated inputs.
+- **Resource budget:** Use Claude Fable on the existing planner and pay-card tests, review independently, and run focused and hosted verification before merge.
+- [x] Verify the reported flows, checkout protection and receipt.
+
+### Review
+
+A payment of 0.8 with a retained 0.2 item now offers a 0.4 item and one more 0.2 item. The same regression failed on main. An untouched cart sets its own amount, and an explicitly typed payment survives selecting, editing and removing items. An exact-only shop still blocks Pay if the retained cart is incomplete. A cart-only quote update can show the last matching direct quote as an explicitly labelled estimate while Pay waits for the fresh minimum and metadata.
+
+The receipt shows the positive net increase in the beneficiary's shop credits for their current selection, including the whole normalized payment when no items are selected. The active hook, checkout quote, paid currency and beneficiary must be verified. Only native tokens and the chain's canonical USDC currently provide reliable evidence of the amount received on a direct route.
+
+All 100 focused tests passed, alongside an independent 700-case inventory and credit calculation comparison. Chromium verified before- and after-selection receipts at 280, 375, 640 and 1024px. TypeScript, ESLint, source checks, dead-code checks and whitespace checks passed.
