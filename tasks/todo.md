@@ -2482,3 +2482,23 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - Compared the released cards and fresh renders at 320 and 400 pixels. The homepage uses the existing hovercar, Revnet wordmark and platform one-liner. The project card enlarges the project art and name and makes space for the purpose and one positive indexed fact.
 - The fixture exercised 12 art/fact combinations including positive counts, treasury-only, zero, unknown, missing art, long unbroken text and a fallback project name. An alias and its numeric route identify the same PNG. The homepage generator reproduces the approved 1200 by 630 PNG byte for byte.
 - The artwork loader reports a local fallback for unreadable inputs and caps streamed bytes, decoded pixels, time and allowed destinations. Release verification checks the reviewed PR's CI, deployed revision, crawler metadata and the served images.
+
+# Center the homepage wordmark and refine project share cards
+
+## Plan refinement
+- **Objective:** Center the homepage wordmark on its actual painted pixels. On projects use a light warm surface, dark text, clear Revnet branding and legible project volume and owners when the indexer supplies them.
+- **System fit:** Reuse the home poster generator. The project endpoint owns bounded artwork and optional metrics. The group owns indexed payment volume in USD. Owners are distinct wallets with a positive token balance across the verified project deployments.
+- **Reuse and simplicity:** Use the existing card renderer, volume formatting, indexer operation, project reference filter and participant count rule. Normal navigation computes only a versioned URL. Fetch holder rows only on an actual image request, with a hard bound.
+- **Evidence and unknowns:** A group payment count, treasury, contributor count or a sum of chain holder counts does not measure the requested figures. A partial owner page can prove a lower bound. Media/metric unavailability must still yield an identifiable project card.
+- **Verification:** Inspect the generated logo's visible center at 1200 and 320 pixels, verify unchanged car and copy, and compare actual card PNGs showing Banny, long names, available, zero, missing and partial metrics. Verify OG/Twitter URLs for a new static file and design version. Run regressions, CI and public crawler checks after visual review.
+- **Resource budget:** One checkout and reviewed change, the existing typefaces, graphics and indexed reads. Keep holder queries fixed in size and off the normal page navigation path.
+
+- [x] Implement home centering, project branding, safe metrics and refreshed URLs.
+- [x] Measure the generated pixels and exercise visual/metric edge cases.
+- [x] Review before pushing, merge after green CI, verify the public PNGs.
+
+## Review
+
+- The homepage wordmark paints with 172px margins at full size and 46px at feed size. Pixel comparison showed the car and text retained their original positions and contents.
+- Fourteen actual project PNGs covered both metrics, true zero, missing data, lower bounds, long names, failed images and extreme volume. At 320px the widest footer preserves 25px between the Revnet signature and metrics, and 18px at the right.
+- Banny's four indexed V6 deployments supplied $0 payment volume and 154 positive-balance participant rows for 129 distinct wallet addresses. Only an image fetch reads the bounded holder page. Public release verification checks the asset hash, crawler metadata and production metrics after CI.

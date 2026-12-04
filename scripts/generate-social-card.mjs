@@ -9,6 +9,9 @@ import { REVNET_SOCIAL_IMAGE } from "../src/lib/social-image.ts";
 const { width, height, url } = REVNET_SOCIAL_IMAGE;
 const ink = "#15281D";
 const mint = "#E1F7EA";
+// The wordmark's paint reaches both edges of its 940 unit box to within 0.15 units,
+// so centering the box centers the letters.
+const wordmarkWidth = 857;
 const image = (bytes, mime, style) =>
   createElement("img", { src: `data:image/${mime};base64,${bytes.toString("base64")}`, style });
 
@@ -40,8 +43,8 @@ const card = new ImageResponse(
     image(wordmark, "svg+xml", {
       position: "absolute",
       top: 310,
-      left: 74,
-      width: 857,
+      left: Math.floor((width - wordmarkWidth) / 2),
+      width: wordmarkWidth,
       height: 80,
     }),
     createElement(

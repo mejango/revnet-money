@@ -114,3 +114,5 @@
 ## Social share cards
 
 - Judge titles, project art and fact text at a real 320px feed width. Give the project name and purpose more space when the available stats are zero or unknown. Preserve token units and omit a fact that cannot fit legibly.
+
+- When centering a share-card wordmark, measure the painted outer edges at feed and full size. Match the requested brand placement on project cards while giving the project name and art visual priority.
