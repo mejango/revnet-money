@@ -1,12 +1,10 @@
 "use client";
 
 import { ImageWithFallback } from "@/components/IpfsImage";
-import type { V6PayTokenOption } from "@/lib/v6/pay";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
-import { formatUnits } from "viem";
 import { formatShopAmount, tierDisplayName, useTierMedia } from "../shop/shopLib";
 import type { ShopCartItem } from "../ShopCartContext";
-import { SHOP_CREDIT_NOTE, type remainingShopOffer } from "./shopCartSuggestion";
+import type { suggestShopCart } from "./shopCartSuggestion";
 import type { V6PayShop } from "./usePayShop";
 
 /** A pay-card item's artwork frame: 56px square, 64px from 640px, bordered even when empty. */
@@ -35,18 +33,13 @@ export function ShopUnitPrice({
 export function ShopCartOffer({
   shop,
   chainId,
-  token,
   items: offered,
-  remainder,
   onAdd,
 }: {
   shop: V6PayShop;
   chainId: JBChainId;
-  token: V6PayTokenOption;
   /** The offered rows the cart does not hold yet. */
-  items: NonNullable<ReturnType<typeof remainingShopOffer>>;
-  /** What the typed payment leaves once every offered item is in the cart. */
-  remainder: bigint;
+  items: NonNullable<ReturnType<typeof suggestShopCart>>;
   /** Each item's quantity is the offer's whole quantity for its tier, to set in the cart. */
   onAdd: (items: ShopCartItem[]) => void;
 }) {
@@ -101,14 +94,8 @@ export function ShopCartOffer({
   });
   return (
     <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-sm text-zinc-700">
-      <p className="font-medium">Paying could get you</p>
+      <p className="font-medium">Paying could also get you</p>
       <ul className="mt-1 space-y-1">{rows}</ul>
-      {remainder > 0n && (
-        <p className="mt-1 text-xs text-zinc-600">
-          Additional project payment after adding all: {formatUnits(remainder, token.decimals)}{" "}
-          {token.symbol}. {SHOP_CREDIT_NOTE}
-        </p>
-      )}
       <div className="flex justify-end">
         <button type="button" onClick={() => onAdd(offered.map(cartItem))} className={ADD_CLASS}>
           Add all
