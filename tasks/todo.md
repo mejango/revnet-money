@@ -2263,3 +2263,19 @@ Base tier 5 resolves to its original Work Station CID through the shared gateway
 ### Review
 
 All 17 focused media and Overview tests passed. They verify retry uses the same URL and does not add the item to the cart. An item without artwork keeps its tier placeholder.
+
+## Taller Overview Shop previews
+
+## Plan refinement
+
+- **Objective:** Increase the Overview shop artwork to a 128 px card on mobile and 144 px from the 640 px breakpoint.
+- **System fit:** The horizontal Overview preview owns its card width and square media frame. Checkout prices and quantity controls stay in each card.
+- **Reuse and simplicity:** Set the two widths with existing responsive Tailwind utilities.
+- **Evidence and unknowns:** The current 96 px card is fixed at every width. The full Shop uses a separate grid.
+- **Verification:** Measure the actual preview card artwork, horizontal scrolling and controls in Chromium at mobile and desktop widths, run the existing Overview suite and review CI before merging.
+- **Resource budget:** Change only the preview width and reuse the installed lockfile-matched toolchain.
+- [x] Verify the responsive preview cards and selection controls.
+
+### Review
+
+Chromium measured 128 px cards at 375 px and 639 px viewports, and 144 px cards at 640 px and 1440 px viewports. The square artwork measures 126 px and 142 px inside the borders. Selection, quantity changes and horizontal scrolling worked at all four widths. All three Overview integration tests, targeted ESLint and the patch whitespace check passed.
