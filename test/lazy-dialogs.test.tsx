@@ -27,10 +27,6 @@ vi.mock("@/app/[slug]/about/components/EditMetadataDialog", () => {
 vi.mock("@/app/[slug]/components/v6/pay/usePayShop", () => ({
   usePayShopCredits: () => ({ data: undefined }),
 }));
-vi.mock("@/app/[slug]/components/v6/shop/shopLib", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useTierCart: () => ({ count: 0, total: 0n, quantityOf: () => 0, setTierQuantity: () => {} }),
-}));
 vi.mock("@/app/[slug]/components/v6/shop/TierMediaPreview", () => ({
   TierMediaPreview: () => null,
 }));
@@ -49,13 +45,30 @@ vi.mock("@/app/[slug]/components/v6/shop/TierDetailModal", () => {
 });
 
 import { DescriptionSection } from "@/app/[slug]/about/components/DescriptionSection";
+import {
+  ShopCartProvider,
+  ShopCartsProvider,
+  useShopCart,
+} from "@/app/[slug]/components/v6/ShopCartContext";
 import { InventorySection } from "@/app/[slug]/components/v6/shop/InventorySection";
 
 function withQueries(children: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
-      {children}
+      <ShopCartsProvider>
+        <ShopCartProvider scope="group">{children}</ShopCartProvider>
+      </ShopCartsProvider>
     </QueryClientProvider>
+  );
+}
+
+/** What the Pay card reads: the shared cart, as "tier x quantity". */
+function SharedCart() {
+  const { items } = useShopCart();
+  return (
+    <output aria-label="Shared cart">
+      {items.map((item) => `${item.tierId}x${item.quantity}`).join(",")}
+    </output>
   );
 }
 
@@ -126,5 +139,27 @@ describe("lazily loaded dialogs", () => {
     expect(await screen.findByRole("dialog", { name: "Item details" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("puts a selected tile in the shared cart without a checkout banner", () => {
+    render(
+      withQueries(
+        <>
+          <InventorySection
+            shop={shop}
+            chainId={1}
+            projectId={1n}
+            projects={[]}
+            mediaById={undefined}
+          />
+          <SharedCart />
+        </>,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByLabelText("Shared cart")).toHaveTextContent("1x1");
+    fireEvent.click(screen.getByRole("button", { name: /^Add one/u }));
+    expect(screen.getByLabelText("Shared cart")).toHaveTextContent("1x2");
+    expect(screen.queryByText(/Check out/u)).toBeNull();
   });
 });

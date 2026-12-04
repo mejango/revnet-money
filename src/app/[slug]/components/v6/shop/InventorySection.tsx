@@ -59,8 +59,8 @@ const SHOP_CONFIG_ROWS: [keyof ShopConfigFlags, string][] = [
 /**
  * The Inventory subtab (website/ renderShopSection parity): category filter
  * chips, the category-grouped tier grid, the connected wallet's shop credit,
- * the shared-cart summary pointing at the Pay card, and the operator's
- * "+ Add items" entry.
+ * and the operator's "+ Add items" entry. Tiles edit the shared cart; the Pay
+ * card checks it out.
  */
 export function InventorySection({
   shop,
@@ -77,7 +77,6 @@ export function InventorySection({
 }) {
   const { address } = useViewedAccount();
   const publicClient = usePublicClient({ chainId });
-  const { count, total } = useTierCart(shop, chainId);
   const { data: credits } = usePayShopCredits(chainId, shop.hook);
 
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
@@ -220,20 +219,6 @@ export function InventorySection({
             </div>
           </>
         )}
-
-        {count > 0 ? (
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="sticky bottom-0 z-10 mt-4 flex w-full items-center justify-between gap-3 bg-teal-500 px-4 py-3 text-sm font-medium text-melon-950 hover:bg-teal-600"
-          >
-            <span className="truncate">
-              {count} item{count === 1 ? "" : "s"}, {formatShopAmount(total, shop.pricing.decimals)}{" "}
-              {shop.pricing.symbol}
-            </span>
-            <span className="shrink-0 whitespace-nowrap">Check out →</span>
-          </button>
-        ) : null}
       </section>
 
       <section className="bg-melon-50 p-5">

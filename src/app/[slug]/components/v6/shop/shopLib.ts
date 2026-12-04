@@ -698,10 +698,7 @@ export function useTierCart(shop: ShopInventory | null | undefined, chainId: num
     cart.setQuantity(BigInt(tier.id), chainId, quantity);
   };
 
-  const count = shopItems.reduce((total, item) => total + item.quantity, 0);
-  const total = shopItems.reduce((sum, item) => sum + item.price * BigInt(item.quantity), 0n);
-
-  return { quantityOf, setTierQuantity, count, total };
+  return { quantityOf, setTierQuantity };
 }
 
 /**

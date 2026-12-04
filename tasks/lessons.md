@@ -81,7 +81,8 @@
 
 ## 2026-12-04 — Suggested shop items in the pay card
 
-- Introduce optional purchases with “Paying could also get you”. Pair each quantity and name with its thumbnail, give every row its own “Add”, and end the list with “Add all”, including a one-row offer.
+- Introduce optional purchases with “Paying could also get you”. Pair each quantity and name with its thumbnail. Each suggested row has its own “Add”, including one-row offers.
+- Inventory tiles update the same cart shown in the pay card. Keep checkout in the pay card and verify it stays reachable when the layout stacks on mobile.
 - User preference: suggested and selected rows share one artwork frame, 56px square below 640px and 64px from there, with a subtle 1px neutral border that also surrounds the missing or broken-art fallback.
 - Correction: one Add for the whole offer left no way to take a single item. An Add button sets the selected tier to the displayed target quantity so a repeated press cannot duplicate it.
 - Correction: a plan for the whole typed amount offered nothing once the cart held an item that plan would not have picked, so removing a tier or changing the amount over kept items ended the suggestions. Reserve everything the cart holds first (live cost, fresh-only share, eligible credits, stock and the shared 99 slots), then choose extras from what is left. Each offered row names its tier's held plus offered total, so a repeated Add changes nothing. Offer nothing when the amount, stock or slots no longer cover the cart.

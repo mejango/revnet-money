@@ -354,6 +354,16 @@ describe("shop suggestions for a typed payment", () => {
   const ESTIMATE = "Previous estimate, updating";
   const pressed = (name: string) => screen.findByRole("button", { name }, { timeout: 3_000 });
   const offered = (name: string) => screen.queryByRole("button", { name });
+  /** Presses each named row's own Add in turn, twice at once when asked. */
+  const addRows = async (names: string[], twice = false) => {
+    for (const name of names) {
+      const add = await pressed(`Add ${name}`);
+      act(() => {
+        fireEvent.click(add);
+        if (twice) fireEvent.click(add);
+      });
+    }
+  };
   const tiersOf = (...tierIdsToMint: bigint[]) =>
     build721PayMetadata({ metadataIdTarget: SHOP.idTarget, tierIdsToMint });
   const reviewed = () => mocks.runner!.run.mock.calls.at(-1)![0]!.context;
@@ -431,7 +441,7 @@ describe("shop suggestions for a typed payment", () => {
     return mocks.write.mock.calls[0]![0] as { value: bigint; args: readonly unknown[] };
   };
 
-  it("adds one offered tier on request, then the rest once, and signs for the full typed payment and exact tiers", async () => {
+  it("adds each offered tier by its own row, with no bulk action, and signs for the full typed payment and exact tiers", async () => {
     const cid = "bafkreihz5xk2crdko5mllpxbfa443m2o6pmzcmbg5b3uvif6ho4x45z674";
     mocks.shop = {
       ...inventory,
@@ -468,6 +478,8 @@ describe("shop suggestions for a typed payment", () => {
     expect(addPrint).toHaveTextContent(/^Add$/);
     const other = () => screen.getByText("1 × Item #2").closest("li")!;
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
+    // The rows' own Adds are the only way in: nothing adds the whole offer at once.
+    expect(offered("Add all")).toBeNull();
     // Nothing is selected yet: the hook keeps the whole payment as new shop credit.
     expect(screen.getByText("You get at least")).toBeVisible();
     expect(screen.getByText("1.05 ETH of shop credits")).toBeVisible();
@@ -493,11 +505,11 @@ describe("shop suggestions for a typed payment", () => {
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Item #2" }));
     await screen.findByText("0.05 ETH of shop credits");
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(offered("Add all")).toBeNull();
+    expect(offered("Add Item #2")).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
     const pay = screen.getByRole("button", { name: "Pay" });
@@ -510,11 +522,11 @@ describe("shop suggestions for a typed payment", () => {
     );
     expect(call.value).toBe(105n * 10n ** 16n);
     expect(call.args[2]).toBe(call.value);
-    // The first tier's two were added once, not again by Add all.
+    // Each row added its own tier's offered quantity, once.
     expect(call.args[6]).toBe(tiersOf(1n, 1n, 2n));
   });
 
-  it("shows every eligible tier without a disclosure before Add all", async () => {
+  it("shows every eligible tier with its own Add, without a disclosure or a bulk action", async () => {
     mocks.shop = {
       ...inventory,
       tiers: Array.from({ length: 4 }, (_, i) => ({
@@ -526,8 +538,9 @@ describe("shop suggestions for a typed payment", () => {
       })),
     };
     await renderShop();
-    await pressed("Add all");
+    await pressed("Add Item #1");
     for (const id of [1, 2, 3, 4]) expect(offered(`Add Item #${id}`)).toBeVisible();
+    expect(offered("Add all")).toBeNull();
     expect(screen.getByText(HEADING).parentElement?.querySelector("details")).toBeNull();
   });
 
@@ -595,14 +608,10 @@ describe("shop suggestions for a typed payment", () => {
     expect(await selectedRow(2)).toHaveTextContent(/^Item #20\.2 USDC$/);
   });
 
-  it("adds an offer once however often Add all is pressed", async () => {
+  it("adds each row once however often its Add is pressed", async () => {
     mocks.shop = inventory;
     const { amount } = await renderShop();
-    const addAll = await pressed("Add all");
-    act(() => {
-      fireEvent.click(addAll);
-      fireEvent.click(addAll);
-    });
+    await addRows(["Item #1", "Item #2"], true);
     await screen.findByText("0.05 ETH of shop credits");
     expect(screen.queryByText(HEADING)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
@@ -625,7 +634,7 @@ describe("shop suggestions for a typed payment", () => {
     const pay = screen.getByRole("button", { name: "Pay" });
     await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(offered("Add all")).toBeNull();
+    expect(offered("Add Item #2")).toBeNull();
 
     // One of the two is bought by someone else: the cart is held for the payer to change.
     fireEvent.change(amount, { target: { value: "1.05" } });
@@ -638,7 +647,7 @@ describe("shop suggestions for a typed payment", () => {
     rerender(<V6PayCard />);
     await screen.findByText(/no longer available in this quantity/);
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(offered("Add all")).toBeNull();
+    expect(offered("Add Item #2")).toBeNull();
     expect(pay).toBeDisabled();
     expectOnlyTheCartChanged(amount, "1.05");
   });
@@ -660,7 +669,7 @@ describe("shop suggestions for a typed payment", () => {
     expect(offered("Add Item #2")).toBeVisible();
     expectOnlyTheCartChanged(amount, "1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Item #2" }));
     await waitFor(() => expect(pay).toBeEnabled());
     expect(screen.queryByText(/requires an exact payment/)).toBeNull();
     expect(screen.queryByText(/of shop credits|Additional project payment/)).toBeNull();
@@ -679,7 +688,8 @@ describe("shop suggestions for a typed payment", () => {
     const { amount } = await renderShop();
     fireEvent.click(await pressed("Add Item #1"));
     await screen.findByText(/couldn.t check what you will receive/i);
-    expect(offered("Add all")).toBeNull();
+    expect(screen.queryByText(HEADING)).toBeNull();
+    expect(offered("Add Item #2")).toBeNull();
     expect(screen.queryByText(/of shop credits/)).toBeNull();
     expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
     expectOnlyTheCartChanged(amount, "1.05");
@@ -690,7 +700,7 @@ describe("shop suggestions for a typed payment", () => {
     // Inventory can finish after the payer has typed but before they select anything.
     mocks.shop = inventory;
     rerender(<V6PayCard />);
-    await pressed("Add all");
+    await pressed("Add Item #1");
     fireEvent.click(screen.getByRole("button", { name: "Shop pick #2" }));
     await pressed("Remove one Item #2");
     expect(await screen.findByText("1 × Item #2")).toBeVisible();
@@ -742,7 +752,7 @@ describe("shop suggestions for a typed payment", () => {
   it("offers extras again after an accepted tier is removed and after the amount changes over kept items", async () => {
     mocks.shop = inventory;
     const { amount } = await renderShop();
-    fireEvent.click(await pressed("Add all"));
+    await addRows(["Item #1", "Item #2"]);
     await screen.findByText("0.05 ETH of shop credits");
     expect(screen.queryByText(HEADING)).toBeNull();
 
@@ -762,11 +772,7 @@ describe("shop suggestions for a typed payment", () => {
     typeAmount(amount, "2");
     expect(await screen.findByText("5 × Item #2", undefined, { timeout: 3_000 })).toBeVisible();
     expect(screen.getByText("1 × Item #1")).toBeVisible();
-    const addAll = screen.getByRole("button", { name: "Add all" });
-    act(() => {
-      fireEvent.click(addAll);
-      fireEvent.click(addAll);
-    });
+    await addRows(["Item #1", "Item #2"], true);
     await screen.findByText("0.2 ETH of shop credits");
     expect(screen.queryByText(HEADING)).toBeNull();
     expectOnlyTheCartChanged(amount, "2");
@@ -777,7 +783,7 @@ describe("shop suggestions for a typed payment", () => {
     );
     expect(call.value).toBe(2n * 10n ** 18n);
     expect(call.args[2]).toBe(call.value);
-    // Each tier holds its offered total once, however often the offer was pressed.
+    // Each tier holds its offered total once, however often its row was pressed.
     expect(call.args[6]).toBe(tiersOf(1n, 1n, 2n, 2n, 2n, 2n, 2n));
   });
 
@@ -815,7 +821,7 @@ describe("shop suggestions for a typed payment", () => {
   it("offers an exact-payment shop's kept cart only extras that land on the exact total", async () => {
     mocks.shop = { ...inventory, preventOverspending: true };
     const { amount } = await renderShop("1");
-    fireEvent.click(await pressed("Add all"));
+    await addRows(["Item #1", "Item #2"]);
     const pay = screen.getByRole("button", { name: "Pay" });
     await waitFor(() => expect(pay).toBeEnabled());
 
@@ -941,10 +947,11 @@ describe("shop suggestions for a typed payment", () => {
     const one = { ...inventory.tiers[0]!, remaining: 1, availableForPurchase: 1 };
     mocks.shop = { ...inventory, tiers: [one] };
     const { amount, rerender } = await renderShop();
-    // A one-row offer still ends in Add all, beside the row's own Add.
-    const addAll = await pressed("Add all");
+    // A one-row offer has that row's Add and nothing else.
+    const add = await pressed("Add Item #1");
     expect(screen.getAllByRole("button", { name: /^Add Item #/ })).toHaveLength(1);
-    fireEvent.click(addAll);
+    expect(offered("Add all")).toBeNull();
+    fireEvent.click(add);
     const remove = await screen.findByRole("button", { name: /Remove one/ });
     mocks.shop = { ...inventory, tiers: [{ ...one, price: 2n * 10n ** 18n }] };
     rerender(<V6PayCard />);
@@ -1038,7 +1045,7 @@ describe("shop suggestions for a typed payment", () => {
       await renderShop();
       await screen.findByText("990 REV");
       expect(screen.queryByText(HEADING)).toBeNull();
-      expect(offered("Add all")).toBeNull();
+      expect(offered("Add Item #1")).toBeNull();
       expect(screen.queryByText(/of shop credits/)).toBeNull();
     },
   );
