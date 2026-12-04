@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   routeCalls: 0,
   routeGate: null as Promise<void> | null,
   shop: undefined as unknown,
+  /** The live inventory read failed, though the last inventory is still held. */
+  shopError: false,
   cartHook: vi.fn(),
   routeType: "multi" as "multi" | "swap",
   shopRouteSupported: true,
@@ -77,6 +79,7 @@ const SHOP = {
   idTarget: "0x5555555555555555555555555555555555555555" as Address,
   pricingCurrency: 61166,
   pricingDecimals: 18,
+  pricingSymbol: "ETH",
   tiers: [
     {
       id: 1,
@@ -223,7 +226,7 @@ vi.mock("@/app/[slug]/components/v6/ShopCartContext", () => ({
 }));
 vi.mock("@/app/[slug]/components/v6/pay/usePayShop", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/[slug]/components/v6/pay/usePayShop")>()),
-  usePayShop: () => ({ data: mocks.shop }),
+  usePayShop: () => ({ data: mocks.shop, isError: mocks.shopError }),
   usePayShopCredits: () => ({ data: 0n, isLoading: false }),
   usePayShopRoutes: () => ({
     data: mocks.shop
@@ -271,6 +274,7 @@ beforeEach(() => {
   mocks.routeCalls = 0;
   mocks.routeGate = null;
   mocks.shop = undefined;
+  mocks.shopError = false;
   mocks.cartHook.mockReset().mockImplementation(() => ({
     items: mocks.cart,
     remove: vi.fn(),
@@ -470,6 +474,49 @@ describe("shop suggestions for a typed payment", () => {
     expect(call.value).toBe(105n * 10n ** 16n);
     expect(call.args[2]).toBe(call.value);
     expect(call.args[6]).toBe(tiersOf(2n));
+  });
+
+  it("shows each row's live unit price in the shop's currency, before and after Add", async () => {
+    // A quarter off 0.4; two fit the payment. The shop prices in USDC while the payer pays ETH.
+    const discounted = { ...inventory.tiers[0]!, discountPercent: 50 };
+    const single = { ...inventory.tiers[1]!, remaining: 1, availableForPurchase: 1 };
+    const priced = { ...inventory, pricingCurrency: 12345, pricingSymbol: "USDC" };
+    mocks.shop = { ...priced, tiers: [discounted, single] };
+    const { rerender } = await renderShop();
+
+    const offeredRow = (await screen.findByText("2 × Item #1")).closest("li")!;
+    // One unit's price rather than the line's 0.6, marked "each" only above one.
+    const offeredPrice = within(offeredRow).getByText("0.3 USDC each");
+    // Smaller and muted under the name.
+    expect(offeredPrice).toHaveClass("text-xs", "text-zinc-500");
+    expect(offeredPrice.previousElementSibling).toHaveTextContent("2 × Item #1");
+    const offeredSingle = screen.getByText("1 × Item #2").closest("li")!;
+    expect(within(offeredSingle).getByText("0.2 USDC")).toBeVisible();
+    expect(screen.queryByText(/0\.6 USDC/)).toBeNull();
+
+    fireEvent.click(within(offeredRow).getByRole("button", { name: "Add Item #1" }));
+    const selectedRow = async (id: number) =>
+      (await pressed(`Remove one Item #${id}`)).parentElement!.previousElementSibling!;
+    const selectedPrice = within((await selectedRow(1)) as HTMLElement).getByText("0.3 USDC each");
+    expect(selectedPrice).toHaveClass("text-xs", "text-zinc-500");
+    expect(selectedPrice.previousElementSibling).toHaveTextContent(/^Item #1$/);
+    fireEvent.click(within(offeredSingle).getByRole("button", { name: "Add Item #2" }));
+    expect(await selectedRow(2)).toHaveTextContent(/^Item #20\.2 USDC$/);
+
+    // The discount ends: the row follows the current tier, not the price it was added at.
+    mocks.shop = { ...priced, tiers: [{ ...discounted, discountPercent: 0 }, single] };
+    rerender(<V6PayCard />);
+    expect(await selectedRow(1)).toHaveTextContent(/^Item #10\.4 USDC each$/);
+
+    // A failed inventory read, then a tier gone from it, each leave the name alone.
+    mocks.shopError = true;
+    rerender(<V6PayCard />);
+    expect(await selectedRow(1)).toHaveTextContent(/^Item #1$/);
+    mocks.shopError = false;
+    mocks.shop = { ...priced, tiers: [single] };
+    rerender(<V6PayCard />);
+    expect(await selectedRow(1)).toHaveTextContent(/^Item #1$/);
+    expect(await selectedRow(2)).toHaveTextContent(/^Item #20\.2 USDC$/);
   });
 
   it("adds an offer once however often Add all is pressed", async () => {

@@ -177,6 +177,7 @@ describe("the amount", () => {
         store: HOOK,
         pricingCurrency: 1,
         pricingDecimals: 18,
+        pricingSymbol: "ETH",
         tiers: [
           {
             id: 1,

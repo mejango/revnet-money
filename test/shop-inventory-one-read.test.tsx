@@ -127,6 +127,8 @@ it("quotes the remaining public mints at the inventory block", async () => {
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current.data?.suggestionsEnabled).toBe(true);
   expect(result.current.data?.preventOverspending).toBe(true);
+  // The pay card labels unit prices with the inventory's own resolved symbol.
+  expect(result.current.data?.pricingSymbol).toBe("ETH");
   expect(result.current.data?.tiers.map((tier) => tier.availableForPurchase)).toEqual([
     3,
     2,
@@ -169,6 +171,7 @@ it.each([feed, zeroAddress, null])(
       idTarget: hook,
       pricingCurrency: BASE_CURRENCY_ETH,
       pricingDecimals: 18,
+      pricingSymbol: "ETH",
       suggestionsEnabled: true,
       preventOverspending: false,
       tiers: [],

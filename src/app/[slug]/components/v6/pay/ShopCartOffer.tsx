@@ -4,7 +4,7 @@ import { ImageWithFallback } from "@/components/IpfsImage";
 import type { V6PayTokenOption } from "@/lib/v6/pay";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { formatUnits } from "viem";
-import { tierDisplayName, useTierMedia } from "../shop/shopLib";
+import { formatShopAmount, tierDisplayName, useTierMedia } from "../shop/shopLib";
 import type { ShopCartItem } from "../ShopCartContext";
 import { SHOP_CREDIT_NOTE, type remainingShopOffer } from "./shopCartSuggestion";
 import type { V6PayShop } from "./usePayShop";
@@ -14,6 +14,23 @@ export const PAY_ITEM_ART_FRAME =
   "flex size-14 shrink-0 items-center justify-center overflow-hidden border border-zinc-200 sm:size-16";
 
 const ADD_CLASS = "shrink-0 py-1 pl-2 font-medium underline underline-offset-2";
+
+export function ShopUnitPrice({
+  price,
+  quantity,
+  shop,
+}: {
+  price: bigint;
+  quantity: number;
+  shop: V6PayShop;
+}) {
+  return (
+    <span className="block wrap-anywhere text-xs tabular-nums text-zinc-500">
+      {formatShopAmount(price, shop.pricingDecimals)} {shop.pricingSymbol}
+      {quantity > 1 ? " each" : ""}
+    </span>
+  );
+}
 
 export function ShopCartOffer({
   shop,
@@ -65,8 +82,11 @@ export function ShopCartOffer({
             fallback={`#${item.tierId}`}
           />
         </span>
-        <span className="min-w-0 flex-1 wrap-anywhere">
-          {row.quantity} × {item.name}
+        <span className="min-w-0 flex-1">
+          <span className="block wrap-anywhere">
+            {row.quantity} × {item.name}
+          </span>
+          <ShopUnitPrice price={row.price} quantity={row.quantity} shop={shop} />
         </span>
         <button
           type="button"

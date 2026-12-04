@@ -87,7 +87,7 @@ import { MemoCount } from "./MemoCount";
 import { payTokenLabels, pickedTokenIndex, type PickedPayToken } from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
-import { PAY_ITEM_ART_FRAME, ShopCartOffer } from "./ShopCartOffer";
+import { PAY_ITEM_ART_FRAME, ShopCartOffer, ShopUnitPrice } from "./ShopCartOffer";
 import {
   appliedShopCredits,
   paymentForShopCost,
@@ -1486,10 +1486,13 @@ export function V6PayCard() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium text-zinc-900">{itemName}</p>
-                              <p className="text-xs tabular-nums text-zinc-500">
-                                {formatPayAmount(item.price, shop.pricingDecimals)}{" "}
-                                {shopPricingSymbol}
-                              </p>
+                              {tier && !shopError ? (
+                                <ShopUnitPrice
+                                  price={effectiveTierPrice(tier.price, tier.discountPercent)}
+                                  quantity={item.quantity}
+                                  shop={shop}
+                                />
+                              ) : null}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
                               <button
