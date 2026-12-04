@@ -197,6 +197,25 @@ describe("inline per-chain inputs driven by the up-front chain selection", () =>
     ]);
   });
 
+  it("lists the distribution caller last, with its help text", async () => {
+    renderCreateForm(multiChainForm());
+    fireEvent.click(screen.getByLabelText("Edit stage 1"));
+
+    const kind = screen.getByRole("combobox", { name: "Recipient type" }) as HTMLSelectElement;
+    expect(Array.from(kind.options).map((option) => option.textContent)).toEqual([
+      "Address",
+      "Project",
+      "Hook",
+      "Distribution caller",
+    ]);
+    fireEvent.change(kind, { target: { value: "caller" } });
+    expect(
+      await screen.findByText("Goes to whoever sends this distribution permissionlessly", {
+        selector: "p",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("edits the issuance denomination inline in the stage, as one global value", () => {
     renderCreateForm(multiChainForm());
 

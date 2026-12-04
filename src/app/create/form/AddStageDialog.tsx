@@ -21,6 +21,7 @@ import { FieldArray, Form, FormProvider } from "@/lib/forms";
 import { commaNumber } from "@/lib/number";
 import {
   DISTRIBUTION_CALLER,
+  DISTRIBUTION_CALLER_HELP,
   marketMakerUnavailableReason,
   splitRowKind,
 } from "@/lib/split-recipient";
@@ -479,9 +480,9 @@ export function AddStageDialog({
                                             className="h-9 border-2 border-melon-300 bg-melon-25 px-2 py-0 pr-8 text-md hover:border-melon-400 focus:border-melon-600 focus:outline-none focus:ring-0"
                                           >
                                             <option value="address">Address</option>
-                                            <option value="caller">{DISTRIBUTION_CALLER}</option>
                                             <option value="project">Project</option>
                                             <option value="hook">Hook</option>
+                                            <option value="caller">{DISTRIBUTION_CALLER}</option>
                                           </select>
                                           {isHook ? (
                                             <select
@@ -549,8 +550,7 @@ export function AddStageDialog({
                                           : beneficiaryField}
                                         {rowKind === "caller" ? (
                                           <p className="text-sm text-zinc-500">
-                                            Whoever sends a distribution receives this share unless
-                                            a chain has its own recipient.
+                                            {DISTRIBUTION_CALLER_HELP}
                                           </p>
                                         ) : null}
                                         {chainIds.length > 1 &&
