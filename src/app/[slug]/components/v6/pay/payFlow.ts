@@ -1,4 +1,5 @@
 import type { Hex } from "viem";
+import type { PaidReceipt } from "./payReceiptContext";
 import type { PreparedV6Pay, V6PayPhase } from "./V6PayConfirmDialog";
 
 /** How a failed payment is offered again: with a looser tolerance, or quoted afresh. */
@@ -21,7 +22,16 @@ export type PayFlow = { open: boolean } & (
   | { phase: Sending; prepared: PreparedV6Pay }
   | { phase: "pending"; prepared: PreparedV6Pay; hash: Hex }
   | { phase: "safe-proposed"; prepared: PreparedV6Pay; hash: Hex; approval: boolean }
-  | { phase: "success"; prepared: PreparedV6Pay | null; hash: Hex | null }
+  | {
+      phase: "success";
+      prepared: PreparedV6Pay | null;
+      /** The confirmed execution's transaction, never a Safe proposal's hash. */
+      hash: Hex | null;
+      /** The confirmed execution's receipt, when the run read one. */
+      receipt: PaidReceipt | null;
+      /** The confirmed payment is `prepared`, not an earlier one under the same intent. */
+      matches: boolean;
+    }
 );
 
 export type PayFlowAction =
@@ -39,7 +49,8 @@ export type PayFlowAction =
   /** The review was closed without a send. */
   | { type: "closed" }
   | { type: "proposed"; hash: Hex; approval: boolean }
-  | { type: "done" }
+  /** Confirmed. A pending EVM send can retain its submitted hash. A Safe proposal cannot. */
+  | { type: "done"; hash?: Hex | null; receipt?: PaidReceipt | null; matches?: boolean }
   | { type: "failed"; error: string | null; recovery?: PayRecovery | null }
   | { type: "slippage"; bps: number }
   | { type: "reset" };
@@ -77,7 +88,15 @@ export function payFlow(flow: PayFlow, action: PayFlowAction): PayFlow {
     case "closed":
       return { ...ready(null), open: false };
     case "done":
-      return { open, phase: "success", prepared, hash: hashOf(flow) };
+      return {
+        open,
+        phase: "success",
+        prepared,
+        hash:
+          action.hash === undefined && flow.phase === "pending" ? flow.hash : (action.hash ?? null),
+        receipt: action.receipt ?? null,
+        matches: action.matches ?? false,
+      };
     case "slippage":
       return flow.phase === "ready" && flow.recovery?.kind === "slippage"
         ? { ...flow, recovery: { kind: "slippage", bps: action.bps } }
@@ -114,5 +133,7 @@ export function payFlowView(flow: PayFlow) {
       flow.phase === "ready" && flow.recovery?.kind === "slippage" ? flow.recovery.bps : null,
     revertedOnchain: flow.phase === "ready" && flow.recovery?.kind === "reverted",
     txHash: hashOf(flow) ?? undefined,
+    /** What a confirmed payment's receipt is read from. */
+    confirmed: flow.phase === "success" ? { receipt: flow.receipt, matches: flow.matches } : null,
   };
 }

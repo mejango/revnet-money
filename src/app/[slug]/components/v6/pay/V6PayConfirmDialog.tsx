@@ -17,10 +17,13 @@ import { JBChainId } from "@bananapus/nana-sdk-core";
 import { useStartOnce } from "@bananapus/nana-sdk-core/review/react";
 import type { Permit2SignatureAuthorization } from "@bananapus/nana-sdk-core/v6";
 import { PAY_MAX_SLIPPAGE_BPS, PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
+import { useMemo } from "react";
 import { Abi, Address, Hex } from "viem";
 import { useAccount } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
+import { PaidMark, PayReceipt, payReceiptView } from "./PayReceipt";
+import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
 
 export { payContext };
 
@@ -62,6 +65,8 @@ export interface PreparedV6Pay {
   amount: bigint;
   memo: string;
   terminal: Address;
+  /** What a confirmed payment's receipt is labelled with; none for add-to-balance. */
+  receipt?: PayReceiptContext;
   /** Fresh previewed token return (null for add-to-balance). */
   expectedTokens: bigint | null;
   reservedTokens: bigint | null;
@@ -113,6 +118,8 @@ export function V6PayConfirmDialog({
   quoteSettled = true,
   projectTokenSymbol,
   txHash,
+  confirmed,
+  receiptProjectToken,
   onConfirm,
   onDone,
   following = false,
@@ -130,7 +137,11 @@ export function V6PayConfirmDialog({
   /** The route quote the payment is checked against has settled; its review waits for it. */
   quoteSettled?: boolean;
   projectTokenSymbol: string;
+  /** A confirmed payment's execution, never a Safe proposal's hash. */
   txHash: `0x${string}` | undefined;
+  /** The confirmed execution's receipt, and whether `prepared` is the payment it confirmed. */
+  confirmed?: { receipt: PaidReceipt | null; matches: boolean } | null;
+  receiptProjectToken?: Address;
   onConfirm: () => void;
   /** Retained for caller compatibility; chain selection belongs to the payment card. */
   onSwitchChain?: (chainId: string) => void;
@@ -156,6 +167,18 @@ export function V6PayConfirmDialog({
     prepared,
     phase !== "ready" || !prepared || recovering || !address || !quoteSettled,
   );
+  // Its outcomes are read from the confirmed logs once; none proven leaves the plain confirmation.
+  const paidReceipt = confirmed?.receipt;
+  const matches = confirmed?.matches;
+  const receipt = useMemo(
+    () =>
+      phase === "success" && matches !== undefined
+        ? payReceiptView(prepared, { receipt: paidReceipt ?? null, matches }, receiptProjectToken)
+        : null,
+    [phase, prepared, paidReceipt, matches, receiptProjectToken],
+  );
+  const confirmedMode = prepared?.mode ?? mode;
+  const txLink = txHash ? etherscanLink(txHash, { type: "tx", chainId }) : undefined;
 
   return (
     <Dialog
@@ -166,11 +189,12 @@ export function V6PayConfirmDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg" showCloseButton={!receipt}>
         <DialogHeader className="text-left">
-          <DialogTitle>
+          <DialogTitle className={receipt ? "flex items-center gap-2" : undefined}>
+            {receipt ? <PaidMark /> : null}
             {phase === "success"
-              ? mode === "pay"
+              ? confirmedMode === "pay"
                 ? "Payment confirmed"
                 : "Added to the balance"
               : phase === "safe-proposed"
@@ -181,16 +205,38 @@ export function V6PayConfirmDialog({
           </DialogTitle>
           <DialogDescription asChild>
             <div className="text-left">
-              {phase === "success" ? (
+              {receipt ? (
+                <div className="py-2">
+                  <PayReceipt view={receipt} />
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <Button
+                      className="min-h-11 bg-teal-500 text-melon-950 hover:bg-teal-600"
+                      onClick={onDone}
+                    >
+                      Done
+                    </Button>
+                    {txLink ? (
+                      <a
+                        href={txLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900"
+                      >
+                        View transaction
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ) : phase === "success" ? (
                 <div className="py-2">
                   <p className="text-sm text-zinc-700">
-                    {mode === "pay"
+                    {confirmedMode === "pay"
                       ? "Your payment went through."
                       : "The balance grew. No tokens were minted."}
                   </p>
-                  {txHash && etherscanLink(txHash, { type: "tx", chainId }) ? (
+                  {txLink ? (
                     <a
-                      href={etherscanLink(txHash, { type: "tx", chainId })}
+                      href={txLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-2 inline-block text-xs text-zinc-500 underline underline-offset-2 hover:text-zinc-900"

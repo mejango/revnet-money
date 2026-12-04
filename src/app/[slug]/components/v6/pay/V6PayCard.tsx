@@ -69,7 +69,7 @@ import {
   type UserPayTiers,
 } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Address,
@@ -88,6 +88,7 @@ import { MemoCount } from "./MemoCount";
 import { payTokenLabels, pickedTokenIndex, type PickedPayToken } from "./payCardLayout";
 import { PAY_FLOW_START, payFlow, payFlowView } from "./payFlow";
 import { PayNoticeNote } from "./PayNoticeNote";
+import { confirmedPay, payReceiptContext, readProjectErc20 } from "./payReceiptContext";
 import { PAY_ITEM_ART_FRAME, ShopCartOffer, ShopUnitPrice } from "./ShopCartOffer";
 import {
   appliedShopCredits,
@@ -165,6 +166,12 @@ export function V6PayCard() {
   const pay = useReviewedAction();
   /** A signed pay authorization, kept while its payment retries. */
   const signedAuthorization = useRef<SignedPermit2PayAuthorization | null>(null);
+  /**
+   * The payment this card itself submitted, until a run ends done. A run can also end on an earlier
+   * payment's success under the same intent: that one is not what is on screen now. `hash` is its
+   * transaction, null for a Safe proposal.
+   */
+  const sentPayment = useRef<{ identity: string; hash: Hex | null } | null>(null);
 
   const projectToken = useJBTokenContext().token.data;
   const { metadata: projectMetadata, fullMetadataLoading } = useJBProjectMetadataContext();
@@ -663,7 +670,35 @@ export function V6PayCard() {
     retrySlippageBps,
     revertedOnchain,
     txHash,
+    confirmed,
   } = payFlowView(flow);
+  // Receipt presentation can finish reading the token while a confirmed payment is already visible.
+  // Its verification runs on the paid chain and block and never holds up payment or review.
+  const receiptScope = prepared?.receipt?.scope;
+  const paidBlock = confirmed?.receipt?.blockNumber;
+  const receiptClient = usePublicClient({ chainId: receiptScope?.chainId ?? chainId });
+  const { data: receiptProjectToken } = useQuery({
+    queryKey: [
+      "confirmedPayProjectToken",
+      receiptScope?.chainId,
+      receiptScope?.projectId.toString(),
+      paidBlock?.toString(),
+    ],
+    enabled:
+      confirmOpen &&
+      !!confirmed?.matches &&
+      !!receiptClient &&
+      !!receiptScope &&
+      paidBlock !== undefined,
+    queryFn: () =>
+      readProjectErc20(
+        receiptClient as PublicClient,
+        receiptScope!.chainId,
+        receiptScope!.projectId,
+        paidBlock,
+      ).then((value) => value ?? null),
+    staleTime: Infinity,
+  });
   /** The Safe proposal awaited is the token approval, not the payment itself. */
   const proposedApproval = flow.phase === "safe-proposed" && flow.approval;
 
@@ -916,6 +951,23 @@ export function V6PayCard() {
           amount: amountRaw,
           memo: memo.trim(),
           terminal,
+          // Frozen here: the receipt names what was paid for, whatever the card shows by then.
+          receipt: payReceiptContext({
+            chainId,
+            projectId,
+            projectName:
+              pairVerified && !projectMetadata?.error ? projectMetadata?.data?.name : undefined,
+            tokenSymbol: pageChainId === chainId ? projectTokenLabel : "project tokens",
+            payer: address,
+            beneficiary: address,
+            entry: terminal,
+            routed: quote.routeType === "swap",
+            attachedTerminals: surface?.terminals,
+            settlementTokens: surface?.tokens.filter((token) => !token.viaRouter),
+            memo: memo.trim(),
+            shop: shopError ? null : shop,
+            items: chainCartItems,
+          }),
           expectedTokens: quote.beneficiaryTokenCount,
           reservedTokens: quote.reservedTokenCount,
           minReturned: quote.minReturned,
@@ -1114,6 +1166,7 @@ export function V6PayCard() {
       // The review's rows load with the confirm that called this, never with the card.
       const { payContext } = await loadPayConfirm();
       let paymentSubmitted = false;
+      sentPayment.current = null;
       const result = await pay.run({
         account: prepared.account,
         title: "Review the payment",
@@ -1162,10 +1215,13 @@ export function V6PayCard() {
           dispatch({ type: "send", phase: approval && step === 0 ? "approving-token" : "signing" });
           await nextUiPaint();
         },
-        onSubmitted: (_call, step, hash) => {
+        onSubmitted: (_call, step, hash, sent) => {
           if (approval && step === 0) return;
           // A Safe batch submits every step at once; a lone approval proposal never reaches the payment.
           paymentSubmitted = true;
+          // An adopted send is an earlier one's; a Safe's hash is its proposal, not a transaction.
+          if (!sent.adopted)
+            sentPayment.current = { identity: prepared.identity, hash: sent.safe ? null : hash };
           dispatch({ type: "submitted", hash });
         },
       });
@@ -1183,7 +1239,13 @@ export function V6PayCard() {
         return;
       }
       if (result.status === "done") {
-        dispatch({ type: "done" });
+        // The last step is the payment: its executed receipt is what the confirmation reads.
+        const finalHash = result.hashes.at(-1);
+        const paymentReceipt = finalHash
+          ? result.receipts.find((receipt) => receipt.transactionHash === finalHash)
+          : undefined;
+        dispatch(confirmedPay(prepared, paymentReceipt, sentPayment.current));
+        sentPayment.current = null;
         return;
       }
       const { failure } = result;
@@ -1216,13 +1278,41 @@ export function V6PayCard() {
     }
   };
 
+  // A confirmation can outlive the cart, selected chain, or amount that was on screen at send.
+  const clearPaidInputs = useCallback(
+    (paid: PreparedV6Pay | null, matches: boolean) => {
+      if (
+        !matches ||
+        !paid ||
+        paid.identity !== currentPayRef.current.identity ||
+        amount !== debouncedAmount
+      )
+        return;
+      const rows = paid.cartRows;
+      if (
+        chainCartItems.length !== rows.length ||
+        !chainCartItems.every(
+          (item, index) =>
+            item.tierId === BigInt(rows[index].tierId) &&
+            item.quantity === rows[index].quantity &&
+            (!paid.receipt?.scope?.shopHook ||
+              item.hook.toLowerCase() === paid.receipt.scope.shopHook.toLowerCase()),
+        )
+      )
+        return;
+      setPayerSlippage(null);
+      setAmount("");
+      setDebouncedAmount("");
+      setMemo("");
+      if (paid.mode === "pay")
+        for (const item of chainCartItems) cart.remove(item.tierId, item.chainId);
+    },
+    [amount, debouncedAmount, chainCartItems, cart],
+  );
+
   const resetAfterSuccess = () => {
+    if (flow.phase === "success") clearPaidInputs(flow.prepared, flow.matches);
     dispatch({ type: "reset" });
-    setPayerSlippage(null);
-    setAmount("");
-    setDebouncedAmount("");
-    setMemo("");
-    for (const item of chainCartItems) cart.remove(item.tierId, item.chainId);
   };
 
   useEffect(() => {
@@ -1230,13 +1320,13 @@ export function V6PayCard() {
     if ((pay.status === "done" || pay.settledStep === 0) && proposedApproval) {
       // The Safe ran the approval: the payment is still to send, from a fresh review.
       dispatch({ type: "prepare", notice: SAFE_APPROVAL_DONE });
-    } else if (pay.status === "done") {
-      dispatch({ type: "done" });
-      setPayerSlippage(null);
-      setAmount("");
-      setDebouncedAmount("");
-      setMemo("");
-      for (const item of chainCartItems) cart.remove(item.tierId, item.chainId);
+    } else if (pay.status === "done" && prepared) {
+      // The followed proposal ran: the receipt is its execution's, never the proposal's hash.
+      const sent = sentPayment.current;
+      const done = confirmedPay(prepared, pay.receipt, sent ? { ...sent, hash: null } : null);
+      sentPayment.current = null;
+      dispatch(done);
+      clearPaidInputs(prepared, done.matches);
     } else if (pay.error) {
       dispatch({ type: "failed", error: pay.error });
     } else if (pay.held?.exit) {
@@ -1244,13 +1334,13 @@ export function V6PayCard() {
       dispatch({ type: "failed", error: heldLineOf(pay.held) ?? null });
     }
   }, [
-    cart,
-    chainCartItems,
+    clearPaidInputs,
     phase,
     proposedApproval,
-    prepared?.mode,
+    prepared,
     pay.error,
     pay.held,
+    pay.receipt,
     pay.status,
     pay.settledStep,
   ]);
@@ -1845,6 +1935,8 @@ export function V6PayCard() {
           quoteSettled={mode !== "pay" || quoteSettled}
           projectTokenSymbol={projectTokenLabel}
           txHash={txHash}
+          confirmed={confirmed}
+          receiptProjectToken={receiptProjectToken ?? undefined}
           onConfirm={confirm}
           onSwitchChain={switchChain}
           onDone={resetAfterSuccess}
