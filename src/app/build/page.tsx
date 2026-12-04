@@ -3,6 +3,7 @@ import { CopyRevnetBuildPrompt } from "@/components/guides/CopyRevnetBuildPrompt
 import { RevnetGuide } from "@/components/guides/RevnetGuide";
 import { Nav } from "@/components/layout/Nav";
 import { BUILD_GUIDE } from "@/lib/build-guide";
+import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -18,13 +19,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: "/build",
     type: "website",
-    images: [{ url: "/assets/img/revnet-social.png", width: 1428, height: 804, alt: "Revnet" }],
+    images: [REVNET_SOCIAL_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "Build with revnets",
     description: DESCRIPTION,
-    images: ["/assets/img/revnet-social.png"],
+    images: [REVNET_SOCIAL_IMAGE],
   },
 };
 

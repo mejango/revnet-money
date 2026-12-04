@@ -39,6 +39,7 @@
     "ts:compile": "tsc",
     "format:write": "prettier --write \"**/*.{js,jsx,mjs,ts,tsx,json,css,scss}\"",
     "format:check": "prettier --check \"**/*.{js,jsx,mjs,ts,tsx,json,css,scss}\"",
+    "social:generate": "node scripts/generate-social-card.mjs",
     "protocol:rollout:generate": "node scripts/generate-protocol-rollout.mjs",
     "protocol:rollout:check": "node scripts/generate-protocol-rollout.mjs --check"
   },

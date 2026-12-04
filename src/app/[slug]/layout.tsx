@@ -3,9 +3,10 @@ import { ProjectHeaderSkeleton, ProjectPageSkeleton } from "@/components/loading
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { projectAuditPrompt } from "@/lib/project-audit-prompt";
-import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
+import { projectCardPath, projectPreviewSlogan } from "@/lib/project-link-preview";
 import { indexedGroupStatus } from "@/lib/projectIndexStatus";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
+import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -91,7 +92,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!route) {
     const title = "Revnet";
     const description = REVNET_ONE_LINER;
-    const imageUrl = new URL("/assets/img/revnet-social.png", assetOrigin).href;
+    const imageUrl = new URL(REVNET_SOCIAL_IMAGE.url, assetOrigin).href;
     return buildMetadata({
       title,
       description,
@@ -102,18 +103,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const { projectId, chainId } = route;
   const project = projectId ? await getProject(projectId, chainId) : null;
-  // Scrapers cache og:image by URL, so bake the numbers into it: the card refreshes
-  // whenever the balance or payment count moves.
   const suckerGroup = project?.suckerGroupId
     ? await getSuckerGroup(project.suckerGroupId, chainId, projectId)
     : null;
-  const version = `${suckerGroup?.paymentsCount ?? 0}-${formatProjectPreviewBalance(
-    suckerGroup?.projects?.items ?? [],
-  ).replace(/\D/gu, "")}`;
-  const imageUrl =
+  const imageUrl = new URL(
     project && projectId
-      ? new URL(`/api/project-og/${chainId}/${projectId}?v=${version}`, assetOrigin).href
-      : new URL("/assets/img/revnet-social.png", assetOrigin).href;
+      ? projectCardPath(chainId, projectId, project, suckerGroup)
+      : REVNET_SOCIAL_IMAGE.url,
+    assetOrigin,
+  ).href;
 
   // The handle is always canonical when present, no matter which of the
   // revnet's URLs — /@handle or any chain's slug — served this render.
@@ -350,6 +348,13 @@ function buildMetadata({
   imageUrl: string;
   url: string;
 }): Metadata {
+  const image = {
+    ...REVNET_SOCIAL_IMAGE,
+    url: imageUrl,
+    alt: imageUrl.endsWith(REVNET_SOCIAL_IMAGE.url)
+      ? REVNET_SOCIAL_IMAGE.alt
+      : `${title} project share card`,
+  };
   return {
     title,
     // Search results and agents read the page description; only the social cards
@@ -361,21 +366,14 @@ function buildMetadata({
       title,
       description,
       url,
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${title} preview image`,
-        },
-      ],
+      images: [image],
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [imageUrl],
+      images: [image],
     },
   };
 }

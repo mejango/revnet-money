@@ -110,3 +110,7 @@
 
 - The small outline frames the label while the button keeps a 44px touch target. Align it with the top of the project logo and give the title room below on narrow screens.
 - Copy the resolved chain and project ID so a shared prompt identifies the reviewed deployment even after a handle changes. Ask for Revnet-specific checks only when applicable.
+
+## Social share cards
+
+- Judge titles, project art and fact text at a real 320px feed width. Give the project name and purpose more space when the available stats are zero or unknown. Preserve token units and omit a fact that cannot fit legibly.

@@ -1,4 +1,9 @@
-import { formatProjectPreviewBalance, projectPreviewSlogan } from "@/lib/project-link-preview";
+import {
+  formatProjectPreviewBalance,
+  projectCardPath,
+  projectPreviewFacts,
+  projectPreviewSlogan,
+} from "@/lib/project-link-preview";
 import { describe, expect, it } from "vitest";
 
 describe("project link preview balance", () => {
@@ -162,6 +167,42 @@ it("qualifies flattened custom-token balances by their deployment chain", () => 
       deployment(1, "2000000000000000000"),
     ]),
   ).toBe("3 XYZ");
+});
+
+describe("project card facts and address", () => {
+  const eth = { balance: "1500000000000000000", decimals: 18, tokenSymbol: "ETH" };
+  const group = (paymentsCount: unknown, items = [eth]) =>
+    ({ paymentsCount, projects: { items } }) as never;
+
+  it("reports positive facts only, and never turns an unknown one into zero", () => {
+    expect(projectPreviewFacts(group(12))).toEqual({ balance: "1.5 ETH", payments: 12 });
+    expect(projectPreviewFacts(group("12"))).toEqual({ balance: "1.5 ETH", payments: 12 });
+    for (const absent of [0, undefined, null, "", "many", -1, 1.5]) {
+      expect(projectPreviewFacts(group(absent)).payments).toBeNull();
+    }
+    expect(projectPreviewFacts(group(3, []))).toEqual({ balance: null, payments: 3 });
+    expect(projectPreviewFacts(group(3, [{ ...eth, balance: "0" }])).balance).toBeNull();
+    expect(projectPreviewFacts(group(3, [{ ...eth, balance: "bad" }])).balance).toBeNull();
+    expect(projectPreviewFacts(null)).toEqual({ balance: null, payments: null });
+  });
+
+  it("changes the card's address with anything the card shows, and only then", () => {
+    const project = { name: "Example", logoUri: "ipfs://logo", projectTagline: "A tagline" };
+    const path = projectCardPath(1, 45n, project, group(0));
+    expect(path).toMatch(/^\/api\/project-og\/1\/45\?v=2-[0-9a-z]+$/u);
+    expect(projectCardPath(1, 45, { ...project }, group(0))).toBe(path);
+    expect(projectCardPath(1, 45, project, group(undefined))).toBe(path);
+    for (const changed of [
+      projectCardPath(1, 45, { ...project, name: "Renamed" }, group(0)),
+      projectCardPath(1, 45, { ...project, projectTagline: "Another" }, group(0)),
+      projectCardPath(1, 45, { ...project, logoUri: "ipfs://other" }, group(0)),
+      projectCardPath(1, 45, { ...project, metadataUri: "ipfs://metadata" }, group(0)),
+      projectCardPath(1, 45, project, group(1)),
+      projectCardPath(1, 45, project, group(0, [{ ...eth, balance: "2500000000000000000" }])),
+    ]) {
+      expect(changed).not.toBe(path);
+    }
+  });
 });
 
 it("never presents a partial treasury as complete after a missing or failed row", () => {
