@@ -1,6 +1,7 @@
 import { rolloutAddress, rolloutChain } from "@/lib/protocol-rollout";
 import {
   formatPayAmount,
+  formatPayMinimum,
   formatStartCountdown,
   isNativePayToken,
   payTokenCurrencyId,
@@ -287,6 +288,13 @@ describe("pay display normalization", () => {
     expect(formatPayAmount(1_234_567n, 6)).toBe("1.2346");
     expect(formatPayAmount(1n, 6)).toBe("0.000001");
     expect(formatPayAmount(1_234_567_890_000_000_000_000n, 18)).toBe("1,234.5679");
+  });
+
+  it("shows a non-overstated pay minimum including tiny returns and values above safe integer precision", () => {
+    expect(formatPayMinimum(135_723699999999999999n)).toBe("135.7236");
+    expect(formatPayMinimum(1n)).toBe("0.000000000000000001");
+    expect(formatPayMinimum(0n)).toBe("0");
+    expect(formatPayMinimum(9_007_199_254_740_993n * 10n ** 18n)).toBe("9,007,199,254,740,993");
   });
 
   it("routes immutable tier media through the app gateway and unwraps SVG image shells", () => {

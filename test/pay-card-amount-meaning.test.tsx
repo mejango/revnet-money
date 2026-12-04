@@ -270,19 +270,19 @@ describe("payment amount and asset identity", () => {
 });
 
 describe("a quote on its way", () => {
-  it("dims another amount's figure and shows no figure from another token", async () => {
+  it("shows the loading state instead of another amount or token's minimum", async () => {
     renderCard();
     typeAmount("1");
-    const figure = await screen.findByText("352 REV");
+    const figure = await screen.findByText("350 REV");
     expect(figure.className).not.toContain("opacity-40");
 
     let release = () => {};
     mocks.routeDelay = new Promise((resolve) => (release = resolve));
     typeAmount("2");
-    await waitFor(() => expect(screen.getByText("352 REV").className).toContain("opacity-40"));
+    await waitFor(() => expect(screen.queryByText("350 REV")).toBeNull());
 
     pickToken("1");
-    await waitFor(() => expect(screen.queryByText("352 REV")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("350 REV")).toBeNull());
     expect(screen.getByRole("status", { name: "Calculating token return" })).toBeInTheDocument();
     release();
   });

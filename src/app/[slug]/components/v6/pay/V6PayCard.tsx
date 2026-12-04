@@ -29,6 +29,7 @@ import { Token } from "@/lib/token";
 import { formatTokenSymbol, formatWalletError } from "@/lib/utils";
 import {
   formatPayAmount,
+  formatPayMinimum,
   formatStartCountdown,
   isNativePayToken,
   MEMO_MAX_LENGTH,
@@ -595,8 +596,6 @@ export function V6PayCard() {
   // unavailable preview blocks — never send blind.
   const previewReady =
     mode === "addbalance" || (!!preview && !previewError && !previewLoading && !previewIsPrevious);
-  // The preview is an estimate; the minimum is what the terminal enforces.
-  const previewIsEstimate = !!preview && preview.minReturned < preview.beneficiaryTokenCount;
 
   // ---- Wallet balance ----
   const balanceToken = useMemo<Token[]>(
@@ -1151,7 +1150,8 @@ export function V6PayCard() {
         !previewError &&
         (previewLoading || (!!preview && preview.beneficiaryTokenCount > 0n))));
   // What the receipt reads, and whether it still answers what is typed.
-  const receipt = preview;
+  const receipt =
+    amount === debouncedAmount && !previewIsPrevious && !previewError ? preview : undefined;
   const receiptPending = amount !== debouncedAmount || previewLoading || previewIsPrevious;
   const receiptPendingClass = receiptPending ? "opacity-40" : "";
 
@@ -1295,15 +1295,18 @@ export function V6PayCard() {
             {showPayReceipt ? (
               <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2.5">
                 <p className="text-sm text-zinc-500">
-                  {previewIsEstimate ? "You get about" : "You get"}
+                  {cartCount > 0 && !receipt?.beneficiaryTokenCount
+                    ? "You get"
+                    : "You get at least"}
                 </p>
                 {receipt && receipt.beneficiaryTokenCount > 0n ? (
                   <p
+                    title={`${formatUnits(receipt.minReturned, 18)} ${projectTokenLabel}`}
                     aria-live="polite"
                     aria-busy={receiptPending}
                     className={`text-xl font-semibold text-zinc-900 transition-opacity ${receiptPendingClass}`}
                   >
-                    {formatPayAmount(receipt.beneficiaryTokenCount, 18)} {projectTokenLabel}
+                    {formatPayMinimum(receipt.minReturned)} {projectTokenLabel}
                   </p>
                 ) : amountRaw > 0n && receiptPending ? (
                   <Skeleton
@@ -1311,11 +1314,6 @@ export function V6PayCard() {
                     role="status"
                     aria-label="Calculating token return"
                   />
-                ) : null}
-                {previewIsEstimate ? (
-                  <p className={`text-xs text-zinc-500 ${receiptPendingClass}`}>
-                    At least {formatPayAmount(preview.minReturned, 18)} {projectTokenLabel}
-                  </p>
                 ) : null}
 
                 {cartCount > 0 && shop ? (
@@ -1416,21 +1414,8 @@ export function V6PayCard() {
                           </span>
                         </div>
                       ) : null}
-                      <div className="flex justify-between gap-3 pt-0.5 font-semibold text-zinc-900">
-                        <span>Amount due</span>
-                        <span className="tabular-nums">
-                          {formatPayAmount(cartAmountDue, shop.pricingDecimals)} {shopPricingSymbol}
-                        </span>
-                      </div>
                     </div>
                   </div>
-                ) : null}
-
-                {receipt && receipt.reservedTokenCount > 0n ? (
-                  <p className={`mt-1.5 text-xs font-medium text-zinc-500 ${receiptPendingClass}`}>
-                    Other recipients get {formatPayAmount(receipt.reservedTokenCount, 18)}{" "}
-                    {projectTokenLabel}
-                  </p>
                 ) : null}
               </div>
             ) : mode === "addbalance" ? (
