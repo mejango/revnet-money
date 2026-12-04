@@ -2164,3 +2164,5 @@ The proxy burst test now holds its clock still while issuing its burst. Under lo
 The mapper uses the indexed caller, sender and source-project markers. Only raw positive issuance warrants “tokens to”. An unknown or relayed caller keeps its neutral role, and an address on the canonical router list gets a link to that deployment. The homepage, project feed, account feed and native or Farcaster share text share the same comma-separated roles. Grouped payments retain each payment's payer and recipient. A memo is quoted separately without naming an author.
 
 The focused regression suite covers direct payments, routed and missing identities, group handling and share output. The production browser fixture reproduces the old beneficiary-as-buyer text and checks that both roles fit a narrow feed card.
+
+The reviewed client passed all 3,246 tests across 342 suites with coverage. The production standalone artifact passed its startup check. All client JavaScript measured 2,016.2 KiB gzip against the 2,023 KiB budget.
