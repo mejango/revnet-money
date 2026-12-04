@@ -91,6 +91,7 @@ import { ShopCartOffer } from "./ShopCartOffer";
 import {
   appliedShopCredits,
   paymentForShopCost,
+  remainingShopOffer,
   SHOP_CREDIT_NOTE,
   shopValueOfPayment,
   suggestShopCart,
@@ -668,6 +669,12 @@ export function V6PayCard() {
     !!selectedShopRoute.pricePerUnit &&
     !shopRoutesError &&
     !shopRoutesLoading;
+  const directOfferQuote = quoteSettled && !preview.quoteFailed && preview.routeType === "multi";
+  const exactCheckoutValue =
+    shop?.preventOverspending && selectedShopRoute?.pricePerUnit && knownCredits !== undefined
+      ? shopValueOfPayment(amountRaw, shop.pricingDecimals, selectedShopRoute.pricePerUnit) +
+        knownCredits
+      : null;
   const canSuggest =
     mode === "pay" &&
     !!shop?.suggestionsEnabled &&
@@ -683,24 +690,32 @@ export function V6PayCard() {
     amount === debouncedAmount &&
     !confirmOpen &&
     !busy &&
-    quoteSettled &&
-    !preview.quoteFailed &&
-    preview.routeType === "multi" &&
-    cart.items.length === 0;
-  const suggestion = useMemo(
-    () =>
-      canSuggest && shop
-        ? suggestShopCart({
-            tiers: shop.tiers,
-            amount: amountRaw,
-            pricingDecimals: shop.pricingDecimals,
-            pricePerUnit: selectedShopRoute?.pricePerUnit,
-            preventOverspending: shop.preventOverspending,
-            credits: knownCredits,
-          })
-        : null,
-    [canSuggest, shop, amountRaw, selectedShopRoute, knownCredits],
-  );
+    (cart.items.length === 0
+      ? directOfferQuote
+      : // Keep the rest while the cart is quoted. An exact-payment shop can reject a
+        // partial cart until the payer adds the rest of the verified full-budget offer.
+        keepTypedAmount &&
+        suggestedCart.hook.toLowerCase() === shop.hook.toLowerCase() &&
+        cart.items.length === chainCartItems.length &&
+        !(quoteSettled && preview.routeType !== "multi") &&
+        (directOfferQuote ||
+          ((previewLoading || previewIsPrevious) && !previewError) ||
+          (exactCheckoutValue !== null && exactCheckoutValue > cartTotal)));
+  // The plan is always for the whole typed amount; the offer is what the cart lacks of it.
+  const suggestion = useMemo(() => {
+    if (!canSuggest || !shop) return null;
+    const plan = suggestShopCart({
+      tiers: shop.tiers,
+      amount: amountRaw,
+      pricingDecimals: shop.pricingDecimals,
+      pricePerUnit: selectedShopRoute?.pricePerUnit,
+      preventOverspending: shop.preventOverspending,
+      credits: knownCredits,
+    });
+    if (!plan) return null;
+    const items = remainingShopOffer(plan.items, chainCartItems);
+    return items?.length ? { items, remainder: plan.remainder } : null;
+  }, [canSuggest, shop, amountRaw, selectedShopRoute, knownCredits, chainCartItems]);
 
   // If inventory or pricing moves after acceptance, let the payer change the cart or amount.
   // Keep the amount they offered; automatically charging more would be a different payment.
@@ -728,12 +743,7 @@ export function V6PayCard() {
       return "Some items are no longer available in this quantity. Adjust your cart to continue.";
     if (amountRaw < cartTotalInToken)
       return "The items cost more than the payment amount. Adjust the amount or cart to continue.";
-    if (
-      shop.preventOverspending &&
-      shopValueOfPayment(amountRaw, shop.pricingDecimals, selectedShopRoute.pricePerUnit) +
-        knownCredits !==
-        cartTotal
-    ) {
+    if (exactCheckoutValue !== null && exactCheckoutValue !== cartTotal) {
       return "This shop requires an exact payment. Adjust the amount or cart to continue.";
     }
     return null;
@@ -1417,10 +1427,11 @@ export function V6PayCard() {
                 shop={shop}
                 chainId={chainId}
                 token={selected}
-                suggestion={suggestion}
+                items={suggestion.items}
+                remainder={suggestion.remainder}
                 onAdd={(items) => {
                   setSuggestedCart({ route: cartRoute, hook: shop.hook });
-                  for (const item of items) cart.add(item);
+                  for (const item of items) cart.add(item, "at-least");
                 }}
               />
             ) : null}

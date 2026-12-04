@@ -2295,3 +2295,21 @@ Chromium measured 128 px cards at 375 px and 639 px viewports, and 144 px cards 
 ### Review
 
 All 47 focused payment and media tests, typecheck, targeted ESLint and whitespace checks passed. Chromium at 280, 320, 375 and 1024 px confirmed 32 px thumbnails, long-name wrapping, missing and failed artwork fallbacks, expanded rows, and the Add action without horizontal overflow. The signed payment test verified the same entered amount and NFT tiers.
+
+## Add suggested shop items individually
+
+## Plan refinement
+
+- **Objective:** Show “Paying could get you”, an Add control on each offered tier, and an Add all action after the list, including a one-row offer.
+- **System fit:** Price and inventory checks construct the full offer. Accepting one row adds its displayed quantity without opening transaction review and the remaining rows stay available. Checkout uses the original typed amount and recalculates the additional project payment from the actual cart.
+- **Reuse and simplicity:** Reuse live suggestions, the existing checkout cart, image fallback, authority checks and per-chain token amount. Consume only quantities still available in the current offer. Keep unrelated carts out of suggestions.
+- **Evidence and unknowns:** Exact-payment shops can reject a partially filled cart. When the current offer still completes it, keep Add all available and leave payment gated. Duplicate clicks, changing inventory and changed routes must not add stale or duplicate quantities.
+- **Verification:** Test partial then bulk acceptance, a single-row offer, changing rules and inventory, exact payments, responsive cart rows, no signatures on Add, and the amount, tier counts and remainder reviewed for payment. Review the diff, then merge on green CI.
+- **Resource budget:** Use Claude Fable on the existing payment and suggestion surfaces with focused tests and the existing release gates.
+- [x] Verify partial acceptance and checkout.
+
+### Review
+
+Each row accepts its displayed quantity. Add all takes only the remaining items. Cart updates are idempotent, retain the typed amount, and leave signing to Pay. If an exact-payment shop rejects a partial cart, its remaining suggestion stays available while Pay remains blocked.
+
+All 62 focused tests passed, including partial checkout, repeated Add all, changed inventory, an unavailable quote and exact-payment recovery. Typecheck, targeted ESLint, source invariants, dead-code checks and whitespace checks passed. Chromium verified six visible rows, right-aligned Add buttons, a single-row Add all and missing artwork at widths of 280, 320, 375 and 1024 px.

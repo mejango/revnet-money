@@ -104,3 +104,26 @@ export function suggestShopCart({
   const cost = paymentForShopCost(shopCost - appliedCredits, pricingDecimals, pricePerUnit);
   return { items, cost, remainder: amount - cost };
 }
+
+/**
+ * The part of a live full-budget plan the cart does not hold yet. Each row carries the quantity
+ * still to add and the plan's `total` for its tier, so accepting sets a quantity rather than
+ * adding one. Null when the cart holds anything the plan does not cover: the plan's budget is
+ * then no longer what the cart spends.
+ */
+export function remainingShopOffer(
+  plan: NonNullable<ReturnType<typeof suggestShopCart>>["items"],
+  cart: readonly { tierId: bigint; quantity: number }[],
+) {
+  const available = new Map(plan.map((item) => [item.tierId, item.quantity]));
+  for (const item of cart) {
+    const id = Number(item.tierId);
+    const quantity = available.get(id);
+    if (quantity === undefined || quantity < item.quantity) return null;
+    available.set(id, quantity - item.quantity);
+  }
+  return plan.flatMap(({ tierId, quantity: total, price }) => {
+    const quantity = available.get(tierId) ?? 0;
+    return quantity > 0 ? [{ tierId, quantity, total, price }] : [];
+  });
+}
