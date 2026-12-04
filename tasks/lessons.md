@@ -78,3 +78,7 @@
 
 - User preference: give the artwork more space in the Overview strip, even when fewer items fit.
 - Check the narrow and wide card sizes in a browser with enough items to scroll and with the price and quantity controls visible.
+
+## 2026-12-04 — Suggested shop items in the pay card
+
+- Introduce optional purchases with “Paying this could get you”. Pair each quantity and name with its thumbnail and use “Add” for the explicit cart action.
