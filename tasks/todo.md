@@ -2507,17 +2507,20 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 
 ## Plan refinement
 - **Objective:** Center the visible hovercar, wordmark and each tagline line on a white homepage card, with balanced whitespace.
-- **System fit:** The existing generator owns the static image and shared social metadata identifies it to crawlers. Retain the already released project template.
+- **System fit:** The existing generator owns the static image and shared social metadata identifies it to crawlers. The project renderer owns its independent image version, artwork and verified metrics.
 - **Reuse and simplicity:** Use the current transparent car cutout, wordmark, Simplon font and canonical one-liner.
 - **Evidence and unknowns:** The previous card centered only its logo. Measure the visible car including its speed lines and inspect the concentration of ink at feed size.
 - **Verification:** Render and inspect the 1200px and 320px card, measure the four visible bands and white margins, test fresh metadata and compare the live PNG with the approved local asset after CI.
-- **Resource budget:** One homepage generator and static asset revision, a focused visual regression and the existing release checks.
+- **Resource budget:** One static poster, the project card’s existing metric row, focused visual coverage and the existing release checks.
 
-- [x] Update the shared tagline to “Launch a token backed by your project’s revenue.” Reuse it in product introductions and preserve the guides’ factual explanations.
+- [x] Update the shared tagline to “A business model for the open web.” Reuse it in product introductions and preserve the guides’ factual explanations.
 - [x] Render the homepage poster and verify its common axis, balanced whitespace and new static URL.
+- [x] Reuse the preferred animated hero slogan variant and its mono font in the poster, keeping the hero animation intact.
+- [x] Give the project’s verified figures large bold values above smaller labels, refresh its image version, and render real Banny plus extreme, partial and missing metrics.
 - [x] Review the actual images at both sizes and prepare the release diff.
 
 ## Review
 
-- At 320px, the car including its speed lines, the wordmark and both lines have painted midpoints of 160, 160.5, 160.5 and 159.5 pixels. The car’s ink-weighted center is 161.4 pixels. White top and bottom margins measure 21 and 22 pixels. All edges are pure white and every pixel is opaque.
+- At 320px, the car including its speed lines, the wordmark and both lines have painted midpoints of 160, 160.5, 159.5 and 160 pixels. The car’s ink-weighted center is 161.4 pixels. White top and bottom margins measure 21 and 22 pixels. All edges are pure white and every pixel is opaque.
 - Two runs of the generator produced identical 1200 by 630 PNGs at the new v4 URL. The regression checks white corners, alignment at both sizes and consistency between the shared tagline and static manifest. The release check compares the public crawler image and its digest to the reviewed PNG.
+- Fourteen project PNGs covered Banny, each metric on its own, missing figures, long values and bounded owner counts. At 320px the largest pair left 83px after the Revnet signature and 18px at the right edge. Project images use a new versioned URL.

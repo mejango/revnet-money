@@ -1,7 +1,7 @@
 {
   "name": "Revnet",
   "short_name": "Revnet",
-  "description": "Launch a token backed by your project’s revenue.",
+  "description": "A business model for the open web.",
   "iconPath": "/assets/img/safe-app-icon.svg",
   "safe_apps_permissions": []
 }

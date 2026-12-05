@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import sharp from "sharp";
-import { REVNET_ONE_LINER } from "../src/lib/one-liner.ts";
+import { REVNET_HERO_LINES } from "../src/lib/one-liner.ts";
 import { REVNET_SOCIAL_IMAGE } from "../src/lib/social-image.ts";
 
 const { width, height, url } = REVNET_SOCIAL_IMAGE;
@@ -42,7 +42,10 @@ const card = new ImageResponse(
       height: Math.round((carWidth * carSize.height) / carSize.width),
     }),
     image(wordmark, "svg+xml", { width: 857, height: 80, marginTop: 55, marginBottom: 39 }),
-    createElement("div", { style: { width: 670, textAlign: "center" } }, REVNET_ONE_LINER),
+    // The final period leaves extra ink-free width in its monospace cell.
+    ...REVNET_HERO_LINES.map((line, index) =>
+      createElement("div", { key: line, style: { marginLeft: index === 1 ? 6 : 0 } }, line),
+    ),
   ),
   {
     width,
@@ -52,7 +55,7 @@ const card = new ImageResponse(
         name: "Simplon",
         weight: 400,
         style: "normal",
-        data: await readFile("public/fonts/SimplonNorm-Regular.otf"),
+        data: await readFile("public/fonts/SimplonMono-Regular.otf"),
       },
     ],
   },

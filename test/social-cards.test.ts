@@ -176,9 +176,7 @@ describe("project card", () => {
     mocks.group.mockResolvedValueOnce(group);
     mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
     const { texts } = await card();
-    expect(texts.join(" ")).toContain("$0");
-    expect(texts.join(" ").toLowerCase()).toContain("volume");
-    expect(texts.join(" ").toLowerCase()).toContain("owners");
+    expect(texts).toEqual(["Example", "$0", "Payment volume", "0", "Owners"]);
     expect((await card()).texts).toEqual(["Example"]);
   });
 

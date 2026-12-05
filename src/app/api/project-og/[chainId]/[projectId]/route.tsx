@@ -198,8 +198,9 @@ async function render({ params }: Context): Promise<Response> {
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
-  // From the top: a 56px margin, the 414px artwork row, 40px, the 2px keyline,
-  // 28px, the 40px signature band, and 50px below it.
+  // From the top: a 56px margin, the 414px artwork row, 16px, the 2px keyline,
+  // 18px, the 96px signature band (a 64px figure, 2px, its 30px caption), and
+  // 28px below it.
   return new ImageResponse(
     <div
       style={{
@@ -276,41 +277,36 @@ async function render({ params }: Context): Promise<Response> {
           )}
         </div>
       </div>
-      <div style={{ background: KEYLINE, flexShrink: 0, height: 2, marginTop: 40 }} />
-      {/* The signature band: the wordmark under the artwork's left edge, the figures
-          against the right margin. The figures give way before they reach the wordmark. */}
+      <div style={{ background: KEYLINE, flexShrink: 0, height: 2, marginTop: 16 }} />
+      {/* The signature band: the wordmark under the artwork's left edge, on the
+          captions' line; the figures against the right margin, each a large value
+          over its caption, left-aligned in its own column and never clipped. */}
       <div
         style={{
-          alignItems: "center",
+          alignItems: "flex-end",
           display: "flex",
           flexShrink: 0,
-          height: 40,
+          height: 96,
           justifyContent: "space-between",
-          marginTop: 28,
+          marginTop: 18,
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt="Revnet" src={WORDMARK} width={331} height={31} style={{ flexShrink: 0 }} />
         {metrics.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              fontSize: 33,
-              justifyContent: "flex-end",
-              lineHeight: 1.1,
-              marginLeft: 38,
-              minWidth: 0,
-              overflow: "hidden",
-              whiteSpace: "nowrap",
-            }}
-          >
+          <div style={{ display: "flex", flexShrink: 0, lineHeight: 1, whiteSpace: "nowrap" }}>
             {metrics.map(({ label, value }, index) => (
               <div
                 key={label}
-                style={{ display: "flex", alignItems: "baseline", marginLeft: index ? 32 : 0 }}
+                style={{
+                  alignItems: "flex-start",
+                  display: "flex",
+                  flexDirection: "column",
+                  marginLeft: index ? 56 : 0,
+                }}
               >
-                <div style={{ color: SOFT_INK }}>{label}</div>
-                <div style={{ fontSize: 42, fontWeight: 700, marginLeft: 12 }}>{value}</div>
+                <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: -1 }}>{value}</div>
+                <div style={{ color: SOFT_INK, fontSize: 30, marginTop: 2 }}>{label}</div>
               </div>
             ))}
           </div>
