@@ -85,7 +85,7 @@ async function card() {
     .raw()
     .toBuffer();
   expect(corner.toString("hex")).toBe(REVNET_CANVAS.slice(1).toLowerCase());
-  return drawn(mocks.drawn.at(-1));
+  return { ...drawn(mocks.drawn.at(-1)), bytes };
 }
 
 const fetched = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input));
@@ -192,6 +192,35 @@ describe("project card", () => {
     expect(drawn(artwork).images).toHaveLength(2);
     expect(drawn(projectDetails)).toEqual({ texts, images: [] });
     expect((await card()).texts).toEqual(["Example"]);
+  });
+
+  it("aligns the painted title and artwork tops while centering the artwork and wordmark", async () => {
+    mocks.project.mockResolvedValueOnce(project({ name: "Banny Network" }));
+    const { bytes } = await card();
+    for (const width of [1200, 320]) {
+      const { data, info } = await sharp(bytes)
+        .resize(width)
+        .removeAlpha()
+        .greyscale()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      // Sample each column independently. Dark pixels belong to the title, red artwork or wordmark.
+      const inkRows = (left: number, end: number) => {
+        const rows: number[] = [];
+        for (let y = 0; y < info.height; y++) {
+          const row = data.subarray(y * width + left, y * width + end);
+          if (row.some((shade) => shade < 160)) rows.push(y);
+        }
+        return rows;
+      };
+      const split = Math.round(width * 0.42);
+      const artwork = inkRows(0, split);
+      const title = inkRows(split, width);
+      expect(Math.abs(artwork[0] - title[0])).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(artwork[0] - (info.height - 1 - artwork[artwork.length - 1])),
+      ).toBeLessThanOrEqual(2);
+    }
   });
 
   it("draws blank, long and unbroken names and taglines", async () => {

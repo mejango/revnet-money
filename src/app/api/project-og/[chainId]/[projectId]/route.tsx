@@ -38,12 +38,21 @@ const ART = 414;
 /** The card's side margin, which the artwork and wordmark share. */
 const MARGIN = 64;
 /** From the artwork's bottom edge to the wordmark below it. */
-const SIGNATURE_GAP = 26;
+const SIGNATURE_GAP = 52;
 /**
  * Box margin above the figures. The 64px value's own line box and the copy's last
  * line add blank rows above the digits, so the painted gap is larger than this.
  */
-const METRICS_GAP = 4;
+const METRICS_GAP = 38;
+const WORDMARK_HEIGHT = 31;
+/** Centers the artwork, gap and wordmark in the 630px card: 67 above, 66 below. */
+const STACK_TOP = Math.round((630 - ART - SIGNATURE_GAP - WORDMARK_HEIGHT) / 2);
+/**
+ * Blank share of the title's font size between its 1.02 line box top and the top of
+ * Simplon Bold's capitals. Calibrated against the rendered PNG, so the printed
+ * title starts on the artwork's top edge.
+ */
+const TITLE_TOP_BEARING = 0.11;
 
 const ART_MAX_BYTES = 8 * 1024 * 1024;
 const ART_MAX_PIXELS = 16_777_216;
@@ -204,17 +213,20 @@ async function render({ params }: Context): Promise<Response> {
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
-  // Center each column independently so optional text never moves the artwork and wordmark.
+  const titleSize = name.length > 38 ? 60 : name.length > 21 ? 75 : 90;
+
+  // Both columns hang from the artwork's top edge, so optional text never moves the
+  // artwork and wordmark, and the title's printed top meets the artwork's.
   return new ImageResponse(
     <div
       style={{
-        alignItems: "center",
+        alignItems: "flex-start",
         background: REVNET_CANVAS,
         color: INK,
         display: "flex",
         fontFamily: "Simplon",
         height: "100%",
-        padding: `0 ${MARGIN}px`,
+        padding: `${STACK_TOP}px ${MARGIN}px 0`,
         width: "100%",
       }}
     >
@@ -252,7 +264,7 @@ async function render({ params }: Context): Promise<Response> {
           alt="Revnet"
           src={WORDMARK}
           width={331}
-          height={31}
+          height={WORDMARK_HEIGHT}
           style={{ flexShrink: 0, marginTop: SIGNATURE_GAP }}
         />
       </div>
@@ -269,11 +281,12 @@ async function render({ params }: Context): Promise<Response> {
         <div
           style={{
             display: "block",
-            fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
+            fontSize: titleSize,
             fontWeight: 700,
             letterSpacing: -2,
             lineClamp: 2,
             lineHeight: 1.02,
+            marginTop: -Math.round(titleSize * TITLE_TOP_BEARING),
             wordBreak: "break-word",
           }}
         >

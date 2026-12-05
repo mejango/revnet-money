@@ -121,3 +121,5 @@
 - When a screenshot chooses an existing slogan variant, share that exact copy and its type treatment with the card. For project metrics, check the actual value and caption hierarchy at feed size.
 - Place project metrics in the same text column as their title and tagline when the requested hierarchy groups them. Measure the common left edge and the blank space between description and values at feed size.
 - When a card should match the site background, use the same color source as the page canvas and verify computed browser styles against the generated pixels.
+- Match related cards by their painted whitespace at full and feed size. Check the artwork-to-signature and description-to-figures gaps separately from alignment.
+- A top-aligned title shares the image’s painted top, which can differ from its line box by the font ascent. Verify both the pixels and long-title fit.
