@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import sharp from "sharp";
+import { REVNET_CANVAS } from "../src/lib/brand-colors.mjs";
 import { REVNET_HERO_LINES } from "../src/lib/one-liner.ts";
 import { REVNET_SOCIAL_IMAGE } from "../src/lib/social-image.ts";
 
@@ -30,7 +31,7 @@ const card = new ImageResponse(
         width,
         height,
         color: ink,
-        background: "#FFFFFF",
+        background: REVNET_CANVAS,
         fontFamily: "Simplon",
         fontSize: 53,
         letterSpacing: -1,

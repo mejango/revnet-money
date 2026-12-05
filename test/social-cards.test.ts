@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { GET } from "@/app/api/project-og/[chainId]/[projectId]/route";
+import { REVNET_CANVAS } from "@/lib/brand-colors.mjs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import { NextRequest } from "next/server";
@@ -76,7 +77,14 @@ async function card() {
   });
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/png");
-  expect(pngSize(Buffer.from(await response.arrayBuffer()))).toEqual([1200, 630]);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  expect(pngSize(bytes)).toEqual([1200, 630]);
+  const corner = await sharp(bytes)
+    .extract({ left: 0, top: 0, width: 1, height: 1 })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+  expect(corner.toString("hex")).toBe(REVNET_CANVAS.slice(1).toLowerCase());
   return drawn(mocks.drawn.at(-1));
 }
 
@@ -107,7 +115,7 @@ beforeEach(async () => {
 
 describe("homepage poster", () => {
   it.each([1200, 320])(
-    "centers the artwork, wordmark and tagline lines on white at %ipx",
+    "centers the artwork, wordmark and tagline lines on the site canvas at %ipx",
     async (width) => {
       const { data, info } = await sharp(join("public", REVNET_SOCIAL_IMAGE.url))
         .resize({ width })
@@ -143,9 +151,9 @@ describe("homepage poster", () => {
         Math.ceil(10 * scale),
       );
       for (const pixel of [0, width - 1, width * (info.height - 1), width * info.height - 1]) {
-        expect([...data.subarray(pixel * info.channels, pixel * info.channels + 3)]).toEqual([
-          255, 255, 255,
-        ]);
+        expect(
+          data.subarray(pixel * info.channels, pixel * info.channels + 3).toString("hex"),
+        ).toBe(REVNET_CANVAS.slice(1).toLowerCase());
       }
     },
   );
@@ -175,8 +183,14 @@ describe("project card", () => {
     };
     mocks.group.mockResolvedValueOnce(group);
     mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
+    mocks.project.mockResolvedValueOnce(project({ projectTagline: "Shared gardens" }));
     const { texts } = await card();
-    expect(texts).toEqual(["Example", "$0", "Payment volume", "0", "Owners"]);
+    expect(texts).toEqual(["Example", "Shared gardens", "$0", "Payment volume", "0", "Owners"]);
+    const frame = mocks.drawn.at(-1);
+    if (!isValidElement<{ children: unknown[] }>(frame)) throw new Error("Missing card frame");
+    const [artwork, projectDetails] = frame.props.children;
+    expect(drawn(artwork).images).toHaveLength(2);
+    expect(drawn(projectDetails)).toEqual({ texts, images: [] });
     expect((await card()).texts).toEqual(["Example"]);
   });
 

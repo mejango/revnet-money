@@ -2503,24 +2503,24 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - Fourteen actual project PNGs covered both metrics, true zero, missing data, lower bounds, long names, failed images and extreme volume. At 320px the widest footer preserves 25px between the Revnet signature and metrics, and 18px at the right.
 - Banny's four indexed V6 deployments supplied $0 payment volume and 154 positive-balance participant rows for 129 distinct wallet addresses. Only an image fetch reads the bounded holder page. Public release verification checks the asset hash, crawler metadata and production metrics after CI.
 
-# Center the complete homepage share card on white
+# Homepage and project share card alignment
 
 ## Plan refinement
-- **Objective:** Center the visible hovercar, wordmark and each tagline line on a white homepage card, with balanced whitespace.
-- **System fit:** The existing generator owns the static image and shared social metadata identifies it to crawlers. The project renderer owns its independent image version, artwork and verified metrics.
-- **Reuse and simplicity:** Use the current transparent car cutout, wordmark, Simplon font and canonical one-liner.
-- **Evidence and unknowns:** The previous card centered only its logo. Measure the visible car including its speed lines and inspect the concentration of ink at feed size.
-- **Verification:** Render and inspect the 1200px and 320px card, measure the four visible bands and white margins, test fresh metadata and compare the live PNG with the approved local asset after CI.
-- **Resource budget:** One static poster, the project card’s existing metric row, focused visual coverage and the existing release checks.
+- **Objective:** Match the site canvas on both share cards, center the homepage artwork and original two-line slogan, and align project figures below the description.
+- **System fit:** The existing poster generator and project image endpoint publish independently versioned assets. The theme owns the site canvas. The project endpoint continues to use its existing indexed volume and owner figures.
+- **Reuse and simplicity:** Keep the transparent hovercar, wordmark, homepage hero’s mono type and selected rotating phrase. Share one canvas token with the Tailwind theme. Keep the project identity, artwork, wordmark and existing metric handling.
+- **Evidence and unknowns:** Read the live homepage and Banny computed styles, measure artwork including its speed lines, and check long names, one or no figures, large values and bounded owner counts.
+- **Verification:** Inspect 1200px and 320px PNGs, compare all corners to the website, measure the common left edge for project text and the actual outer margins of the project artwork and signature. Verify accessible crawler metadata and the approved PNG after CI.
+- **Resource budget:** Use existing renderers and assets, focused image tests, one reviewer for the project variants and the existing release pipeline.
 
-- [x] Update the shared tagline to “A business model for the open web.” Reuse it in product introductions and preserve the guides’ factual explanations.
-- [x] Render the homepage poster and verify its common axis, balanced whitespace and new static URL.
-- [x] Reuse the preferred animated hero slogan variant and its mono font in the poster, keeping the hero animation intact.
-- [x] Give the project’s verified figures large bold values above smaller labels, refresh its image version, and render real Banny plus extreme, partial and missing metrics.
-- [x] Review the actual images at both sizes and prepare the release diff.
+- [x] Share the exact “A business model for the open web.” slogan across the homepage poster, initial hero variant, introductions and metadata.
+- [x] Center the homepage artwork, wordmark and both slogan lines on the site canvas.
+- [x] Put large project values above their captions and move the pair underneath the project’s name and description. Remove the divider.
+- [x] Verify the centered artwork and signature stack, text alignment and spacing across the final project renders.
 
 ## Review
 
-- At 320px, the car including its speed lines, the wordmark and both lines have painted midpoints of 160, 160.5, 159.5 and 160 pixels. The car’s ink-weighted center is 161.4 pixels. White top and bottom margins measure 21 and 22 pixels. All edges are pure white and every pixel is opaque.
-- Two runs of the generator produced identical 1200 by 630 PNGs at the new v4 URL. The regression checks white corners, alignment at both sizes and consistency between the shared tagline and static manifest. The release check compares the public crawler image and its digest to the reviewed PNG.
-- Fourteen project PNGs covered Banny, each metric on its own, missing figures, long values and bounded owner counts. At 320px the largest pair left 83px after the Revnet signature and 18px at the right edge. Project images use a new versioned URL.
+- Live Chrome reported a body background of rgb(246, 254, 249) and a transparent main element on the homepage and Banny project. The Tailwind theme and both renderers now read the same canvas token.
+- At 320px, the homepage hovercar, wordmark and both lines of the slogan have painted midpoints of 160, 160.5, 159.5 and 160 pixels. The hovercar’s ink-weighted center is 161.4 pixels. Top and bottom margins measure 21 and 22 pixels.
+- The static card is 1200 by 630 pixels and reproduces byte for byte. Regression checks cover the site canvas, alignment at full and feed size, and the static manifest’s copy. The release check compares the public crawler descriptions, image dimensions and digest with the reviewed poster.
+- On the Banny project card, the artwork and signature had 80px above and 79px below at full size, and 21px on each side vertically at 320px. The description and payment volume aligned at x143, with a 3px gap from the last line of text to the figures. Fourteen render cases covered original art, absent art, long names, optional figures and bounded owner counts.

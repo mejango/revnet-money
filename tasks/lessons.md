@@ -119,3 +119,5 @@
 
 - When a share card should look centered, measure and inspect the visible artwork, wordmark and each line of copy together at feed size. Check the balance of the composition against the requested background.
 - When a screenshot chooses an existing slogan variant, share that exact copy and its type treatment with the card. For project metrics, check the actual value and caption hierarchy at feed size.
+- Place project metrics in the same text column as their title and tagline when the requested hierarchy groups them. Measure the common left edge and the blank space between description and values at feed size.
+- When a card should match the site background, use the same color source as the page canvas and verify computed browser styles against the generated pixels.

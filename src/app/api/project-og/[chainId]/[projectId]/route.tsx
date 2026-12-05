@@ -1,5 +1,6 @@
 import { getPreviewProject } from "@/app/[slug]/getProject";
 import { getPreviewSuckerGroup } from "@/app/[slug]/getSuckerGroup";
+import { REVNET_CANVAS } from "@/lib/brand-colors.mjs";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { JBCENTER_IPFS_GATEWAY } from "@/lib/jbcenter-ipfs";
 import { projectPreviewSlogan } from "@/lib/project-link-preview";
@@ -24,20 +25,25 @@ sharp.cache(false);
 
 export const runtime = "nodejs";
 
-// Warm paper with the Melon 950 ink of tailwind.config.mjs, which the wordmark and
+// The site canvas with the Melon 950 ink of tailwind.config.mjs, which the wordmark and
 // the homepage poster (scripts/generate-social-card.mjs) are drawn in. Melon 400
 // spring only backs the mark that stands in for missing artwork.
 const INK = "#15281D";
 const SOFT_INK = "#4B594F";
-const PAPER = "#F6F3E9";
 const PLATE = "#ECE8DA";
-const KEYLINE = "#D8D3C2";
 const SPRING = "#86D5A5";
 
 /** The artwork plate's side. */
 const ART = 414;
-/** The card's side margin, which the artwork, keyline and wordmark share. */
+/** The card's side margin, which the artwork and wordmark share. */
 const MARGIN = 64;
+/** From the artwork's bottom edge to the wordmark below it. */
+const SIGNATURE_GAP = 26;
+/**
+ * Box margin above the figures. The 64px value's own line box and the copy's last
+ * line add blank rows above the digits, so the painted gap is larger than this.
+ */
+const METRICS_GAP = 4;
 
 const ART_MAX_BYTES = 8 * 1024 * 1024;
 const ART_MAX_PIXELS = 16_777_216;
@@ -198,29 +204,26 @@ async function render({ params }: Context): Promise<Response> {
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
-  // From the top: a 56px margin, the 414px artwork row, 16px, the 2px keyline,
-  // 18px, the 96px signature band (a 64px figure, 2px, its 30px caption), and
-  // 28px below it.
+  // Center each column independently so optional text never moves the artwork and wordmark.
   return new ImageResponse(
     <div
       style={{
-        background: PAPER,
+        alignItems: "center",
+        background: REVNET_CANVAS,
         color: INK,
         display: "flex",
-        flexDirection: "column",
         fontFamily: "Simplon",
         height: "100%",
-        padding: `56px ${MARGIN}px 0`,
+        padding: `0 ${MARGIN}px`,
         width: "100%",
       }}
     >
       <div
         style={{
-          alignItems: "center",
+          alignItems: "flex-start",
           display: "flex",
+          flexDirection: "column",
           flexShrink: 0,
-          height: ART,
-          overflow: "hidden",
         }}
       >
         <div
@@ -244,57 +247,65 @@ async function render({ params }: Context): Promise<Response> {
             style={{ objectFit: "contain" }}
           />
         </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          alt="Revnet"
+          src={WORDMARK}
+          width={331}
+          height={31}
+          style={{ flexShrink: 0, marginTop: SIGNATURE_GAP }}
+        />
+      </div>
+      <div
+        style={{
+          alignItems: "flex-start",
+          display: "flex",
+          flex: 1,
+          flexDirection: "column",
+          marginLeft: 56,
+          minWidth: 0,
+        }}
+      >
         <div
-          style={{ display: "flex", flex: 1, flexDirection: "column", marginLeft: 56, minWidth: 0 }}
+          style={{
+            display: "block",
+            fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
+            fontWeight: 700,
+            letterSpacing: -2,
+            lineClamp: 2,
+            lineHeight: 1.02,
+            wordBreak: "break-word",
+          }}
         >
+          {name}
+        </div>
+        {tagline && (
           <div
             style={{
+              color: SOFT_INK,
               display: "block",
-              fontSize: name.length > 38 ? 60 : name.length > 21 ? 75 : 90,
-              fontWeight: 700,
-              letterSpacing: -2,
-              lineClamp: 2,
-              lineHeight: 1.02,
+              fontSize: 39,
+              lineClamp: 3,
+              lineHeight: 1.17,
+              marginTop: 20,
               wordBreak: "break-word",
             }}
           >
-            {name}
+            {tagline}
           </div>
-          {tagline && (
-            <div
-              style={{
-                color: SOFT_INK,
-                display: "block",
-                fontSize: 39,
-                lineClamp: 3,
-                lineHeight: 1.17,
-                marginTop: 20,
-                wordBreak: "break-word",
-              }}
-            >
-              {tagline}
-            </div>
-          )}
-        </div>
-      </div>
-      <div style={{ background: KEYLINE, flexShrink: 0, height: 2, marginTop: 16 }} />
-      {/* The signature band: the wordmark under the artwork's left edge, on the
-          captions' line; the figures against the right margin, each a large value
-          over its caption, left-aligned in its own column and never clipped. */}
-      <div
-        style={{
-          alignItems: "flex-end",
-          display: "flex",
-          flexShrink: 0,
-          height: 96,
-          justifyContent: "space-between",
-          marginTop: 18,
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img alt="Revnet" src={WORDMARK} width={331} height={31} style={{ flexShrink: 0 }} />
+        )}
+        {/* The figures hug the copy above: each a large value over its caption,
+            the first on the name's left edge, never wrapped or clipped. */}
         {metrics.length > 0 && (
-          <div style={{ display: "flex", flexShrink: 0, lineHeight: 1, whiteSpace: "nowrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexShrink: 0,
+              lineHeight: 1,
+              marginTop: METRICS_GAP,
+              whiteSpace: "nowrap",
+            }}
+          >
             {metrics.map(({ label, value }, index) => (
               <div
                 key={label}
@@ -302,7 +313,7 @@ async function render({ params }: Context): Promise<Response> {
                   alignItems: "flex-start",
                   display: "flex",
                   flexDirection: "column",
-                  marginLeft: index ? 56 : 0,
+                  marginLeft: index ? 40 : 0,
                 }}
               >
                 <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: -1 }}>{value}</div>
