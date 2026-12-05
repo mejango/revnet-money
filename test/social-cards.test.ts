@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   group: vi.fn(),
   participants: vi.fn(),
   drawn: [] as unknown[],
+  fonts: new Map<number, Buffer>(),
 }));
 vi.mock("@/app/[slug]/getProject", () => ({ getPreviewProject: mocks.project }));
 vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getPreviewSuckerGroup: mocks.group }));
@@ -29,6 +30,13 @@ vi.mock("next/og", async (importOriginal) => {
     ImageResponse: class extends ImageResponse {
       constructor(...args: ConstructorParameters<typeof ImageResponse>) {
         mocks.drawn.push(args[0]);
+        mocks.fonts.clear();
+        for (const font of args[1]?.fonts ?? []) {
+          mocks.fonts.set(
+            font.weight ?? 400,
+            Buffer.isBuffer(font.data) ? font.data : Buffer.from(font.data),
+          );
+        }
         super(...args);
       }
     },
@@ -57,6 +65,16 @@ const project = (overrides: Record<string, unknown> = {}) => ({
 function pngSize(bytes: Buffer): [number, number] {
   expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
   return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+}
+
+/** Non-background rows in a column of a grayscale card, including its red fixture artwork. */
+function inkRows(pixels: Buffer, width: number, left: number, end: number) {
+  const rows: number[] = [];
+  for (let y = 0; y * width < pixels.length; y++) {
+    if (pixels.subarray(y * width + left, y * width + end).some((shade) => shade < 160))
+      rows.push(y);
+  }
+  return rows;
 }
 
 /** The text and image sources the last card was drawn from. */
@@ -208,6 +226,15 @@ describe("project card", () => {
     });
     mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
     const { bytes } = await card();
+    for (const [weight, file] of [
+      [400, "Light"],
+      [500, "Regular"],
+      [700, "Bold"],
+    ] as const) {
+      expect(
+        mocks.fonts.get(weight)?.equals(readFileSync(`public/fonts/SimplonMono-${file}.otf`)),
+      ).toBe(true);
+    }
     for (const width of [1200, 320]) {
       const { data, info } = await sharp(bytes)
         .resize(width)
@@ -215,18 +242,9 @@ describe("project card", () => {
         .greyscale()
         .raw()
         .toBuffer({ resolveWithObject: true });
-      // Dark rows in the left column form a solid red image followed by a separate wordmark.
-      const inkRows = (left: number, end: number) => {
-        const rows: number[] = [];
-        for (let y = 0; y < info.height; y++) {
-          const row = data.subarray(y * width + left, y * width + end);
-          if (row.some((shade) => shade < 160)) rows.push(y);
-        }
-        return rows;
-      };
       const split = Math.round(width * 0.42);
-      const artwork = inkRows(0, split);
-      const details = inkRows(split, width);
+      const artwork = inkRows(data, width, 0, split);
+      const details = inkRows(data, width, split, width);
       const imageBottom = artwork.find((row, i) => artwork[i + 1] !== row + 1);
       if (imageBottom === undefined) throw new Error("Missing project artwork");
       const imageCenter = (artwork[0] + imageBottom) / 2;
@@ -237,6 +255,23 @@ describe("project card", () => {
       ).toBeLessThanOrEqual(2);
     }
   });
+
+  it.each(["Banny Network", "Defifa Game Network", "Juicebox Protocol V6"])(
+    "fits %s on one title line in the site font",
+    async (name) => {
+      mocks.project.mockResolvedValueOnce(project({ name }));
+      const { bytes } = await card();
+      const { data, info } = await sharp(bytes)
+        .removeAlpha()
+        .greyscale()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      // With no tagline or facts, the only painted rows in the right column are the title.
+      const rows = inkRows(data, info.width, Math.round(info.width * 0.42), info.width);
+      expect(rows.length).toBeGreaterThan(30);
+      expect(rows[rows.length - 1] - rows[0] + 1).toBe(rows.length);
+    },
+  );
 
   it("draws blank, long and unbroken names and taglines", async () => {
     mocks.project.mockResolvedValueOnce(project({ name: "  ", projectTagline: " " }));

@@ -124,3 +124,6 @@
 - Match related cards by their painted whitespace at full and feed size. Check the artwork-to-signature and description-to-figures gaps separately from alignment.
 - A top-aligned title shares the image’s painted top, which can differ from its line box by the font ascent. Verify both the pixels and long-title fit.
 - When centering a group relative to artwork, use the artwork alone as its reference. Verify the combined title, description and metrics at feed size and measure both painted centers.
+- Verify the font face actually used by visible project content against the live site’s computed family and weight. Rendering the same brand’s proportional face can still change line wrapping and the feel of the card.
+- For monospaced card titles, use the fixed glyph width and the available column width to fit real names, then exercise long unbroken and multiword names at feed size.
+- Check branded font weights at the intended preview size. For the project tagline, use the site’s Regular face at 500 so its strokes survive downsampling.

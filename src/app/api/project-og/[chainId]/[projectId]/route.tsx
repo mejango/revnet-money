@@ -37,13 +37,15 @@ const SPRING = "#86D5A5";
 const ART = 414;
 /** The card's side margin, which the artwork and wordmark share. */
 const MARGIN = 64;
+const CARD_WIDTH = 1200;
+const COLUMN_GAP = 56;
 /** From the artwork's bottom edge to the wordmark below it. */
 const SIGNATURE_GAP = 52;
 /**
  * Box margin above the figures. The 64px value's own line box and the copy's last
  * line add blank rows above the digits, so the painted gap is larger than this.
  */
-const METRICS_GAP = 38;
+const METRICS_GAP = 39;
 const WORDMARK_HEIGHT = 31;
 /** Centers the artwork, gap and wordmark in the 630px card: 67 above, 66 below. */
 const STACK_TOP = Math.round((630 - ART - SIGNATURE_GAP - WORDMARK_HEIGHT) / 2);
@@ -62,16 +64,23 @@ const WORDMARK = svgUri(asset("assets/img/revnet-hero.svg"));
 const MARK = svgUri(
   Buffer.from(asset("assets/img/small-bw.svg").toString("utf8").replaceAll("#000000", INK)),
 );
+// The site's visible face, with the weight mapping of src/app/layout.tsx: Light is 400.
 const FONTS = [
   {
-    name: "Simplon",
-    data: asset("fonts/SimplonNorm-Regular.otf"),
+    name: "Simplon Mono",
+    data: asset("fonts/SimplonMono-Light.otf"),
     weight: 400 as const,
     style: "normal" as const,
   },
   {
-    name: "Simplon",
-    data: asset("fonts/SimplonNorm-Bold.otf"),
+    name: "Simplon Mono",
+    data: asset("fonts/SimplonMono-Regular.otf"),
+    weight: 500 as const,
+    style: "normal" as const,
+  },
+  {
+    name: "Simplon Mono",
+    data: asset("fonts/SimplonMono-Bold.otf"),
     weight: 700 as const,
     style: "normal" as const,
   },
@@ -207,7 +216,10 @@ async function render({ params }: Context): Promise<Response> {
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
-  const titleSize = name.length > 38 ? 60 : name.length > 21 ? 75 : 90;
+  // Simplon Mono advances about 0.61em per character. Fit a single line until
+  // 48px, then wrap the name instead of shrinking its letters further.
+  const titleWidth = CARD_WIDTH - 2 * MARGIN - ART - COLUMN_GAP;
+  const titleSize = Math.max(48, Math.min(74, Math.floor((titleWidth / name.length + 2) / 0.61)));
 
   // The artwork and wordmark hang from a fixed top, so optional text never moves
   // them. The copy column is exactly as tall as the artwork plate and centers its
@@ -219,7 +231,7 @@ async function render({ params }: Context): Promise<Response> {
         background: REVNET_CANVAS,
         color: INK,
         display: "flex",
-        fontFamily: "Simplon",
+        fontFamily: "Simplon Mono",
         height: "100%",
         padding: `${STACK_TOP}px ${MARGIN}px 0`,
         width: "100%",
@@ -273,7 +285,7 @@ async function render({ params }: Context): Promise<Response> {
           justifyContent: "center",
           // The type's painted center sits just below the center of its line boxes.
           marginTop: -4,
-          marginLeft: 56,
+          marginLeft: COLUMN_GAP,
           minWidth: 0,
         }}
       >
@@ -297,7 +309,8 @@ async function render({ params }: Context): Promise<Response> {
               color: SOFT_INK,
               display: "block",
               flexShrink: 0,
-              fontSize: 39,
+              fontSize: 36,
+              fontWeight: 500,
               lineClamp: 3,
               lineHeight: 1.17,
               marginTop: 20,
@@ -338,7 +351,7 @@ async function render({ params }: Context): Promise<Response> {
       </div>
     </div>,
     {
-      width: 1200,
+      width: CARD_WIDTH,
       height: 630,
       fonts: FONTS,
       headers: {
