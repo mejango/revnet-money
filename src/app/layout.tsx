@@ -62,7 +62,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const url = new URL(fullPath, siteOrigin);
 
   const imgUrl = new URL(REVNET_SOCIAL_IMAGE.url, assetOrigin).href;
-  const image = { ...REVNET_SOCIAL_IMAGE, url: imgUrl };
+  const image = {
+    ...REVNET_SOCIAL_IMAGE,
+    url: imgUrl,
+    alt: `${REVNET_SOCIAL_IMAGE.alt} ${siteDescription}`,
+  };
   return {
     metadataBase: new URL(siteOrigin),
     title: siteTitle,

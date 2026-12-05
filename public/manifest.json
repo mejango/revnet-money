@@ -1,7 +1,7 @@
 {
   "name": "Revnet",
   "short_name": "Revnet",
-  "description": "Tokenized incentives backed by a balance sheet, on a schedule fixed at launch.",
+  "description": "A business model for the open web.",
   "iconPath": "/assets/img/safe-app-icon.svg",
   "safe_apps_permissions": []
 }

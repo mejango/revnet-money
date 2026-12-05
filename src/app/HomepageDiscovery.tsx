@@ -11,6 +11,7 @@ import type { IndexedProjectSummary } from "@/lib/bendystraw/types";
 import { mainnet } from "@/lib/chains";
 import { getIssuanceFingerprint } from "@/lib/issuanceFingerprint.server";
 import { formatCompact } from "@/lib/number";
+import { REVNET_HERO_SUFFIX } from "@/lib/one-liner";
 import { fillIndexedMetadata } from "@/lib/projectMetadataFill.server";
 import { JB_CHAINS, type JBChainId } from "@bananapus/nana-sdk-core";
 import Image from "next/image";
@@ -390,7 +391,7 @@ function HeroColumn() {
         />
         <p className="mt-7 max-w-full break-words text-[min(1.25rem,8cqi)] font-medium">
           A <RotatingTagline />
-          <span className="block whitespace-nowrap">for the open web.</span>
+          <span className="block whitespace-nowrap">{REVNET_HERO_SUFFIX}</span>
         </p>
         <HomeCreateLink className="mt-7 inline-flex min-h-12 items-center bg-teal-500 px-5 text-lg hover:bg-teal-600">
           Create yours

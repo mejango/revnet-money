@@ -2,12 +2,12 @@ import { AgentSkillsNote } from "@/components/guides/AgentSkillsNote";
 import { RevnetGuide } from "@/components/guides/RevnetGuide";
 import { Nav } from "@/components/layout/Nav";
 import { LEARN_GUIDE } from "@/lib/learn-guide";
+import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const description =
-  "Tokenized incentives backed by a balance sheet, on a schedule fixed at launch. Learn how payments, stages, cash outs, and loans work.";
+const description = `${REVNET_ONE_LINER} Learn how payments, stages, cash outs, and loans work.`;
 
 export const metadata: Metadata = {
   title: "Learn revnets",

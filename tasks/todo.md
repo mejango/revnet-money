@@ -2502,3 +2502,32 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - The homepage wordmark paints with 172px margins at full size and 46px at feed size. Pixel comparison showed the car and text retained their original positions and contents.
 - Fourteen actual project PNGs covered both metrics, true zero, missing data, lower bounds, long names, failed images and extreme volume. At 320px the widest footer preserves 25px between the Revnet signature and metrics, and 18px at the right.
 - Banny's four indexed V6 deployments supplied $0 payment volume and 154 positive-balance participant rows for 129 distinct wallet addresses. Only an image fetch reads the bounded holder page. Public release verification checks the asset hash, crawler metadata and production metrics after CI.
+
+# Homepage and project share card alignment
+
+## Plan refinement
+- **Objective:** Match the site canvas on both share cards, center the homepage artwork and original two-line slogan, and align project figures below the description.
+- **System fit:** The existing poster generator and project image endpoint publish independently versioned assets. The theme owns the site canvas. The project endpoint continues to use its existing indexed volume and owner figures.
+- **Reuse and simplicity:** Keep the transparent hovercar, wordmark, homepage hero’s mono type and selected rotating phrase. Share one canvas token with the Tailwind theme. Keep the project identity, artwork, wordmark and existing metric handling.
+- **Evidence and unknowns:** Read the live homepage and Banny computed styles, measure artwork including its speed lines, and check long names, one or no figures, large values and bounded owner counts.
+- **Verification:** Inspect 1200px and 320px PNGs, compare all corners to the website, measure the common left edge for project text and the actual outer margins of the project artwork and signature. Verify accessible crawler metadata and the approved PNG after CI.
+- **Resource budget:** Use existing renderers and assets, focused image tests, one reviewer for the project variants and the existing release pipeline.
+
+- [x] Share the exact “A business model for the open web.” slogan across the homepage poster, initial hero variant, introductions and metadata.
+- [x] Center the homepage artwork, wordmark and both slogan lines on the site canvas.
+- [x] Put large project values above their captions and move the pair underneath the project’s name and description. Remove the divider.
+- [x] Vertically center the whole project details column against the artwork alone. Match the reference gaps for artwork-to-signature and description-to-figures, then verify both source sizes and long or incomplete project data.
+
+## Review
+
+- Live Chrome reported a body background of rgb(246, 254, 249) and a transparent main element on the homepage and Banny project. The Tailwind theme and both renderers now read the same canvas token.
+- At 320px, the homepage hovercar, wordmark and both lines of the slogan have painted midpoints of 160, 160.5, 159.5 and 160 pixels. The hovercar’s ink-weighted center is 161.4 pixels. Top and bottom margins measure 21 and 22 pixels.
+- The static card is 1200 by 630 pixels and reproduces byte for byte. Regression checks cover the site canvas, alignment at full and feed size, and the static manifest’s copy. The release check compares the public crawler descriptions, image dimensions and digest with the reviewed poster.
+- On the Banny project card, the artwork and signature had 67px above and 66px below at full size, and 18px on each side vertically at 320px. The description and payment volume aligned at x143, with an 11px gap from the last line of text to the figures. Fourteen render cases covered original art, absent art, long names, optional figures and bounded owner counts.
+- The Banny detail column and artwork have painted centers of 274 and 273.5 at full size, and 72 and 72.5 at feed size. The artwork-to-signature gap measures 52px and the tagline-to-figures gap measures 42px at full size.
+
+- [x] Use the actual site Simplon Mono font weights for project-card copy. Render Banny and the verified Ethereum projects 3, 1 and 5, checking name/description wrapping, centered text, available figures and spacing at both sizes.
+- [x] Fit long titles to the available mono text column. Verify the full Ethereum project names, a long word, and multiple long text lines remain within bounds with clear spacing.
+- The project renderer now uses the same Simplon Mono Light and Bold faces as the website. Using actual indexed records, the full names Banny Network, Revnet Network, Defifa Game Network and Juicebox Protocol V6 fit one visible line at 74px, 73px, 55px and 52px respectively. Longer names wrap at a readable minimum size. All four illustrations and taglines were rendered from real project metadata.
+- [x] Use the same site's Simplon Mono Regular at 500 for the project tagline only; verify it reads at feed size on all four actual project cards.
+- The final gallery renders use Simplon Mono Regular (500) for the tagline, Bold (700) for names and values, and Light (400) for metric captions. All four verified names still fit on one line.

@@ -1,5 +1,7 @@
+import { REVNET_CANVAS } from "./src/lib/brand-colors.mjs";
+
 const melon = {
-  25: "#F6FEF9",
+  25: REVNET_CANVAS,
   50: "#EBFAF1",
   100: "#E1F7EA",
   200: "#C6EDD5",

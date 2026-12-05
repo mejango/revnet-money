@@ -5,6 +5,7 @@ import {
   JUICEBOX_MCP_URL,
   JUICEBOX_SKILLS_URL,
 } from "@/lib/agent-guide";
+import { REVNET_ONE_LINER } from "@/lib/one-liner";
 
 const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002";
 
@@ -14,7 +15,7 @@ const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002";
  */
 const LLMS_TXT = `# Revnet
 
-> Tokenized incentives backed by a balance sheet, on a schedule fixed at launch.
+> ${REVNET_ONE_LINER}
 > An operator can manage details but cannot change the schedule or withdraw the
 > balance. This site runs revnets on Juicebox V6 across Ethereum, Base, Arbitrum,
 > and Optimism, reading the contracts and Bendystraw, an index of their records.

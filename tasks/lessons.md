@@ -116,3 +116,14 @@
 - Judge titles, project art and fact text at a real 320px feed width. Give the project name and purpose more space when the available stats are zero or unknown. Preserve token units and omit a fact that cannot fit legibly.
 
 - When centering a share-card wordmark, measure the painted outer edges at feed and full size. Match the requested brand placement on project cards while giving the project name and art visual priority.
+
+- When a share card should look centered, measure and inspect the visible artwork, wordmark and each line of copy together at feed size. Check the balance of the composition against the requested background.
+- When a screenshot chooses an existing slogan variant, share that exact copy and its type treatment with the card. For project metrics, check the actual value and caption hierarchy at feed size.
+- Place project metrics in the same text column as their title and tagline when the requested hierarchy groups them. Measure the common left edge and the blank space between description and values at feed size.
+- When a card should match the site background, use the same color source as the page canvas and verify computed browser styles against the generated pixels.
+- Match related cards by their painted whitespace at full and feed size. Check the artwork-to-signature and description-to-figures gaps separately from alignment.
+- A top-aligned title shares the image’s painted top, which can differ from its line box by the font ascent. Verify both the pixels and long-title fit.
+- When centering a group relative to artwork, use the artwork alone as its reference. Verify the combined title, description and metrics at feed size and measure both painted centers.
+- Verify the font face actually used by visible project content against the live site’s computed family and weight. Rendering the same brand’s proportional face can still change line wrapping and the feel of the card.
+- For monospaced card titles, use the fixed glyph width and the available column width to fit real names, then exercise long unbroken and multiword names at feed size.
+- Check branded font weights at the intended preview size. For the project tagline, use the site’s Regular face at 500 so its strokes survive downsampling.

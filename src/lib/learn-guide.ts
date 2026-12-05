@@ -1,4 +1,5 @@
 import type { RevnetGuideContent, RevnetGuideSection } from "@/components/guides/RevnetGuide";
+import { REVNET_ONE_LINER } from "@/lib/one-liner";
 
 const GLOSSARY = (
   [
@@ -68,7 +69,7 @@ const SECTIONS: readonly RevnetGuideSection[] = [
     aliases: ["start-here"],
     part: "The basics",
     title: "What a revnet is",
-    summary: "Tokenized incentives backed by a balance sheet, on a schedule fixed at launch.",
+    summary: REVNET_ONE_LINER,
     paragraphs: [
       "Customers and supporters pay the revnet. Each payment adds to its balance sheet and gives the payer tokens, either newly created or bought from a [market](#markets-and-buybacks) when that gets them more. Part of every new batch goes to contributors through the revnet's splits.",
       "Owners can cash out, returning tokens for a share of the balance sheet, or [borrow](#loans) against their tokens. No team, founder, or [operator](#operator) can withdraw from it.",

@@ -1,11 +1,12 @@
 "use client";
 
+import { REVNET_HERO_PHRASE } from "@/lib/one-liner";
 import { useEffect, useState } from "react";
 
 // Each phrase follows "A", so none may start with a vowel sound. Keep them
 // 18 characters or fewer so they share a line with "A" on a 320px screen.
 const PHRASES = [
-  "business model",
+  REVNET_HERO_PHRASE,
   "revenue network",
   "community fund",
   "money engine",
