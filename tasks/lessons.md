@@ -123,3 +123,4 @@
 - When a card should match the site background, use the same color source as the page canvas and verify computed browser styles against the generated pixels.
 - Match related cards by their painted whitespace at full and feed size. Check the artwork-to-signature and description-to-figures gaps separately from alignment.
 - A top-aligned title shares the image’s painted top, which can differ from its line box by the font ascent. Verify both the pixels and long-title fit.
+- When centering a group relative to artwork, use the artwork alone as its reference. Verify the combined title, description and metrics at feed size and measure both painted centers.

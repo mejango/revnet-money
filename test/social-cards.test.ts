@@ -194,8 +194,19 @@ describe("project card", () => {
     expect((await card()).texts).toEqual(["Example"]);
   });
 
-  it("aligns the painted title and artwork tops while centering the artwork and wordmark", async () => {
-    mocks.project.mockResolvedValueOnce(project({ name: "Banny Network" }));
+  it("centers the painted project details against the artwork without including its wordmark", async () => {
+    mocks.project.mockResolvedValueOnce(
+      project({
+        name: "Banny Network",
+        projectTagline: "Look around, look closely. There are Bannys among us.",
+      }),
+    );
+    mocks.group.mockResolvedValueOnce({
+      id: "group",
+      volumeUsd: "0",
+      projects: { items: [{ chainId: 1, projectId: 45, version: 6 }] },
+    });
+    mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
     const { bytes } = await card();
     for (const width of [1200, 320]) {
       const { data, info } = await sharp(bytes)
@@ -204,7 +215,7 @@ describe("project card", () => {
         .greyscale()
         .raw()
         .toBuffer({ resolveWithObject: true });
-      // Sample each column independently. Dark pixels belong to the title, red artwork or wordmark.
+      // Dark rows in the left column form a solid red image followed by a separate wordmark.
       const inkRows = (left: number, end: number) => {
         const rows: number[] = [];
         for (let y = 0; y < info.height; y++) {
@@ -215,8 +226,12 @@ describe("project card", () => {
       };
       const split = Math.round(width * 0.42);
       const artwork = inkRows(0, split);
-      const title = inkRows(split, width);
-      expect(Math.abs(artwork[0] - title[0])).toBeLessThanOrEqual(1);
+      const details = inkRows(split, width);
+      const imageBottom = artwork.find((row, i) => artwork[i + 1] !== row + 1);
+      if (imageBottom === undefined) throw new Error("Missing project artwork");
+      const imageCenter = (artwork[0] + imageBottom) / 2;
+      const detailsCenter = (details[0] + details[details.length - 1]) / 2;
+      expect(Math.abs(imageCenter - detailsCenter)).toBeLessThanOrEqual(width === 320 ? 1 : 2);
       expect(
         Math.abs(artwork[0] - (info.height - 1 - artwork[artwork.length - 1])),
       ).toBeLessThanOrEqual(2);

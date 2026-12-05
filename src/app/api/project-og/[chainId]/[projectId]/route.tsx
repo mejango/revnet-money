@@ -47,12 +47,6 @@ const METRICS_GAP = 38;
 const WORDMARK_HEIGHT = 31;
 /** Centers the artwork, gap and wordmark in the 630px card: 67 above, 66 below. */
 const STACK_TOP = Math.round((630 - ART - SIGNATURE_GAP - WORDMARK_HEIGHT) / 2);
-/**
- * Blank share of the title's font size between its 1.02 line box top and the top of
- * Simplon Bold's capitals. Calibrated against the rendered PNG, so the printed
- * title starts on the artwork's top edge.
- */
-const TITLE_TOP_BEARING = 0.11;
 
 const ART_MAX_BYTES = 8 * 1024 * 1024;
 const ART_MAX_PIXELS = 16_777_216;
@@ -215,8 +209,9 @@ async function render({ params }: Context): Promise<Response> {
 
   const titleSize = name.length > 38 ? 60 : name.length > 21 ? 75 : 90;
 
-  // Both columns hang from the artwork's top edge, so optional text never moves the
-  // artwork and wordmark, and the title's printed top meets the artwork's.
+  // The artwork and wordmark hang from a fixed top, so optional text never moves
+  // them. The copy column is exactly as tall as the artwork plate and centers its
+  // title, tagline and figures against it, leaving the gap and wordmark out.
   return new ImageResponse(
     <div
       style={{
@@ -274,6 +269,10 @@ async function render({ params }: Context): Promise<Response> {
           display: "flex",
           flex: 1,
           flexDirection: "column",
+          height: ART,
+          justifyContent: "center",
+          // The type's painted center sits just below the center of its line boxes.
+          marginTop: -4,
           marginLeft: 56,
           minWidth: 0,
         }}
@@ -281,12 +280,12 @@ async function render({ params }: Context): Promise<Response> {
         <div
           style={{
             display: "block",
+            flexShrink: 0,
             fontSize: titleSize,
             fontWeight: 700,
             letterSpacing: -2,
             lineClamp: 2,
             lineHeight: 1.02,
-            marginTop: -Math.round(titleSize * TITLE_TOP_BEARING),
             wordBreak: "break-word",
           }}
         >
@@ -297,6 +296,7 @@ async function render({ params }: Context): Promise<Response> {
             style={{
               color: SOFT_INK,
               display: "block",
+              flexShrink: 0,
               fontSize: 39,
               lineClamp: 3,
               lineHeight: 1.17,

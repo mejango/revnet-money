@@ -2516,7 +2516,7 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - [x] Share the exact “A business model for the open web.” slogan across the homepage poster, initial hero variant, introductions and metadata.
 - [x] Center the homepage artwork, wordmark and both slogan lines on the site canvas.
 - [x] Put large project values above their captions and move the pair underneath the project’s name and description. Remove the divider.
-- [x] Verify the centered artwork and signature stack, text alignment and spacing across the final project renders.
+- [x] Vertically center the whole project details column against the artwork alone. Match the reference gaps for artwork-to-signature and description-to-figures, then verify both source sizes and long or incomplete project data.
 
 ## Review
 
@@ -2524,7 +2524,4 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - At 320px, the homepage hovercar, wordmark and both lines of the slogan have painted midpoints of 160, 160.5, 159.5 and 160 pixels. The hovercar’s ink-weighted center is 161.4 pixels. Top and bottom margins measure 21 and 22 pixels.
 - The static card is 1200 by 630 pixels and reproduces byte for byte. Regression checks cover the site canvas, alignment at full and feed size, and the static manifest’s copy. The release check compares the public crawler descriptions, image dimensions and digest with the reviewed poster.
 - On the Banny project card, the artwork and signature had 67px above and 66px below at full size, and 18px on each side vertically at 320px. The description and payment volume aligned at x143, with an 11px gap from the last line of text to the figures. Fourteen render cases covered original art, absent art, long names, optional figures and bounded owner counts.
-
-- [x] Increase the artwork-to-signature and tagline-to-figures gaps using the approved Juicebox card as reference. Aim for 48–56px and 38–46px of actual painted clearance, respectively. Keep the left stack centered and verify both render sizes before pushing.
-- [x] Top-align the title’s visible ink with the artwork while retaining the widened gaps and balanced outer margins. Check short, long and absent artwork cases.
-- The final Banny title and artwork both start at y67 full size and y18 at 320px. The artwork-to-signature gap measures 52px and 14px. The description-to-figures gap measures 42px and 11px. Long-name and missing-art cards also preserve the same title alignment.
+- The Banny detail column and artwork have painted centers of 274 and 273.5 at full size, and 72 and 72.5 at feed size. The artwork-to-signature gap measures 52px and the tagline-to-figures gap measures 42px at full size.
