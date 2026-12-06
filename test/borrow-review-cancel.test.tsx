@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   write: vi.fn(),
   toast: vi.fn(),
   hasPermissions: vi.fn(),
+  liveBorrowable: 10n ** 18n,
+  previewBorrowable: undefined as bigint | undefined,
   // How a sent loan step ends.
   end: vi.fn(),
   run: undefined as unknown as import("vitest").Mock,
@@ -41,12 +43,17 @@ vi.mock("wagmi", () => ({
         accountingContextForTokenOf: ETH_CONTEXT,
         revnetIdOfLoanWith: LOAN_REVNET_ID,
         loanOf: { amount: 1n, collateral: 1n, sourceToken: ETH_CONTEXT.token },
-        borrowableAmountFrom: [10n ** 18n, 0n],
+        borrowableAmountFrom: [mocks.liveBorrowable, 0n],
       })[functionName],
   }),
   useWalletClient: () => ({ data: {} }),
   useReadContract: ({ functionName }: { functionName?: string }) => ({
-    data: functionName === "PERMISSIONS" ? "0x0000000000000000000000000000000000000004" : undefined,
+    data:
+      functionName === "PERMISSIONS"
+        ? "0x0000000000000000000000000000000000000004"
+        : functionName === "borrowableAmountFrom" && mocks.previewBorrowable !== undefined
+          ? [mocks.previewBorrowable, mocks.previewBorrowable]
+          : undefined,
   }),
   // The chain's own receipt read, which a Safe proposal never makes.
   useWaitForTransactionReceipt: () => ({
@@ -117,6 +124,8 @@ beforeEach(() => {
   queryClient = new QueryClient();
   window.localStorage.clear();
   mocks.reset();
+  mocks.liveBorrowable = 10n ** 18n;
+  mocks.previewBorrowable = undefined;
   mocks.end.mockReset();
   mocks.write.mockReset();
   mocks.hasPermissions.mockResolvedValue(false);
@@ -219,5 +228,27 @@ describe("a second loan in the same mounted dialog", () => {
     release();
     await act(() => second!);
     expect(result.current.borrowStatus).toBe("success");
+  });
+
+  it("refuses to submit when live borrowable capacity drops below the reviewed floor", async () => {
+    mocks.previewBorrowable = 10n * 10n ** 18n;
+    mocks.liveBorrowable = 5n * 10n ** 18n;
+    const { result } = renderHook(() => useBorrowDialog({ projectId: 7n }), { wrapper });
+    act(() => result.current.handleOpenChange(true));
+    act(() => result.current.handleChainSelection(1));
+    act(() => result.current.setCollateralAmount("1"));
+    await waitFor(() => expect(result.current.selectedChainTokenConfig).toBeTruthy());
+    await waitFor(() => expect(result.current.minimumBorrowAmountPreview).toBeDefined());
+
+    await act(() => result.current.handleBorrow());
+
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(result.current.borrowStatus).toBe("error");
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: "destructive",
+        description: expect.stringContaining("borrowable amount dropped"),
+      }),
+    );
   });
 });

@@ -482,6 +482,8 @@ function tryEveryWayOut(name: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  mocks.borrowQuote = 10n ** 18n;
+  mocks.borrowQuoteError = false;
   mocks.sent = [];
   mocks.writeHooks = 0;
   mocks.nativeBase = true;
@@ -612,6 +614,7 @@ describe("a loan's source token, decimals and currency", () => {
   it("wallet-action:loans quotes and sends in the loans contract's onchain context, with one confirmation", async () => {
     // The indexer says ETH/18; the revnet's terminal accounts for USDC/6 on this chain.
     mocks.loanContext = { token: USDC, decimals: 6, currency: 909516616 };
+    mocks.borrowQuote = 10n ** 6n;
     mocks.freshBorrowable.mockResolvedValue(10n ** 6n);
     // The wallet prompt stays open, so the one confirm that led to it is still on screen.
     await confirmBorrow();

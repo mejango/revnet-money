@@ -133,10 +133,34 @@ describe("shields badge", () => {
 
     // One project lookup and one group lookup: the same number on another chain is another project.
     expect(mocks.query.mock.calls.map((call) => call[0])).toEqual([8453, 8453]);
-    expect(body.markdown).toContain("(https://revnet.app/base:8)");
+    expect(body.markdown).toContain("(https://revnet.money/base:8)");
     expect(decodeURIComponent(body.badgeUrl)).toBe(
-      "https://img.shields.io/endpoint?url=https://revnet.app/api/data/shields?projectId=8&chainId=8453&format=endpoint",
+      "https://img.shields.io/endpoint?url=https://revnet.money/api/data/shields?projectId=8&chainId=8453&format=endpoint",
     );
+  });
+
+  it("ignores attacker-controlled Host headers when building badge and markdown URLs", async () => {
+    mocks.query.mockReset();
+    mocks.query.mockImplementation(async (...args: unknown[]) => {
+      return (args[1] as { id: string }).id === "shield-project.v1"
+        ? { project: { id: "p", suckerGroupId: "group" } }
+        : {
+            suckerGroup: {
+              balanceUsd: null,
+              volumeUsd: "0",
+              projects: { items: [{ ...deployment, balance: "0", projectTokenBalances: null }] },
+            },
+          };
+    });
+    const response = await GET(
+      new Request("https://evil.example/api/data/shields?projectId=8&chainId=1", {
+        headers: { host: "evil.example" },
+      }),
+    );
+    const body = await response.json();
+    expect(body.badgeUrl).not.toContain("evil.example");
+    expect(body.markdown).not.toContain("evil.example");
+    expect(body.markdown).toContain("https://revnet.money/");
   });
 
   it.each([null, "CASH"])("keeps distinct %s tokens apart", async (tokenSymbol) => {

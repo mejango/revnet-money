@@ -61,7 +61,7 @@ async function image({ params }: Context): Promise<Response> {
     !Number.isSafeInteger(chainId) ||
     chainId <= 0 ||
     !Number.isSafeInteger(projectId) ||
-    projectId < 0
+    projectId <= 0
   ) {
     return Response.json({ error: "invalid project" }, { status: 400 });
   }

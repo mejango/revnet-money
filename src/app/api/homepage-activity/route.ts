@@ -2,17 +2,34 @@ import { getHomepageActivityPage } from "@/app/getHomepageActivity";
 import { readActivityRows } from "@/app/homepageActivityRows";
 import { NextResponse } from "next/server";
 
+function pageParam(value: string | null, fallback: number, min: number, max: number) {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < min) return fallback;
+  return Math.min(parsed, max);
+}
+
+const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" };
+
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const limit = Math.min(24, Math.max(1, Number(url.searchParams.get("limit")) || 8));
-  const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+  const { searchParams } = new URL(request.url);
+  const limit = pageParam(searchParams.get("limit"), 8, 1, 24);
+  const offset = pageParam(searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
   // `rows` pages by feed row: a row holds every event of one transaction.
-  const rows = Number(url.searchParams.get("rows"));
-  if (rows >= 1) {
+  const rawRows = searchParams.get("rows");
+  const rows = rawRows ? pageParam(rawRows, 0, 1, 24) : 0;
+  try {
+    if (rows >= 1) {
+      return NextResponse.json(await readActivityRows(getHomepageActivityPage, rows, offset), {
+        headers: CACHE_HEADERS,
+      });
+    }
+    const events = await getHomepageActivityPage(limit + 1, offset);
     return NextResponse.json(
-      await readActivityRows(getHomepageActivityPage, Math.min(24, Math.floor(rows)), offset),
+      { events: events.slice(0, limit), hasMore: events.length > limit },
+      { headers: CACHE_HEADERS },
     );
+  } catch {
+    return NextResponse.json({ error: "Activity is temporarily unavailable." }, { status: 503 });
   }
-  const events = await getHomepageActivityPage(limit + 1, offset);
-  return NextResponse.json({ events: events.slice(0, limit), hasMore: events.length > limit });
 }

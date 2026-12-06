@@ -73,7 +73,42 @@ export async function routerPayRouteWorks(
 export { parseTierMetadataJson, TIER_UNLIMITED_SUPPLY };
 export type TierDisplayMetadata = TierMetadata;
 
+import { isSafeInlineSvgMarkup } from "@/lib/safe-data-image";
+
 const APP_IPFS_GATEWAY = "https://juicebox.center/ipfs/";
+const SAFE_DATA_MEDIA_PREFIX =
+  /^data:(?:image\/(?:png|jpeg|jpg|webp|gif|avif|bmp|x-icon|vnd\.microsoft\.icon)|(?:audio|video)\/[a-z0-9.+-]+)[;,]/i;
+
+function decodeSvgDataUri(uri: string): string | null {
+  const match = /^data:image\/svg\+xml([^,]*),([\s\S]*)$/i.exec(uri);
+  if (!match) return null;
+  try {
+    if (match[1].toLowerCase().split(";").includes("base64")) {
+      const binary = atob(match[2].replace(/\s+/g, ""));
+      const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+    return decodeURIComponent(match[2]);
+  } catch {
+    return null;
+  }
+}
+
+function allowSafeTierMediaUrl(resolved: string | undefined): string | undefined {
+  if (!resolved) return undefined;
+  const trimmed = resolved.trim();
+  if (!trimmed) return undefined;
+  if (/^data:/i.test(trimmed)) {
+    if (SAFE_DATA_MEDIA_PREFIX.test(trimmed)) return trimmed;
+    const svg = decodeSvgDataUri(trimmed);
+    return svg !== null && isSafeInlineSvgMarkup(svg) ? trimmed : undefined;
+  }
+  try {
+    return new URL(trimmed).protocol === "https:" ? trimmed : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * The one tier-media resolution chain (shop tab AND pay strip): pick the
@@ -81,7 +116,12 @@ const APP_IPFS_GATEWAY = "https://juicebox.center/ipfs/";
  * can actually load (SVG-wrapper unwrapping + IPFS gateway routing).
  */
 export function tierDisplayMetadata(json: Record<string, unknown>): TierDisplayMetadata {
-  return sdkTierDisplayMetadata(json, APP_IPFS_GATEWAY);
+  const resolved = sdkTierDisplayMetadata(json, APP_IPFS_GATEWAY);
+  return {
+    ...resolved,
+    image: allowSafeTierMediaUrl(resolved.image),
+    animationUrl: allowSafeTierMediaUrl(resolved.animationUrl),
+  };
 }
 
 /**
@@ -93,7 +133,7 @@ export function tierDisplayMetadata(json: Record<string, unknown>): TierDisplayM
  * website parity; public gateways 504 on cold DHT lookups for these CIDs).
  */
 export function tierMediaAssetUrl(value: unknown): string | undefined {
-  return sdkTierMediaAssetUrl(value, APP_IPFS_GATEWAY);
+  return allowSafeTierMediaUrl(sdkTierMediaAssetUrl(value, APP_IPFS_GATEWAY));
 }
 
 /**
@@ -104,7 +144,7 @@ export function tierMediaAssetUrl(value: unknown): string | undefined {
  * tierMediaAssetUrl). Self-contained SVGs pass through untouched.
  */
 export function tierMediaImageUrl(image: unknown): string | undefined {
-  return sdkTierMediaImageUrl(image, APP_IPFS_GATEWAY);
+  return allowSafeTierMediaUrl(sdkTierMediaImageUrl(image, APP_IPFS_GATEWAY));
 }
 
 /** The longest payment note these forms send. */
