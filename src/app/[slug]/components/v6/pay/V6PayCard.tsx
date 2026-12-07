@@ -907,6 +907,7 @@ export function V6PayCard() {
         tierId: Number(item.tierId),
         quantity: item.quantity,
         name: item.name ?? `Item #${item.tierId}`,
+        imageUri: item.imageUri,
       }));
 
       let next: PreparedV6Pay;

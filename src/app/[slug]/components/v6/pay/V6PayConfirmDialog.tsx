@@ -1,6 +1,7 @@
 "use client";
 
 import { AllowedDecreaseField } from "@/components/AllowedDecreaseField";
+import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
 import { PaidMark, PayReceipt, payReceiptView } from "./PayReceipt";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
+import { PAY_ITEM_ART_FRAME } from "./ShopCartOffer";
 
 export { payContext };
 
@@ -79,7 +81,7 @@ export interface PreparedV6Pay {
   /** The exact Permit2 allowance the payer signs for this payment, free of gas; null when none is needed. */
   authorization: Permit2SignatureAuthorization | null;
   additionalPayment?: bigint;
-  cartRows: { tierId: number; quantity: number; name: string }[];
+  cartRows: { tierId: number; quantity: number; name: string; imageUri?: string }[];
   request: {
     address: Address;
     abi: Abi;
@@ -281,7 +283,30 @@ export function V6PayConfirmDialog({
                     <div className="flex flex-col gap-3 py-2">
                       {payContext(prepared, projectTokenSymbol).map((row) => (
                         <SummaryRow key={row.label} label={row.label}>
-                          {row.value}
+                          {row.label === "Items" ? (
+                            <span className="mt-1 flex flex-col gap-1.5">
+                              {prepared.cartRows.map((item) => (
+                                <span key={item.tierId} className="flex min-w-0 items-center gap-2">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`${PAY_ITEM_ART_FRAME} rounded-sm bg-white text-[10px] text-zinc-500`}
+                                  >
+                                    <ImageWithFallback
+                                      src={item.imageUri}
+                                      alt=""
+                                      className="size-full object-contain"
+                                      fallback={`#${item.tierId}`}
+                                    />
+                                  </span>
+                                  <span className="min-w-0 wrap-anywhere">
+                                    {item.quantity}× {item.name}
+                                  </span>
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            row.value
+                          )}
                         </SummaryRow>
                       ))}
                       {prepared.mode === "pay" && prepared.quoteFailed && !busy && !error ? (
