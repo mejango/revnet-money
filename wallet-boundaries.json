@@ -24,35 +24,35 @@
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 86,
+      "line": 87,
       "api": "registerReviewHandler",
       "boundary": "The one review dialog answers core's prompts: it returns core's confirmation for the model it showed, or null. It never signs or sends.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 87,
+      "line": 88,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a review; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 99,
+      "line": 100,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a flow choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 109,
+      "line": 110,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a funding chain choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 124,
+      "line": 125,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a Safe nonce choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"

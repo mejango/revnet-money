@@ -2,6 +2,7 @@
 
 import { FlowChoiceDialog } from "@/components/FlowChoiceDialog";
 import { LoadingText } from "@/components/ui/LoadingText";
+import { ReviewOpenContext } from "@/components/ui/reviewOpen";
 
 import {
   ReviewScopeContext,
@@ -182,7 +183,9 @@ export function TransactionReviewProvider({ children }: PropsWithChildren) {
 
   return (
     <ReviewScopeContext.Provider value={registerScope}>
-      {children}
+      <ReviewOpenContext.Provider value={active?.kind === "review"}>
+        {children}
+      </ReviewOpenContext.Provider>
       {active?.kind === "choice" ? (
         <FlowChoiceDialog
           key={active.id}
