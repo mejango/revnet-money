@@ -86,7 +86,7 @@ import {
   uniswapV4Deployment,
 } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
-import { PropsWithChildren, useEffect, useState } from "react";
+import { PropsWithChildren, useEffect, useRef, useState } from "react";
 import { erc20Abi, type Address, type PublicClient } from "viem";
 import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { readPoolSnapshot } from "../v6/owners/market/lib";
@@ -227,9 +227,13 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
   });
   // Still loading until the terminal has answered or failed: a review never opens on the
   // index's token and then changes under it.
-  // The index picks among several contexts, so it has to have answered or failed too.
+  // Only wait for the index when multiple onchain contexts exist (or none resolved onchain)
+  // so a slow/unavailable BendyStraw never stalls cash-out when onchain authority is unambiguous.
+  const waitingForIndexTiebreak =
+    (!onchainContexts || onchainContexts.length !== 1) &&
+    (projectIndexLoading || groupIndexLoading);
   const liveTokenConfig =
-    contextsPending || projectIndexLoading || groupIndexLoading
+    contextsPending || waitingForIndexTiebreak
       ? null
       : (pickAccountingContext(onchainContexts, indexedTokenConfig) ?? indexedTokenConfig);
   // An open review keeps the token it opened with: its rows, its quote and the call it sends
@@ -455,7 +459,11 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
       ]
     : [];
 
+  const submittingRef = useRef(false);
+
   const startCashOut = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       if (!pairVerified) {
@@ -617,6 +625,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
         description: cashOutExecutionErrorMessage(err) ?? formatWalletError(err),
       });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

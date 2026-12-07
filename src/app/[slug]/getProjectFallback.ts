@@ -2,6 +2,7 @@ import type { ProjectQuery } from "@/lib/bendystraw/types";
 import { revertedNonexistentToken } from "@/lib/contract-revert";
 import type { IndexedReadStatus } from "@/lib/projectIndexStatus";
 import { fetchIpfsMetadata } from "@/lib/projectMetadataFill.server";
+import { sharedDisplayRead } from "@/lib/server/projectDisplayCache";
 import { getViemPublicClient } from "@/lib/wagmiTransports";
 import {
   getJBContractAddress,
@@ -29,108 +30,115 @@ type ProjectRow = NonNullable<ProjectQuery["project"]>;
  * rethrows transport failures so an RPC outage surfaces as an error rather
  * than a false 404.
  */
+const ONCHAIN_FALLBACK_TTL_MS = 20_000;
+
 const getOnchainProjectFallback = cache(
-  async (projectId: number, chainId: JBChainId): Promise<ProjectRow | null> => {
-    const client = getViemPublicClient(chainId);
-    const id = BigInt(projectId);
+  async (projectId: number, chainId: JBChainId): Promise<ProjectRow | null> =>
+    sharedDisplayRead(
+      ["onchain-fallback", chainId, projectId],
+      async () => {
+        const client = getViemPublicClient(chainId);
+        const id = BigInt(projectId);
 
-    let owner: Address;
-    try {
-      owner = await client.readContract({
-        address: getJBContractAddress(JBCoreContracts.JBProjects, 6, chainId),
-        abi: jbProjectsAbi,
-        functionName: "ownerOf",
-        args: [id],
-      });
-    } catch (err) {
-      // ownerOf reverts with ERC721NonexistentToken for a project that was
-      // never minted. Any other failure, a node's -32603 included, rethrows.
-      if (revertedNonexistentToken(err)) return null;
-      throw err;
-    }
-
-    const directory = getJBContractAddress(JBCoreContracts.JBDirectory, 6, chainId);
-    const [controller, terminals] = await Promise.all([
-      client
-        .readContract({
-          address: directory,
-          abi: jbDirectoryAbi,
-          functionName: "controllerOf",
-          args: [id],
-        })
-        .catch(() => zeroAddress),
-      client
-        .readContract({
-          address: directory,
-          abi: jbDirectoryAbi,
-          functionName: "terminalsOf",
-          args: [id],
-        })
-        .catch(() => [] as readonly Address[]),
-    ]);
-
-    // The row's token/decimals/currency fields are the ACCOUNTING CONTEXT —
-    // what the project is paid in — sourced from the primary terminal. The
-    // project's own ERC-20 is a different token and must not fill them.
-    const primaryTerminal = terminals[0];
-    const context = primaryTerminal
-      ? await client
-          .readContract({
-            address: primaryTerminal,
-            abi: jbMultiTerminalAbi,
-            functionName: "accountingContextsOf",
+        let owner: Address;
+        try {
+          owner = await client.readContract({
+            address: getJBContractAddress(JBCoreContracts.JBProjects, 6, chainId),
+            abi: jbProjectsAbi,
+            functionName: "ownerOf",
             args: [id],
-          })
-          .then((contexts) => contexts[0] ?? null)
-          .catch(() => null)
-      : null;
+          });
+        } catch (err) {
+          // ownerOf reverts with ERC721NonexistentToken for a project that was
+          // never minted. Any other failure, a node's -32603 included, rethrows.
+          if (revertedNonexistentToken(err)) return null;
+          throw err;
+        }
 
-    const metadataUri =
-      controller === zeroAddress
-        ? null
-        : await client
+        const directory = getJBContractAddress(JBCoreContracts.JBDirectory, 6, chainId);
+        const [controller, terminals] = await Promise.all([
+          client
             .readContract({
-              address: controller,
-              abi: jbControllerAbi,
-              functionName: "uriOf",
+              address: directory,
+              abi: jbDirectoryAbi,
+              functionName: "controllerOf",
               args: [id],
             })
-            .catch(() => null);
+            .catch(() => zeroAddress),
+          client
+            .readContract({
+              address: directory,
+              abi: jbDirectoryAbi,
+              functionName: "terminalsOf",
+              args: [id],
+            })
+            .catch(() => [] as readonly Address[]),
+        ]);
 
-    const [metadata, tokenSymbol] = await Promise.all([
-      fetchIpfsMetadata(metadataUri || null),
-      !context
-        ? null
-        : context.token.toLowerCase() === NATIVE_TOKEN.toLowerCase()
-          ? "ETH"
-          : client
-              .readContract({ address: context.token, abi: erc20Abi, functionName: "symbol" })
-              .catch(() => null),
-    ]);
+        // The row's token/decimals/currency fields are the ACCOUNTING CONTEXT —
+        // what the project is paid in — sourced from the primary terminal. The
+        // project's own ERC-20 is a different token and must not fill them.
+        const primaryTerminal = terminals[0];
+        const context = primaryTerminal
+          ? await client
+              .readContract({
+                address: primaryTerminal,
+                abi: jbMultiTerminalAbi,
+                functionName: "accountingContextsOf",
+                args: [id],
+              })
+              .then((contexts) => contexts[0] ?? null)
+              .catch(() => null)
+          : null;
 
-    let revOwner: string | null = null;
-    try {
-      revOwner = getJBContractAddress(RevnetCoreContracts.REVOwner, 6, chainId);
-    } catch {
-      // No REVOwner deployment known for this chain.
-    }
+        const metadataUri =
+          controller === zeroAddress
+            ? null
+            : await client
+                .readContract({
+                  address: controller,
+                  abi: jbControllerAbi,
+                  functionName: "uriOf",
+                  args: [id],
+                })
+                .catch(() => null);
 
-    return {
-      projectId,
-      metadataUri: metadataUri || null,
-      handle: null,
-      createdAt: 0,
-      suckerGroupId: "",
-      logoUri: typeof metadata?.logoUri === "string" ? metadata.logoUri : null,
-      name: typeof metadata?.name === "string" ? metadata.name : null,
-      version: 6,
-      token: context?.token ?? null,
-      decimals: context?.decimals ?? null,
-      currency: context ? Number(context.currency) : null,
-      tokenSymbol: typeof tokenSymbol === "string" ? tokenSymbol : null,
-      isRevnet: revOwner ? owner.toLowerCase() === revOwner.toLowerCase() : null,
-    };
-  },
+        const [metadata, tokenSymbol] = await Promise.all([
+          fetchIpfsMetadata(metadataUri || null),
+          !context
+            ? null
+            : context.token.toLowerCase() === NATIVE_TOKEN.toLowerCase()
+              ? "ETH"
+              : client
+                  .readContract({ address: context.token, abi: erc20Abi, functionName: "symbol" })
+                  .catch(() => null),
+        ]);
+
+        let revOwner: string | null = null;
+        try {
+          revOwner = getJBContractAddress(RevnetCoreContracts.REVOwner, 6, chainId);
+        } catch {
+          // No REVOwner deployment known for this chain.
+        }
+
+        return {
+          projectId,
+          metadataUri: metadataUri || null,
+          handle: null,
+          createdAt: 0,
+          suckerGroupId: "",
+          logoUri: typeof metadata?.logoUri === "string" ? metadata.logoUri : null,
+          name: typeof metadata?.name === "string" ? metadata.name : null,
+          version: 6,
+          token: context?.token ?? null,
+          decimals: context?.decimals ?? null,
+          currency: context ? Number(context.currency) : null,
+          tokenSymbol: typeof tokenSymbol === "string" ? tokenSymbol : null,
+          isRevnet: revOwner ? owner.toLowerCase() === revOwner.toLowerCase() : null,
+        };
+      },
+      { staleTime: ONCHAIN_FALLBACK_TTL_MS },
+    ),
 );
 
 /**

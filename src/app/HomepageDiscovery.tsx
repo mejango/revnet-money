@@ -14,6 +14,7 @@ import { formatCompact } from "@/lib/number";
 import { REVNET_HERO_SUFFIX } from "@/lib/one-liner";
 import { fillIndexedMetadata } from "@/lib/projectMetadataFill.server";
 import { JB_CHAINS, type JBChainId } from "@bananapus/nana-sdk-core";
+import { unstable_cache } from "next/cache";
 import Image from "next/image";
 import { Suspense, type ReactNode } from "react";
 import { formatUnits, isAddress, type Address } from "viem";
@@ -37,10 +38,8 @@ type HomepageProject = IndexedProjectSummary & {
   chainIds?: JBChainId[];
 };
 
-async function getHomepageProjects(
-  orderBy: "trendingScore" | "createdAt",
-): Promise<HomepageProject[]> {
-  try {
+const readHomepageProjects = unstable_cache(
+  async (orderBy: "trendingScore" | "createdAt"): Promise<HomepageProject[]> => {
     const data = await queryBendystraw(mainnet.id, IndexedProjectsOperation, {
       where: { version: 6, isRevnet: true },
       orderBy,
@@ -89,6 +88,16 @@ async function getHomepageProjects(
         };
       }),
     );
+  },
+  ["homepage-projects-v1"],
+  { revalidate: 60 },
+);
+
+async function getHomepageProjects(
+  orderBy: "trendingScore" | "createdAt",
+): Promise<HomepageProject[]> {
+  try {
+    return await readHomepageProjects(orderBy);
   } catch {
     return [];
   }

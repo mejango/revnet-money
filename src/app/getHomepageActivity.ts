@@ -6,6 +6,7 @@ import type { ActivityEventsQuery } from "@/lib/bendystraw/types";
 import { mainnet } from "@/lib/chains";
 import { getIssuanceFingerprint } from "@/lib/issuanceFingerprint.server";
 import { fillIndexedMetadata } from "@/lib/projectMetadataFill.server";
+import { sharedDisplayRead } from "@/lib/server/projectDisplayCache";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 
 export type HomepageRawActivity = ActivityEventsQuery["activityEvents"]["items"][number] & {
@@ -71,46 +72,59 @@ function relevant(event: HomepageRawActivity) {
   );
 }
 
+const MAX_SCAN_PAGES = 5;
+const HOMEPAGE_ACTIVITY_TTL_MS = 15_000;
+
 export async function getHomepageActivityPage(limit = 8, offset = 0) {
-  try {
-    const wanted = offset + limit;
-    const matches: HomepageRawActivity[] = [];
-    let sourceOffset = 0;
-    let totalCount = Number.POSITIVE_INFINITY;
-    while (matches.length < wanted && sourceOffset < totalCount) {
-      const data = await queryBendystraw(mainnet.id, ActivityEventsOperation, {
-        where: { version: 6 },
-        orderBy: "timestamp",
-        orderDirection: "desc",
-        limit: 100,
-        offset: sourceOffset,
-      });
-      const items = data.activityEvents.items ?? [];
-      totalCount = data.activityEvents.totalCount ?? sourceOffset + items.length;
-      matches.push(...items.filter(relevant));
-      sourceOffset += items.length;
-      if (!items.length) break;
-    }
-    const page = await fillActivityProjects(matches.slice(offset, wanted));
-    const tickers = await tickersFor(page);
-    const fingerprints = new Map<string, Promise<number[]>>();
-    return Promise.all(
-      page.map(async (event) => {
-        const key = `${event.chainId}:${event.project?.projectId ?? 0}`;
-        if (event.project && !fingerprints.has(key)) {
-          fingerprints.set(
-            key,
-            getIssuanceFingerprint(event.project.projectId, event.chainId as JBChainId),
-          );
+  const safeLimit = Math.max(1, Math.min(25, Math.trunc(limit)));
+  const safeOffset = Math.max(0, Math.min(200, Math.trunc(offset)));
+  return sharedDisplayRead(
+    ["homepage-activity", safeLimit, safeOffset],
+    async () => {
+      try {
+        const wanted = safeOffset + safeLimit;
+        const matches: HomepageRawActivity[] = [];
+        let sourceOffset = 0;
+        let totalCount = Number.POSITIVE_INFINITY;
+        let pages = 0;
+        while (matches.length < wanted && sourceOffset < totalCount && pages < MAX_SCAN_PAGES) {
+          pages += 1;
+          const data = await queryBendystraw(mainnet.id, ActivityEventsOperation, {
+            where: { version: 6 },
+            orderBy: "timestamp",
+            orderDirection: "desc",
+            limit: 100,
+            offset: sourceOffset,
+          });
+          const items = data.activityEvents.items ?? [];
+          totalCount = data.activityEvents.totalCount ?? sourceOffset + items.length;
+          matches.push(...items.filter(relevant));
+          sourceOffset += items.length;
+          if (!items.length) break;
         }
-        return {
-          ...event,
-          issuanceFingerprint: (await fingerprints.get(key)) ?? [],
-          tokenTicker: tickers.get(key),
-        };
-      }),
-    );
-  } catch {
-    return [];
-  }
+        const page = await fillActivityProjects(matches.slice(safeOffset, wanted));
+        const tickers = await tickersFor(page);
+        const fingerprints = new Map<string, Promise<number[]>>();
+        return Promise.all(
+          page.map(async (event) => {
+            const key = `${event.chainId}:${event.project?.projectId ?? 0}`;
+            if (event.project && !fingerprints.has(key)) {
+              fingerprints.set(
+                key,
+                getIssuanceFingerprint(event.project.projectId, event.chainId as JBChainId),
+              );
+            }
+            return {
+              ...event,
+              issuanceFingerprint: (await fingerprints.get(key)) ?? [],
+              tokenTicker: tickers.get(key),
+            };
+          }),
+        );
+      } catch {
+        return [];
+      }
+    },
+    { staleTime: HOMEPAGE_ACTIVITY_TTL_MS, keep: (rows) => rows.length > 0 },
+  );
 }

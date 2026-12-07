@@ -2,6 +2,7 @@
 import { GET } from "@/app/api/project-og/[chainId]/[projectId]/route";
 import { REVNET_CANVAS } from "@/lib/brand-colors.mjs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
+import { clearOgCardCache } from "@/lib/server/ogCardCache";
 import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import { NextRequest } from "next/server";
 import { existsSync, readFileSync } from "node:fs";
@@ -118,6 +119,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  clearOgCardCache();
   png ??= await sharp({ create: { width: 8, height: 8, channels: 3, background: "#f00" } })
     .png()
     .toBuffer();

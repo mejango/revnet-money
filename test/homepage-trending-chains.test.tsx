@@ -3,6 +3,7 @@ import { type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), group: vi.fn() }));
+vi.mock("next/cache", () => ({ unstable_cache: <T,>(fn: T) => fn }));
 vi.mock("@/lib/bendystraw/query.server", () => ({ queryBendystraw: mocks.query }));
 vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getSuckerGroup: mocks.group }));
 vi.mock("@/lib/projectMetadataFill.server", () => ({
