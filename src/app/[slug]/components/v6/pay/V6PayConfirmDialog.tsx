@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAwaitingReview } from "@/components/ui/reviewOpen";
 import { SummaryRow } from "@/components/ui/TxProgress";
 import { TxSteps } from "@/components/ui/TxSteps";
 import { etherscanLink } from "@/lib/utils";
@@ -169,6 +170,8 @@ export function V6PayConfirmDialog({
     prepared,
     phase !== "ready" || !prepared || recovering || !address || !quoteSettled,
   );
+  // The review comes first: until it is answered, this shows only what the payment is waiting on.
+  const awaitingReview = useAwaitingReview(open) && !recovering;
   // Its outcomes are read from the confirmed logs once; none proven leaves the plain confirmation.
   const paidReceipt = confirmed?.receipt;
   const matches = confirmed?.matches;
@@ -273,11 +276,13 @@ export function V6PayConfirmDialog({
                 </div>
               ) : (
                 <>
-                  {phase === "preparing" ? (
+                  {phase === "preparing" || (awaitingReview && prepared) ? (
                     <div className="py-4 text-sm text-zinc-500">
-                      {address
-                        ? PHASE_LABELS.preparing
-                        : "Connect your wallet to get a live quote."}
+                      {!address
+                        ? "Connect your wallet to get a live quote."
+                        : busy
+                          ? PHASE_LABELS[phase as keyof typeof PHASE_LABELS]
+                          : PHASE_LABELS.preparing}
                     </div>
                   ) : prepared ? (
                     <div className="flex flex-col gap-3 py-2">

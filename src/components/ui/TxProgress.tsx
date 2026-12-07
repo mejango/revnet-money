@@ -7,6 +7,7 @@ import {
   useEnclosingModalCard,
   useHoldEnclosingModal,
 } from "@/components/ui/ModalShell";
+import { useAwaitingReview } from "@/components/ui/reviewOpen";
 import { TxSteps } from "@/components/ui/TxSteps";
 import { formatTransactionMessage } from "@/lib/utils";
 import { useStartOnce } from "@bananapus/nana-sdk-core/review/react";
@@ -75,6 +76,8 @@ export function TxProgress({
   // Once per opening or preparation: a cancelled review leaves the progress to its site, never
   // reopens itself; a new preparation is a new write.
   useStartOnce(open, !!preparing, start, undefined, !!busy || !!complete || !!error);
+  const awaitingReview =
+    useAwaitingReview(open) && !!start && !complete && !error && !footerContent;
   // Inside a ModalShell already, the confirm replaces that card's content in
   // place: one scrim, one card, and closing brings the form back.
   const host = useEnclosingModalCard();
@@ -99,7 +102,7 @@ export function TxProgress({
       className={
         host
           ? "w-full bg-melon-25"
-          : "w-full max-w-lg overflow-hidden border border-melon-700 bg-melon-25 shadow-2xl max-sm:max-w-none max-sm:border-x-0 sm:my-auto"
+          : `w-full max-w-lg overflow-hidden border border-melon-700 bg-melon-25 shadow-2xl max-sm:max-w-none max-sm:border-x-0 ${awaitingReview ? "" : "sm:my-auto"}`
       }
     >
       <header className="flex items-start justify-between gap-4 border-b border-melon-300 bg-melon-25 px-5 py-4">
@@ -117,7 +120,7 @@ export function TxProgress({
         />
       </header>
       <div className="space-y-4 px-5 py-5">
-        {preparing ? (
+        {preparing || awaitingReview ? (
           <p className="py-2 text-sm text-amber-900" role="status">
             {typeof statusText === "string" ? (
               <LoadingText text={statusText} active />
