@@ -187,4 +187,25 @@ export async function resolveProjectRouteUncached(
   }
 }
 
-export const resolveProjectRoute = cache(resolveProjectRouteUncached);
+// Single-flight coalescing only (no post-settlement TTL): concurrent visitors
+// landing on the same /@handle share one live proof, while ENS or operator
+// rotations take effect immediately on the next request.
+const inflightHandles = new Map<string, Promise<ResolvedProjectRoute | null>>();
+
+async function resolveProjectRouteCoalesced(slug: string): Promise<ResolvedProjectRoute | null> {
+  const decodedSlug = decodeProjectRouteSlug(slug);
+  if (decodedSlug === null) return null;
+  if (!decodedSlug.startsWith("@")) return resolveProjectRouteUncached(slug);
+
+  const key = decodedSlug.toLowerCase();
+  const existing = inflightHandles.get(key);
+  if (existing) return existing;
+
+  const work = resolveProjectRouteUncached(slug).finally(() => {
+    inflightHandles.delete(key);
+  });
+  inflightHandles.set(key, work);
+  return work;
+}
+
+export const resolveProjectRoute = cache(resolveProjectRouteCoalesced);

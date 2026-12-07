@@ -7,7 +7,7 @@ import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOpenedOnce } from "@/hooks/useOpenedOnce";
-import { signPayAuthorization, useReviewedAction } from "@/hooks/useReviewedAction";
+import { ReviewRefusal, signPayAuthorization, useReviewedAction } from "@/hooks/useReviewedAction";
 import { useSecondsUntil } from "@/hooks/useSecondsUntil";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { ProjectPayNoticeOperation } from "@/lib/bendystraw";
@@ -65,10 +65,11 @@ import {
   planErc20PayAuthorization,
   prepareUserPay,
   resolvePaymentTerminal,
+  resolveProject721Hook,
   type SignedPermit2PayAuthorization,
   type UserPayTiers,
 } from "@bananapus/nana-sdk-core/v6";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -563,6 +564,11 @@ export function V6PayCard() {
   ].join("|");
 
   // ---- Debounced live preview via the best route (multi vs router) ----
+  const queryClient = useQueryClient();
+  const defaultQueryStaleTime = queryClient.getDefaultOptions().queries?.staleTime;
+  const payQuoteStaleTime =
+    typeof defaultQueryStaleTime === "number" ? Math.min(defaultQueryStaleTime, 10_000) : 0;
+
   const {
     data: preview,
     isFetching: previewLoading,
@@ -574,6 +580,7 @@ export function V6PayCard() {
   } = useQuery({
     queryKey: ["v6PayPreview", quoteScope, tiersKey],
     enabled: !!publicClient && !!selected && mode === "pay" && (amountRaw > 0n || cartCount > 0),
+    staleTime: payQuoteStaleTime,
     // Only a change to tier metadata can retain the preceding direct quote as a display estimate.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === quoteScope &&
@@ -1090,8 +1097,10 @@ export function V6PayCard() {
     dispatch({ type: "prepare" });
   };
 
+  const confirmingRef = useRef(false);
+
   const confirm = async () => {
-    if (!publicClient || !address) return;
+    if (!publicClient || !address || confirmingRef.current) return;
     if (retrySlippageBps !== null) {
       reviewWithSlippage(retrySlippageBps);
       return;
@@ -1114,6 +1123,30 @@ export function V6PayCard() {
       dispatch({ type: "prepare", notice: ACCOUNT_CHANGED });
       return;
     }
+    confirmingRef.current = true;
+    const assertActiveShopHook = async () => {
+      const expectedHook =
+        prepared.cartRows.length > 0 ? prepared.receipt?.scope?.shopHook : undefined;
+      if (!expectedHook) return;
+      let activeHook: Address | null;
+      try {
+        activeHook =
+          (
+            await resolveProject721Hook(publicClient as PublicClient, {
+              chainId: prepared.chainId,
+              projectId: BigInt(projectId),
+              isRevnet: true,
+            })
+          )?.hook ?? null;
+      } catch (cause) {
+        throw new ReviewRefusal("Couldn't confirm NFT purchases are still available. Try again.", {
+          cause,
+        });
+      }
+      if (!activeHook || activeHook.toLowerCase() !== expectedHook.toLowerCase()) {
+        throw new ReviewRefusal("NFT purchases changed for this project. Review your cart again.");
+      }
+    };
     // Held by the project and beneficiary alone: one payment to a project at a time, whatever
     // the cart, token, route, amount or memo.
     const intent = payIntent({
@@ -1131,6 +1164,7 @@ export function V6PayCard() {
         dispatch({ type: "send", phase: "authorizing" });
         let signed: SignedPermit2PayAuthorization;
         try {
+          await assertActiveShopHook();
           const plan = await planErc20PayAuthorization(publicClient as PublicClient, {
             chainId: prepared.chainId,
             owner: prepared.account,
@@ -1219,6 +1253,7 @@ export function V6PayCard() {
         // Sent only while it is still the payment on screen.
         assertWriteState: () => requireCurrent(prepared, currentPayRef.current),
         beforeWallet: async (_call, step) => {
+          await assertActiveShopHook();
           // The payment step opens only after the approval's receipt succeeded.
           if (approval && step === 1) dispatch({ type: "approved" });
           dispatch({ type: "send", phase: approval && step === 0 ? "approving-token" : "signing" });
@@ -1281,9 +1316,15 @@ export function V6PayCard() {
         recovery: retry === null ? null : { kind: "slippage", bps: Number(retry) },
       });
     } catch (err) {
+      if (err instanceof ReviewRefusal) {
+        dispatch({ type: "failed", error: err.message });
+        return;
+      }
       if (!(err instanceof PaymentChangedError)) throw err;
       // Stop before the wallet and rebuild what is on screen for review.
       dispatch({ type: "prepare", notice: PAYMENT_CHANGED });
+    } finally {
+      confirmingRef.current = false;
     }
   };
 

@@ -2,6 +2,7 @@ import {
   ActivityEventsOperation,
   getBrowserOperationById,
   ParticipantsOperation,
+  SuckerGroupOperation,
 } from "@/lib/bendystraw/operations";
 import { queryBendystraw } from "@/lib/bendystraw/query.server";
 import { sharedDisplayRead } from "@/lib/server/projectDisplayCache";
@@ -20,6 +21,7 @@ const MAX_REQUEST_BYTES = 32 * 1024;
 const SHARED_DISPLAY_OPERATIONS: ReadonlySet<string> = new Set([
   ActivityEventsOperation.id,
   ParticipantsOperation.id,
+  SuckerGroupOperation.id,
 ]);
 const SHARED_DISPLAY_MS = 5_000;
 

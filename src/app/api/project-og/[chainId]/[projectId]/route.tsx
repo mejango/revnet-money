@@ -11,6 +11,7 @@ import {
   turnedAway,
 } from "@/lib/request-limits";
 import { decodeSafeDataImage, safeDataImageUrl } from "@/lib/safe-data-image";
+import { cachedOgCard, ogCardCacheKey } from "@/lib/server/ogCardCache";
 import { getProjectCardMetrics } from "@/lib/server/project-card-metrics";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
 import { ImageResponse } from "next/og";
@@ -172,17 +173,7 @@ const gate = createGate(OG_MAX_IN_FLIGHT);
 type Context = { params: Promise<{ chainId: string; projectId: string }> };
 
 export async function GET(request: NextRequest, context: Context) {
-  const response = await gate(async () => {
-    const card = await render(context);
-    // ImageResponse draws while its body streams, so the body is read here to
-    // keep the render inside the gate.
-    return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
-  }, request.signal);
-  return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
-}
-
-async function render({ params }: Context): Promise<Response> {
-  const raw = await params;
+  const raw = await context.params;
   const chainId = Number(raw.chainId);
   const projectId = Number(raw.projectId);
   if (
@@ -193,6 +184,17 @@ async function render({ params }: Context): Promise<Response> {
   ) {
     return new Response(null, { status: 400 });
   }
+
+  const response = await gate(async () => {
+    const card = await render(chainId, projectId);
+    // ImageResponse draws while its body streams, so the body is read here to
+    // keep the render inside the gate.
+    return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
+  }, request.signal);
+  return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+}
+
+async function render(chainId: number, projectId: number): Promise<Response> {
   const project = await getPreviewProject(projectId, chainId);
   if (!project) return new Response(null, { status: 404 });
 
@@ -221,142 +223,154 @@ async function render({ params }: Context): Promise<Response> {
   const titleWidth = CARD_WIDTH - 2 * MARGIN - ART - COLUMN_GAP;
   const titleSize = Math.max(48, Math.min(74, Math.floor((titleWidth / name.length + 2) / 0.61)));
 
+  // Reuse rendered PNGs across identical card inputs (skipping Satori on repeats
+  // and coalescing concurrent identical renders without ever serving stale data).
+  const renderKey = ogCardCacheKey(
+    chainId,
+    projectId,
+    JSON.stringify([name, tagline, art ?? "", volume ?? "", owners ?? ""]),
+  );
+
   // The artwork and wordmark hang from a fixed top, so optional text never moves
   // them. The copy column is exactly as tall as the artwork plate and centers its
   // title, tagline and figures against it, leaving the gap and wordmark out.
-  return new ImageResponse(
-    <div
-      style={{
-        alignItems: "flex-start",
-        background: REVNET_CANVAS,
-        color: INK,
-        display: "flex",
-        fontFamily: "Simplon Mono",
-        height: "100%",
-        padding: `${STACK_TOP}px ${MARGIN}px 0`,
-        width: "100%",
-      }}
-    >
-      <div
-        style={{
-          alignItems: "flex-start",
-          display: "flex",
-          flexDirection: "column",
-          flexShrink: 0,
-        }}
-      >
+  return cachedOgCard(
+    renderKey,
+    async () =>
+      new ImageResponse(
         <div
           style={{
-            alignItems: "center",
-            background: art ? PLATE : SPRING,
+            alignItems: "flex-start",
+            background: REVNET_CANVAS,
+            color: INK,
             display: "flex",
-            flexShrink: 0,
-            height: ART,
-            justifyContent: "center",
-            width: ART,
+            fontFamily: "Simplon Mono",
+            height: "100%",
+            padding: `${STACK_TOP}px ${MARGIN}px 0`,
+            width: "100%",
           }}
         >
-          {/* The renderer only receives converted local bytes or a bundled brand mark. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={art ?? MARK}
-            alt=""
-            width={art ? ART : 244}
-            height={art ? ART : 119}
-            style={{ objectFit: "contain" }}
-          />
-        </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          alt="Revnet"
-          src={WORDMARK}
-          width={331}
-          height={WORDMARK_HEIGHT}
-          style={{ flexShrink: 0, marginTop: SIGNATURE_GAP }}
-        />
-      </div>
-      <div
-        style={{
-          alignItems: "flex-start",
-          display: "flex",
-          flex: 1,
-          flexDirection: "column",
-          height: ART,
-          justifyContent: "center",
-          // The type's painted center sits just below the center of its line boxes.
-          marginTop: -4,
-          marginLeft: COLUMN_GAP,
-          minWidth: 0,
-        }}
-      >
-        <div
-          style={{
-            display: "block",
-            flexShrink: 0,
-            fontSize: titleSize,
-            fontWeight: 700,
-            letterSpacing: -2,
-            lineClamp: 2,
-            lineHeight: 1.02,
-            wordBreak: "break-word",
-          }}
-        >
-          {name}
-        </div>
-        {tagline && (
           <div
             style={{
-              color: SOFT_INK,
-              display: "block",
-              flexShrink: 0,
-              fontSize: 36,
-              fontWeight: 500,
-              lineClamp: 3,
-              lineHeight: 1.17,
-              marginTop: 20,
-              wordBreak: "break-word",
-            }}
-          >
-            {tagline}
-          </div>
-        )}
-        {/* The figures hug the copy above: each a large value over its caption,
-            the first on the name's left edge, never wrapped or clipped. */}
-        {metrics.length > 0 && (
-          <div
-            style={{
+              alignItems: "flex-start",
               display: "flex",
+              flexDirection: "column",
               flexShrink: 0,
-              lineHeight: 1,
-              marginTop: METRICS_GAP,
-              whiteSpace: "nowrap",
             }}
           >
-            {metrics.map(({ label, value }, index) => (
+            <div
+              style={{
+                alignItems: "center",
+                background: art ? PLATE : SPRING,
+                display: "flex",
+                flexShrink: 0,
+                height: ART,
+                justifyContent: "center",
+                width: ART,
+              }}
+            >
+              {/* The renderer only receives converted local bytes or a bundled brand mark. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={art ?? MARK}
+                alt=""
+                width={art ? ART : 244}
+                height={art ? ART : 119}
+                style={{ objectFit: "contain" }}
+              />
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              alt="Revnet"
+              src={WORDMARK}
+              width={331}
+              height={WORDMARK_HEIGHT}
+              style={{ flexShrink: 0, marginTop: SIGNATURE_GAP }}
+            />
+          </div>
+          <div
+            style={{
+              alignItems: "flex-start",
+              display: "flex",
+              flex: 1,
+              flexDirection: "column",
+              height: ART,
+              justifyContent: "center",
+              // The type's painted center sits just below the center of its line boxes.
+              marginTop: -4,
+              marginLeft: COLUMN_GAP,
+              minWidth: 0,
+            }}
+          >
+            <div
+              style={{
+                display: "block",
+                flexShrink: 0,
+                fontSize: titleSize,
+                fontWeight: 700,
+                letterSpacing: -2,
+                lineClamp: 2,
+                lineHeight: 1.02,
+                wordBreak: "break-word",
+              }}
+            >
+              {name}
+            </div>
+            {tagline && (
               <div
-                key={label}
                 style={{
-                  alignItems: "flex-start",
-                  display: "flex",
-                  flexDirection: "column",
-                  marginLeft: index ? 40 : 0,
+                  color: SOFT_INK,
+                  display: "block",
+                  flexShrink: 0,
+                  fontSize: 36,
+                  fontWeight: 500,
+                  lineClamp: 3,
+                  lineHeight: 1.17,
+                  marginTop: 20,
+                  wordBreak: "break-word",
                 }}
               >
-                <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: -1 }}>{value}</div>
-                <div style={{ color: SOFT_INK, fontSize: 30, marginTop: 2 }}>{label}</div>
+                {tagline}
               </div>
-            ))}
+            )}
+            {/* The figures hug the copy above: each a large value over its caption,
+            the first on the name's left edge, never wrapped or clipped. */}
+            {metrics.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  flexShrink: 0,
+                  lineHeight: 1,
+                  marginTop: METRICS_GAP,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {metrics.map(({ label, value }, index) => (
+                  <div
+                    key={label}
+                    style={{
+                      alignItems: "flex-start",
+                      display: "flex",
+                      flexDirection: "column",
+                      marginLeft: index ? 40 : 0,
+                    }}
+                  >
+                    <div style={{ fontSize: 64, fontWeight: 700, letterSpacing: -1 }}>{value}</div>
+                    <div style={{ color: SOFT_INK, fontSize: 30, marginTop: 2 }}>{label}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    </div>,
-    {
-      width: CARD_WIDTH,
-      height: 630,
-      fonts: FONTS,
-      headers: {
-        "cache-control": "public, max-age=300, s-maxage=300",
-      },
-    },
+        </div>,
+        {
+          width: CARD_WIDTH,
+          height: 630,
+          fonts: FONTS,
+          headers: {
+            "cache-control": "public, max-age=300, s-maxage=300",
+          },
+        },
+      ),
   );
 }

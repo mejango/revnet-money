@@ -45,7 +45,7 @@ import {
   REV_PREPAID_FEE_PERCENT,
 } from "@bananapus/nana-sdk-core/v6/loan-math";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatUnits, isAddressEqual, parseUnits } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWalletClient } from "wagmi";
 
@@ -678,164 +678,91 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
     [address, borrow, queryClient, reallocation, toast],
   );
 
+  const borrowingRef = useRef(false);
+
   const handleBorrow = useCallback(
     async (context?: ReviewedActionInput["context"]) => {
-      // The loan source is read again from the loans contract at send: the quote, the
-      // minimum and the calldata all use what the chain says now.
-      // Busy from the first read, so the dialog cannot close under the send.
-      setAttempt({ status: "checking" });
-      let selectedChainTokenConfig: Awaited<ReturnType<typeof readLoanSource>>;
+      if (borrowingRef.current) return;
+      borrowingRef.current = true;
       try {
-        if (!publicClient || !loanSourceArgs) throw new Error(LOAN_SOURCE_UNREADABLE);
-        selectedChainTokenConfig = await readLoanSource(publicClient, loanSourceArgs);
-      } catch {
-        setSourceNotice({ key: loanSourceKey, line: LOAN_SOURCE_UNREADABLE });
-        setAttempt({ status: "error" });
-        void refetchLoanSource();
-        return;
-      }
-      // The confirm showed the cached source; if the chain now says otherwise, show the new
-      // terms in place and send nothing until they are confirmed.
-      if (!reviewedLoanSource || !sameLoanSource(reviewedLoanSource, selectedChainTokenConfig)) {
-        setSourceNotice({ key: loanSourceKey, line: LOAN_SOURCE_CHANGED });
-        setAttempt({ status: "error" });
-        void refetchLoanSource();
-        return;
-      }
-      setSourceNotice(undefined);
-
-      if (
-        internalSelectedLoan &&
-        collateralAmount !== undefined &&
-        !isNaN(Number(collateralAmount))
-      ) {
-        // Reallocation path - allow 0 additional capital
-        if (!internalSelectedLoan || !cashOutChainId || !address || !walletClient) {
-          setAttempt({ status: "error" });
-          return;
-        }
-
-        // collateralCountToAdd: The amount of collateral to add to the new loan (can be 0)
-        // Should be in project token decimals, not base token decimals
-        const collateralCountToAdd = parseUnits(collateralAmount || "0", projectTokenDecimals);
-
-        // feePercent: The fee percent for the new loan
-        const feePercent = BigInt(Math.round(parseFloat(prepaidPercent) * 10));
-
-        // Validate that the reallocation won't result in a borrow amount less than the original
-        if (
-          selectedLoanReallocAmount !== undefined &&
-          selectedLoanReallocAmount < BigInt(internalSelectedLoan.borrowAmount)
-        ) {
-          setAttempt({ status: "error" });
-          toast({
-            variant: "destructive",
-            title: "Cannot refinance",
-            description: "These tokens cannot back the original debt. Add more tokens.",
-          });
-          return;
-        }
-
-        // Busy from here, as the standard path is: the reads before the wallet
-        // prompt are part of the send, and its dialog must not close under them.
+        // The loan source is read again from the loans contract at send: the quote, the
+        // minimum and the calldata all use what the chain says now.
+        // Busy from the first read, so the dialog cannot close under the send.
         setAttempt({ status: "checking" });
-
+        let selectedChainTokenConfig: Awaited<ReturnType<typeof readLoanSource>>;
         try {
-          // Adding collateral burns project tokens, exactly as the standard borrow path does, so
-          // it needs the same BURN_TOKENS grant; without it the refinance fails in simulation with
-          // no grant step offered. A permission read that fails ends here, in the error state.
-          const grant = collateralCountToAdd > 0n ? await burnPermissionCall() : null;
-
-          if (!publicClient) {
-            throw new Error("This network is unavailable. Nothing was submitted.");
-          }
-
-          const newLoanCollateralCount = collateralCountToTransfer + collateralCountToAdd;
-          const freshBorrowableAmount = await readFreshBorrowableAmount(publicClient, {
-            chainId: Number(cashOutChainId) as JBChainId,
-            // The loan's chain carries its OWN revnet id — the page's prop is the route chain's.
-            // A mismatch quotes a different revnet's borrowable amount, which then becomes both the
-            // tx's collateral-transfer argument and its slippage floor.
-            revnetId: selectedChainTokenConfig.revnetId,
-            collateralCount: newLoanCollateralCount,
-            decimals: BigInt(selectedChainTokenConfig.decimals),
-            currency: BigInt(selectedChainTokenConfig.currency),
-          });
-          if (
-            minimumBorrowAmountPreview !== undefined &&
-            freshBorrowableAmount < minimumBorrowAmountPreview
-          ) {
-            throw new Error(
-              "The borrowable amount dropped since you reviewed this loan. Review the updated terms and confirm again.",
-            );
-          }
-          const protectedQuote =
-            borrowQuote !== undefined && freshBorrowableAmount < borrowQuote
-              ? borrowQuote
-              : freshBorrowableAmount;
-
-          // Held by the loan alone: the borrowable amount and the collateral moved follow its capacity.
-          const sent = await sendLoan(
-            "reallocation",
-            grant,
-            reviewedCall(
-              buildProtectedReallocateCollateralTx({
-                chainId: Number(cashOutChainId) as JBChainId,
-                loanId: BigInt(internalSelectedLoan.id),
-                collateralCountToTransfer,
-                token: selectedChainTokenConfig.token,
-                quotedBorrowAmount: protectedQuote,
-                collateralCountToAdd,
-                beneficiary: address,
-                prepaidFeePercent: feePercent,
-              }),
-              {
-                intent: loanIntent({
-                  chainId: Number(cashOutChainId),
-                  loanId: BigInt(internalSelectedLoan.id),
-                }),
-                legacyIntents: legacyIntents.reallocate(internalSelectedLoan.id),
-              },
-            ),
-            context,
-          );
-          if (sent === "closed") setAttempt({ status: "idle" });
-          return sent;
-        } catch (err) {
+          if (!publicClient || !loanSourceArgs) throw new Error(LOAN_SOURCE_UNREADABLE);
+          selectedChainTokenConfig = await readLoanSource(publicClient, loanSourceArgs);
+        } catch {
+          setSourceNotice({ key: loanSourceKey, line: LOAN_SOURCE_UNREADABLE });
           setAttempt({ status: "error" });
-          toast({
-            variant: "destructive",
-            title: "Refinancing failed",
-            description: formatWalletError(err),
-          });
+          void refetchLoanSource();
+          return;
         }
-      } else {
-        // Standard borrow path
-        try {
-          setAttempt({ status: "checking" });
+        // The confirm showed the cached source; if the chain now says otherwise, show the new
+        // terms in place and send nothing until they are confirmed.
+        if (!reviewedLoanSource || !sameLoanSource(reviewedLoanSource, selectedChainTokenConfig)) {
+          setSourceNotice({ key: loanSourceKey, line: LOAN_SOURCE_CHANGED });
+          setAttempt({ status: "error" });
+          void refetchLoanSource();
+          return;
+        }
+        setSourceNotice(undefined);
 
-          if (
-            !walletClient ||
-            !publicClient ||
-            !address ||
-            !cashOutChainId ||
-            !resolvedPermissionsAddress
-          ) {
+        if (
+          internalSelectedLoan &&
+          collateralAmount !== undefined &&
+          !isNaN(Number(collateralAmount))
+        ) {
+          // Reallocation path - allow 0 additional capital
+          if (!internalSelectedLoan || !cashOutChainId || !address || !walletClient) {
             setAttempt({ status: "error" });
             return;
           }
 
-          const feeBasisPoints = Math.round(parseFloat(prepaidPercent) * 10);
-          const grant = await burnPermissionCall();
+          // collateralCountToAdd: The amount of collateral to add to the new loan (can be 0)
+          // Should be in project token decimals, not base token decimals
+          const collateralCountToAdd = parseUnits(collateralAmount || "0", projectTokenDecimals);
 
-          // collateralBigInt should be in project token decimals, not base token decimals
-          const collateralBigInt = parseUnits(collateralAmount, projectTokenDecimals);
+          // feePercent: The fee percent for the new loan
+          const feePercent = BigInt(Math.round(parseFloat(prepaidPercent) * 10));
+
+          // Validate that the reallocation won't result in a borrow amount less than the original
+          if (
+            selectedLoanReallocAmount !== undefined &&
+            selectedLoanReallocAmount < BigInt(internalSelectedLoan.borrowAmount)
+          ) {
+            setAttempt({ status: "error" });
+            toast({
+              variant: "destructive",
+              title: "Cannot refinance",
+              description: "These tokens cannot back the original debt. Add more tokens.",
+            });
+            return;
+          }
+
+          // Busy from here, as the standard path is: the reads before the wallet
+          // prompt are part of the send, and its dialog must not close under them.
+          setAttempt({ status: "checking" });
 
           try {
+            // Adding collateral burns project tokens, exactly as the standard borrow path does, so
+            // it needs the same BURN_TOKENS grant; without it the refinance fails in simulation with
+            // no grant step offered. A permission read that fails ends here, in the error state.
+            const grant = collateralCountToAdd > 0n ? await burnPermissionCall() : null;
+
+            if (!publicClient) {
+              throw new Error("This network is unavailable. Nothing was submitted.");
+            }
+
+            const newLoanCollateralCount = collateralCountToTransfer + collateralCountToAdd;
             const freshBorrowableAmount = await readFreshBorrowableAmount(publicClient, {
               chainId: Number(cashOutChainId) as JBChainId,
+              // The loan's chain carries its OWN revnet id — the page's prop is the route chain's.
+              // A mismatch quotes a different revnet's borrowable amount, which then becomes both the
+              // tx's collateral-transfer argument and its slippage floor.
               revnetId: selectedChainTokenConfig.revnetId,
-              collateralCount: collateralBigInt,
+              collateralCount: newLoanCollateralCount,
               decimals: BigInt(selectedChainTokenConfig.decimals),
               currency: BigInt(selectedChainTokenConfig.currency),
             });
@@ -852,33 +779,27 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
                 ? borrowQuote
                 : freshBorrowableAmount;
 
-            // Held by the project and holder: the amount and collateral are not part of it.
+            // Held by the loan alone: the borrowable amount and the collateral moved follow its capacity.
             const sent = await sendLoan(
-              "borrow",
+              "reallocation",
               grant,
               reviewedCall(
-                buildProtectedBorrowTx({
+                buildProtectedReallocateCollateralTx({
                   chainId: Number(cashOutChainId) as JBChainId,
-                  revnetId: effectiveProjectId,
+                  loanId: BigInt(internalSelectedLoan.id),
+                  collateralCountToTransfer,
                   token: selectedChainTokenConfig.token,
                   quotedBorrowAmount: protectedQuote,
-                  collateralCount: collateralBigInt,
-                  beneficiary: address as `0x${string}`,
-                  prepaidFeePercent: BigInt(feeBasisPoints),
-                  holder: address as `0x${string}`,
+                  collateralCountToAdd,
+                  beneficiary: address,
+                  prepaidFeePercent: feePercent,
                 }),
                 {
-                  intent: borrowIntent({
+                  intent: loanIntent({
                     chainId: Number(cashOutChainId),
-                    project: effectiveProjectId,
-                    holder: address,
+                    loanId: BigInt(internalSelectedLoan.id),
                   }),
-                  legacyIntents: legacyIntents.borrow({
-                    revnetId: effectiveProjectId,
-                    token: selectedChainTokenConfig.token,
-                    collateral: collateralBigInt,
-                    prepaidFeePercent: feeBasisPoints,
-                  }),
+                  legacyIntents: legacyIntents.reallocate(internalSelectedLoan.id),
                 },
               ),
               context,
@@ -889,19 +810,106 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
             setAttempt({ status: "error" });
             toast({
               variant: "destructive",
-              title: "Loan not submitted",
+              title: "Refinancing failed",
               description: formatWalletError(err),
             });
-            return;
           }
-        } catch (err) {
-          setAttempt({ status: "error" });
-          toast({
-            variant: "destructive",
-            title: "Borrow Failed",
-            description: formatWalletError(err),
-          });
+        } else {
+          // Standard borrow path
+          try {
+            setAttempt({ status: "checking" });
+
+            if (
+              !walletClient ||
+              !publicClient ||
+              !address ||
+              !cashOutChainId ||
+              !resolvedPermissionsAddress
+            ) {
+              setAttempt({ status: "error" });
+              return;
+            }
+
+            const feeBasisPoints = Math.round(parseFloat(prepaidPercent) * 10);
+            const grant = await burnPermissionCall();
+
+            // collateralBigInt should be in project token decimals, not base token decimals
+            const collateralBigInt = parseUnits(collateralAmount, projectTokenDecimals);
+
+            try {
+              const freshBorrowableAmount = await readFreshBorrowableAmount(publicClient, {
+                chainId: Number(cashOutChainId) as JBChainId,
+                revnetId: selectedChainTokenConfig.revnetId,
+                collateralCount: collateralBigInt,
+                decimals: BigInt(selectedChainTokenConfig.decimals),
+                currency: BigInt(selectedChainTokenConfig.currency),
+              });
+              if (
+                minimumBorrowAmountPreview !== undefined &&
+                freshBorrowableAmount < minimumBorrowAmountPreview
+              ) {
+                throw new Error(
+                  "The borrowable amount dropped since you reviewed this loan. Review the updated terms and confirm again.",
+                );
+              }
+              const protectedQuote =
+                borrowQuote !== undefined && freshBorrowableAmount < borrowQuote
+                  ? borrowQuote
+                  : freshBorrowableAmount;
+
+              // Held by the project and holder: the amount and collateral are not part of it.
+              const sent = await sendLoan(
+                "borrow",
+                grant,
+                reviewedCall(
+                  buildProtectedBorrowTx({
+                    chainId: Number(cashOutChainId) as JBChainId,
+                    revnetId: effectiveProjectId,
+                    token: selectedChainTokenConfig.token,
+                    quotedBorrowAmount: protectedQuote,
+                    collateralCount: collateralBigInt,
+                    beneficiary: address as `0x${string}`,
+                    prepaidFeePercent: BigInt(feeBasisPoints),
+                    holder: address as `0x${string}`,
+                  }),
+                  {
+                    intent: borrowIntent({
+                      chainId: Number(cashOutChainId),
+                      project: effectiveProjectId,
+                      holder: address,
+                    }),
+                    legacyIntents: legacyIntents.borrow({
+                      revnetId: effectiveProjectId,
+                      token: selectedChainTokenConfig.token,
+                      collateral: collateralBigInt,
+                      prepaidFeePercent: feeBasisPoints,
+                    }),
+                  },
+                ),
+                context,
+              );
+              if (sent === "closed") setAttempt({ status: "idle" });
+              return sent;
+            } catch (err) {
+              setAttempt({ status: "error" });
+              toast({
+                variant: "destructive",
+                title: "Loan not submitted",
+                description: formatWalletError(err),
+              });
+              return;
+            }
+          } catch (err) {
+            setAttempt({ status: "error" });
+            toast({
+              variant: "destructive",
+              title: "Borrow Failed",
+              description: formatWalletError(err),
+            });
+          }
         }
+      } finally {
+        borrowingRef.current = false;
       }
     },
     [
