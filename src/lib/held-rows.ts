@@ -208,7 +208,7 @@ function holdInputFor(call: ReviewedCall, account: Address, safe: boolean): Hold
 }
 
 /** A reviewed call's key in the journal: its account, chain and exact call. */
-export function reviewedCallKey(account: Address, call: ReviewedCall): string {
+function reviewedCallKey(account: Address, call: ReviewedCall): string {
   return contractTransactionKey(account, call.chainId, {
     address: call.to,
     value: call.value,

@@ -166,7 +166,20 @@ describe("shields badge", () => {
     expect(body.badgeUrl).not.toContain("evil.example");
     expect(body.markdown).not.toContain("evil.example");
     expect(body.markdown).toContain("https://revnet.money/");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=60");
   });
+
+  it.each(["0", "-1", "8abc", "1.5"])(
+    "rejects non-positive or malformed projectId %s",
+    async (badProjectId) => {
+      mocks.query.mockReset();
+      const response = await GET(
+        new Request(`https://revnet.money/api/data/shields?projectId=${badProjectId}&chainId=1`),
+      );
+      expect(response.status).toBe(400);
+      expect(mocks.query).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([null, "CASH"])("keeps distinct %s tokens apart", async (tokenSymbol) => {
     const unnamed = (token: string, balance: string) => ({

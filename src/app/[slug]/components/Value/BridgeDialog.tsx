@@ -40,7 +40,6 @@ import {
   quoteBridgePrepare,
   verifyBridgePrepareDestination,
 } from "@/lib/bridgePrepare";
-import { revalidateCacheTag } from "@/lib/cache";
 import { erc20ApproveAbi } from "@/lib/erc20-approve";
 import { legacyIntents } from "@/lib/legacy-intents";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
@@ -451,7 +450,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
           setSlippageBps(100);
           setSourceChainId(sourceChains[0]);
           setTargetChainId(undefined);
-          revalidateCacheTag("suckerTransactions", 8000).then(router.refresh);
+          router.refresh();
         }
       }}
     >
