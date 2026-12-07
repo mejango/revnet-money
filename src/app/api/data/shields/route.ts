@@ -185,7 +185,7 @@ export async function GET(req: Request) {
 
   const treasury = treasuryIn(denomination, items);
 
-  const publicBase = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://revnet.money").replace(
+  const publicBase = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://revnet.money").replace(
     /\/+$/,
     "",
   );

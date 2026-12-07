@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/bendystraw/query.server", () => ({ queryBendystraw: mocks.query }));
@@ -38,6 +38,9 @@ async function badge(items: unknown[], balanceUsd: string | null, query = "proje
 }
 
 describe("shields badge", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   it("labels each token a treasury holds and totals it in USD", async () => {
     const body = await badge(
       [
@@ -125,6 +128,7 @@ describe("shields badge", () => {
   });
 
   it("reads one project's group, on Base unless a chain is named", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://revnet.money");
     const body = await badge(
       [{ ...deployment, balance: "0", projectTokenBalances: null }],
       null,
@@ -140,6 +144,7 @@ describe("shields badge", () => {
   });
 
   it("ignores attacker-controlled Host headers when building badge and markdown URLs", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     mocks.query.mockReset();
     mocks.query.mockImplementation(async (...args: unknown[]) => {
       return (args[1] as { id: string }).id === "shield-project.v1"
