@@ -9,12 +9,13 @@ function pageParam(value: string | null, fallback: number, min: number, max: num
   return Math.min(parsed, max);
 }
 
+const MAX_OFFSET = 200;
 const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" };
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const limit = pageParam(searchParams.get("limit"), 8, 1, 24);
-  const offset = pageParam(searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+  const offset = pageParam(searchParams.get("offset"), 0, 0, MAX_OFFSET);
   // `rows` pages by feed row: a row holds every event of one transaction.
   const rawRows = searchParams.get("rows");
   const rows = rawRows ? pageParam(rawRows, 0, 1, 24) : 0;

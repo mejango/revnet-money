@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { HomepageDiscovery } from "./HomepageDiscovery";
 
+export const revalidate = 60;
+
 const WHY_REVNET_POINTS = [
   {
     lead: "Accept money across borders.",

@@ -37,11 +37,25 @@ class IncompleteIndexedRead extends Error {
   }
 }
 
+const MAX_DISPLAY_CACHE_ENTRIES = 2_000;
+
+function trimDisplayCache(): void {
+  const cache = displayCache.getQueryCache();
+  const all = cache.getAll();
+  if (all.length <= MAX_DISPLAY_CACHE_ENTRIES) return;
+  const excess = all.length - MAX_DISPLAY_CACHE_ENTRIES;
+  const sorted = [...all].sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+  for (let i = 0; i < excess; i++) {
+    cache.remove(sorted[i]);
+  }
+}
+
 /** Missing, incomplete and failed reads must remain retryable on the next request. */
 export async function cachedIndexedDisplay<T>(
   key: DisplayKey,
   read: () => Promise<IndexedReadResult<T>>,
 ): Promise<IndexedReadResult<T>> {
+  trimDisplayCache();
   try {
     return await displayCache.fetchQuery({
       queryKey: key,
@@ -67,6 +81,7 @@ export async function sharedDisplayRead<T>(
   read: () => Promise<T>,
   { staleTime = 30_000, keep }: { staleTime?: number; keep?: (value: T) => boolean } = {},
 ): Promise<T> {
+  trimDisplayCache();
   const queryKey = ["shared", ...key];
   const value = await displayCache.fetchQuery({
     queryKey,
@@ -101,6 +116,9 @@ export function invalidateProjectDisplay(refs: readonly ProjectDisplayRef[]): vo
   displayCache.removeQueries({
     predicate: (query) => {
       const [family, chainId, id, requestedProjectId] = query.queryKey;
+      if (family === "shared" && chainId === "onchain-fallback") {
+        return refs.some((ref) => ref.chainId === id && ref.projectId === requestedProjectId);
+      }
       if (isFamily(family, "project")) {
         return refs.some((ref) => ref.chainId === chainId && ref.projectId === id);
       }

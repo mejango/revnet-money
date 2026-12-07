@@ -53,7 +53,7 @@ import { JB_TOKEN_DECIMALS, JBChainId } from "@bananapus/nana-sdk-core";
 import { approvalIntent, bridgeIntent } from "@bananapus/nana-sdk-core/review";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react";
+import { PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { erc20Abi, formatUnits, getAddress, Hex, parseUnits } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 
@@ -263,7 +263,11 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
     [amount, backingTokenSymbol, prepareQuote.data, sourceChainId, targetChainId, tokenSymbol],
   );
 
+  const submittingRef = useRef(false);
+
   const moveTokens = useCallback(async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
       setIsSubmitting(true);
       gate.assertVerified(routeProjects);
@@ -419,6 +423,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
         toast({ variant: "destructive", title: "Error", description: formatWalletError(error) });
       }
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }, [
