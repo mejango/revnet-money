@@ -1281,7 +1281,7 @@ describe("a payment bound to the account it was prepared for", () => {
     );
     release();
     await within(confirm).findByText("The payment changed. Review it again.");
-    await within(confirm).findByText("2× Hat");
+    await within(confirm).findByText("2 Hat");
     fireEvent.click(await within(confirm).findByRole("button", { name: "Pay" }));
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
     const payment = mocks.write.mock.calls[0]![0] as { args: readonly unknown[] };
@@ -1535,7 +1535,7 @@ describe("a payment bound to the account it was prepared for", () => {
 
     await within(confirm).findByText("The payment changed. Review it again.");
     expect(mocks.write).toHaveBeenCalledTimes(1);
-    await within(confirm).findByText("2× Hat");
+    await within(confirm).findByText("2 Hat");
     fireEvent.click(await within(confirm).findByRole("button", { name: "Pay" }));
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(3));
     expect(mocks.write.mock.calls[1]![0]).toMatchObject({
