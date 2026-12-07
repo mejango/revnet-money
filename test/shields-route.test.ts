@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/bendystraw/query.server", () => ({ queryBendystraw: mocks.query }));
@@ -38,6 +38,9 @@ async function badge(items: unknown[], balanceUsd: string | null, query = "proje
 }
 
 describe("shields badge", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   it("labels each token a treasury holds and totals it in USD", async () => {
     const body = await badge(
       [
@@ -125,6 +128,7 @@ describe("shields badge", () => {
   });
 
   it("reads one project's group, on Base unless a chain is named", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://revnet.money");
     const body = await badge(
       [{ ...deployment, balance: "0", projectTokenBalances: null }],
       null,
@@ -133,10 +137,35 @@ describe("shields badge", () => {
 
     // One project lookup and one group lookup: the same number on another chain is another project.
     expect(mocks.query.mock.calls.map((call) => call[0])).toEqual([8453, 8453]);
-    expect(body.markdown).toContain("(https://revnet.app/base:8)");
+    expect(body.markdown).toContain("(https://revnet.money/base:8)");
     expect(decodeURIComponent(body.badgeUrl)).toBe(
-      "https://img.shields.io/endpoint?url=https://revnet.app/api/data/shields?projectId=8&chainId=8453&format=endpoint",
+      "https://img.shields.io/endpoint?url=https://revnet.money/api/data/shields?projectId=8&chainId=8453&format=endpoint",
     );
+  });
+
+  it("ignores attacker-controlled Host headers when building badge and markdown URLs", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    mocks.query.mockReset();
+    mocks.query.mockImplementation(async (...args: unknown[]) => {
+      return (args[1] as { id: string }).id === "shield-project.v1"
+        ? { project: { id: "p", suckerGroupId: "group" } }
+        : {
+            suckerGroup: {
+              balanceUsd: null,
+              volumeUsd: "0",
+              projects: { items: [{ ...deployment, balance: "0", projectTokenBalances: null }] },
+            },
+          };
+    });
+    const response = await GET(
+      new Request("https://evil.example/api/data/shields?projectId=8&chainId=1", {
+        headers: { host: "evil.example" },
+      }),
+    );
+    const body = await response.json();
+    expect(body.badgeUrl).not.toContain("evil.example");
+    expect(body.markdown).not.toContain("evil.example");
+    expect(body.markdown).toContain("https://revnet.money/");
   });
 
   it.each([null, "CASH"])("keeps distinct %s tokens apart", async (tokenSymbol) => {

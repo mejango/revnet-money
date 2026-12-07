@@ -189,7 +189,7 @@ async function render({ params }: Context): Promise<Response> {
     !Number.isSafeInteger(chainId) ||
     chainId <= 0 ||
     !Number.isSafeInteger(projectId) ||
-    projectId < 0
+    projectId <= 0
   ) {
     return new Response(null, { status: 400 });
   }

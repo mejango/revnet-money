@@ -185,11 +185,10 @@ export async function GET(req: Request) {
 
   const treasury = treasuryIn(denomination, items);
 
-  const host = req.headers.get("host");
-  if (!host) {
-    return NextResponse.json({ error: "Missing host header" }, { status: 500 });
-  }
-  const publicBase = `https://${host}`;
+  const publicBase = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://revnet.money").replace(
+    /\/+$/,
+    "",
+  );
   const publicUrl = `${publicBase}/api/data/shields?projectId=${projectId}&chainId=${chainId}`;
   // Shields' endpoint badge reads label, message and color from `format=endpoint`; the
   // dynamic JSON badge (older READMEs) reads only `message` and keeps working.

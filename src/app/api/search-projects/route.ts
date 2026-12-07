@@ -131,6 +131,6 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch {
-    return NextResponse.json({ projects: [] });
+    return NextResponse.json({ projects: [] }, { status: 503 });
   }
 }

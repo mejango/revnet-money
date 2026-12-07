@@ -112,8 +112,13 @@ export function TierMediaPreview({
       <span aria-hidden="true" className="text-2xl">
         {kind === "audio" ? "♪" : "↗"}
       </span>
-      {detail ? (
-        <a href={source} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+      {detail && /^https:\/\//i.test(source) ? (
+        <a
+          href={source}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-4"
+        >
           Open media
         </a>
       ) : (

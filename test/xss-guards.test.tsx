@@ -1,6 +1,8 @@
 import { RichPreview } from "@/app/[slug]/about/components/RichPreview";
 import { ProjectRichText } from "@/components/ui/html";
 import { getProjectLinks } from "@/lib/projectLinks";
+import { safeDataImageUrl } from "@/lib/safe-data-image";
+import { tierMediaAssetUrl, tierMediaImageUrl } from "@/lib/v6/pay";
 import type { JBProjectMetadata } from "@bananapus/nana-sdk-core";
 import { act, render, screen } from "@testing-library/react";
 import { createElement } from "react";
@@ -135,13 +137,40 @@ describe("untrusted project content", () => {
     expect(links.every((link) => link.url.startsWith("https://"))).toBe(true);
   });
 
-  it("does not emit a javascript scheme from project metadata", async () => {
-    const [link] = getProjectLinks({
-      name: "Unsafe metadata",
-      infoUri: "javascript:alert(1)",
-    } as JBProjectMetadata);
+  it("drops unsafe schemes and cleartext HTTP from project metadata links", async () => {
+    expect(
+      getProjectLinks({
+        name: "Unsafe metadata",
+        infoUri: "javascript:alert(1)",
+        twitter: "http://evil.example/phish",
+        discord: "httpfoo:bar",
+        telegram: "data:text/html,<script>alert(1)</script>",
+      } as JBProjectMetadata),
+    ).toEqual([]);
+  });
 
-    expect(link.url.toLowerCase()).not.toMatch(/^javascript:/);
-    expect(link.url).toMatch(/^https:\/\//);
+  it("blocks XML-namespaced tags, SMIL elements, and untrusted tier media schemes", () => {
+    const namespaced = `data:image/svg+xml,${encodeURIComponent('<svg xmlns:x="http://www.w3.org/1999/xhtml"><x:script>alert(1)</x:script></svg>')}`;
+    const smil = `data:image/svg+xml,${encodeURIComponent('<svg><set attributeName="onbegin" to="alert(1)"/></svg>')}`;
+    expect(safeDataImageUrl(namespaced)).toBeUndefined();
+    expect(safeDataImageUrl(smil)).toBeUndefined();
+
+    const safeSvg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><text>OK</text></svg>')}`;
+    expect(tierMediaImageUrl(safeSvg)).toBe(safeSvg);
+    expect(tierMediaAssetUrl("https://example.com/file.pdf")).toBe("https://example.com/file.pdf");
+
+    for (const bad of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://example.com/file.png",
+      "//evil.example/file.png",
+      "/relative/path.png",
+      "wc:1234",
+      namespaced,
+      smil,
+    ]) {
+      expect(tierMediaAssetUrl(bad), bad).toBeUndefined();
+      expect(tierMediaImageUrl(bad), bad).toBeUndefined();
+    }
   });
 });

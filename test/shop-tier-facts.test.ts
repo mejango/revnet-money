@@ -41,11 +41,11 @@ describe("a tier whose digest addresses bare artwork", () => {
       metadata({
         name: "Pew Pew 150/150 remaining",
         productName: "Pew Pew",
-        image: "data:image/svg+xml,a",
+        image: "data:image/svg+xml,<svg/>",
       }),
     );
     expect(media.name).toBe("Pew Pew");
-    expect(media.image).toBe("data:image/svg+xml,a");
+    expect(media.image).toBe("data:image/svg+xml,<svg/>");
     expect(fetcher).not.toHaveBeenCalled();
   });
 

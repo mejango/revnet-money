@@ -2,8 +2,9 @@ const SECURITY_HEADERS = [
   {
     key: "Content-Security-Policy",
     value:
-      "frame-ancestors https://app.safe.global https://app.5afe.dev https://plugin.money https://www.plugin.money",
+      "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors https://app.safe.global https://app.5afe.dev https://plugin.money https://www.plugin.money",
   },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },

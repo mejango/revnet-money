@@ -761,6 +761,18 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
             decimals: BigInt(selectedChainTokenConfig.decimals),
             currency: BigInt(selectedChainTokenConfig.currency),
           });
+          if (
+            minimumBorrowAmountPreview !== undefined &&
+            freshBorrowableAmount < minimumBorrowAmountPreview
+          ) {
+            throw new Error(
+              "The borrowable amount dropped since you reviewed this loan. Review the updated terms and confirm again.",
+            );
+          }
+          const protectedQuote =
+            borrowQuote !== undefined && freshBorrowableAmount < borrowQuote
+              ? borrowQuote
+              : freshBorrowableAmount;
 
           // Held by the loan alone: the borrowable amount and the collateral moved follow its capacity.
           const sent = await sendLoan(
@@ -772,7 +784,7 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
                 loanId: BigInt(internalSelectedLoan.id),
                 collateralCountToTransfer,
                 token: selectedChainTokenConfig.token,
-                quotedBorrowAmount: freshBorrowableAmount,
+                quotedBorrowAmount: protectedQuote,
                 collateralCountToAdd,
                 beneficiary: address,
                 prepaidFeePercent: feePercent,
@@ -827,6 +839,18 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
               decimals: BigInt(selectedChainTokenConfig.decimals),
               currency: BigInt(selectedChainTokenConfig.currency),
             });
+            if (
+              minimumBorrowAmountPreview !== undefined &&
+              freshBorrowableAmount < minimumBorrowAmountPreview
+            ) {
+              throw new Error(
+                "The borrowable amount dropped since you reviewed this loan. Review the updated terms and confirm again.",
+              );
+            }
+            const protectedQuote =
+              borrowQuote !== undefined && freshBorrowableAmount < borrowQuote
+                ? borrowQuote
+                : freshBorrowableAmount;
 
             // Held by the project and holder: the amount and collateral are not part of it.
             const sent = await sendLoan(
@@ -837,7 +861,7 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
                   chainId: Number(cashOutChainId) as JBChainId,
                   revnetId: effectiveProjectId,
                   token: selectedChainTokenConfig.token,
-                  quotedBorrowAmount: freshBorrowableAmount,
+                  quotedBorrowAmount: protectedQuote,
                   collateralCount: collateralBigInt,
                   beneficiary: address as `0x${string}`,
                   prepaidFeePercent: BigInt(feeBasisPoints),
@@ -900,6 +924,8 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
       collateralCountToTransfer,
       burnPermissionCall,
       sendLoan,
+      borrowQuote,
+      minimumBorrowAmountPreview,
     ],
   );
 

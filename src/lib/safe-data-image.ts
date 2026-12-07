@@ -2,7 +2,16 @@ const MAX_DATA_IMAGE_URL_LENGTH = 1_000_000;
 const SAFE_RASTER_DATA_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/u;
 const SVG_DATA_IMAGE_PREFIX = "data:image/svg+xml,";
 const UNSAFE_SVG =
-  /<(?:script|foreignObject|iframe|object|embed|image|use|style)\b|(?:on[a-z]+|href|src)\s*=|url\s*\(|@import|<!doctype|<\?xml-stylesheet/iu;
+  /<(?:[a-z0-9_-]+:)?(?:script|foreignObject|iframe|object|embed|image|use|style|set|animate|animateTransform|animateMotion|animateColor|handler|listener|a)\b|<[a-z0-9_-]+:|\b(?:on[a-z]+|href|src)\s*=|url\s*\(|@import|<!doctype|<\?xml-stylesheet/iu;
+
+function isSafeInlineSvgMarkup(svg: string): boolean {
+  return (
+    svg.length > 0 &&
+    svg.length <= 256_000 &&
+    /^\s*<svg(?:\s|\/?>)/iu.test(svg) &&
+    !UNSAFE_SVG.test(svg)
+  );
+}
 
 /**
  * Accept a bounded inline image from project metadata without allowing an
@@ -18,12 +27,7 @@ export function safeDataImageUrl(value: unknown): string | undefined {
 
   try {
     const svg = decodeURIComponent(value.slice(SVG_DATA_IMAGE_PREFIX.length));
-    if (
-      svg.length === 0 ||
-      svg.length > 256_000 ||
-      !/^\s*<svg(?:\s|>)/iu.test(svg) ||
-      UNSAFE_SVG.test(svg)
-    ) {
+    if (!isSafeInlineSvgMarkup(svg)) {
       return undefined;
     }
     return value;
