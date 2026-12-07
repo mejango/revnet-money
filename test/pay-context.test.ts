@@ -21,6 +21,24 @@ describe("payContext", () => {
     expect(rows.at(-1)).toEqual({ label: "Project notice", value: "No refunds.", strong: true });
   });
 
+  it("lists bought items under what the payer gets, with their artwork and no row of their own", () => {
+    const rows = payContext(
+      {
+        ...prepared,
+        cartRows: [
+          { quantity: 2, name: "Hat", imageUri: "ipfs://hat" },
+          { quantity: 1, name: "Scarf" },
+        ],
+      },
+      "TKN",
+    );
+    expect(rows.map((row) => row.label)).not.toContain("Items");
+    expect(rows.find((row) => row.label === "You get at least")).toMatchObject({
+      lines: ["2× Hat", "1× Scarf"],
+      lineImages: ["ipfs://hat", null],
+    });
+  });
+
   it("leaves both out when there is no notice and no tokens are issued", () => {
     const labels = payContext(
       { ...prepared, mode: "addbalance" as const, projectNotice: "" },

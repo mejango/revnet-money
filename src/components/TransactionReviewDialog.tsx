@@ -24,6 +24,7 @@ import {
 import { useFeeBuybackReview } from "@bananapus/nana-sdk-core/review/react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 
+import { PayItemLines, type ItemArtRow } from "@/app/[slug]/components/v6/pay/PayItemLines";
 import { FeeBuybackNotice } from "./FeeBuybackNotice";
 
 import type {
@@ -629,11 +630,15 @@ function ReviewModal({
                     } ${row.strong ? "font-medium" : ""}`}
                   >
                     {row.value}
-                    {row.lines?.map((line, at) => (
-                      <span key={at} className="block">
-                        {line}
-                      </span>
-                    ))}
+                    {row.lines && (row as ItemArtRow).lineImages ? (
+                      <PayItemLines lines={row.lines} images={(row as ItemArtRow).lineImages!} />
+                    ) : (
+                      row.lines?.map((line, at) => (
+                        <span key={at} className="block">
+                          {line}
+                        </span>
+                      ))
+                    )}
                     {row.note ? (
                       <span className="block text-xs text-zinc-500">{row.note}</span>
                     ) : null}

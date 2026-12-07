@@ -14,13 +14,20 @@ export function payContext(
     minReturned: bigint;
     quoteFailed: boolean;
     additionalPayment?: bigint;
-    cartRows: { quantity: number; name: string }[];
+    cartRows: { quantity: number; name: string; imageUri?: string }[];
     memo: string;
     account: string;
     projectNotice: string;
   },
   projectTokenSymbol: string,
-): { label: string; value: string; strong?: boolean; note?: string }[] {
+): {
+  label: string;
+  value: string;
+  strong?: boolean;
+  note?: string;
+  lines?: string[];
+  lineImages?: (string | null)[];
+}[] {
   const formattedAmount =
     prepared.additionalPayment === undefined
       ? formatPayAmount(prepared.amount, prepared.token.decimals)
@@ -40,9 +47,17 @@ export function payContext(
           label: "You get at least",
           value: `${formatPayAmount(prepared.minReturned, 18)} ${projectTokenSymbol}`,
           ...(prepared.quoteFailed ? { note: PAY_QUOTE_FAILED_MESSAGE } : {}),
+          // Bought items come with the tokens: they sit under what the payer gets.
+          ...(prepared.cartRows.length
+            ? {
+                lines: prepared.cartRows.map((row) => `${row.quantity}× ${row.name}`),
+                lineImages: prepared.cartRows.map((row) => row.imageUri ?? null),
+              }
+            : {}),
         }
       : { label: "Effect", value: "Adds money to the project without giving you tokens." },
-    ...(prepared.cartRows.length
+    // With no tokens to sit under, the items keep a row of their own.
+    ...(prepared.mode !== "pay" && prepared.cartRows.length
       ? [
           {
             label: "Items",
