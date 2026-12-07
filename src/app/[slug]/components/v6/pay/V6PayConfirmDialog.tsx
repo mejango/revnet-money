@@ -1,7 +1,6 @@
 "use client";
 
 import { AllowedDecreaseField } from "@/components/AllowedDecreaseField";
-import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,9 +22,9 @@ import { Abi, Address, Hex } from "viem";
 import { useAccount } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
+import { PayItemLines } from "./PayItemLines";
 import { PaidMark, PayReceipt, payReceiptView } from "./PayReceipt";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
-import { PAY_ITEM_ART_FRAME } from "./ShopCartOffer";
 
 export { payContext };
 
@@ -283,30 +282,10 @@ export function V6PayConfirmDialog({
                     <div className="flex flex-col gap-3 py-2">
                       {payContext(prepared, projectTokenSymbol).map((row) => (
                         <SummaryRow key={row.label} label={row.label}>
-                          {row.label === "Items" ? (
-                            <span className="mt-1 flex flex-col gap-1.5">
-                              {prepared.cartRows.map((item) => (
-                                <span key={item.tierId} className="flex min-w-0 items-center gap-2">
-                                  <span
-                                    aria-hidden="true"
-                                    className={`${PAY_ITEM_ART_FRAME} rounded-sm bg-white text-[10px] text-zinc-500`}
-                                  >
-                                    <ImageWithFallback
-                                      src={item.imageUri}
-                                      alt=""
-                                      className="size-full object-contain"
-                                      fallback={`#${item.tierId}`}
-                                    />
-                                  </span>
-                                  <span className="min-w-0 wrap-anywhere">
-                                    {item.quantity}× {item.name}
-                                  </span>
-                                </span>
-                              ))}
-                            </span>
-                          ) : (
-                            row.value
-                          )}
+                          {row.value}
+                          {row.lines ? (
+                            <PayItemLines lines={row.lines} images={row.lineImages ?? []} />
+                          ) : null}
                         </SummaryRow>
                       ))}
                       {prepared.mode === "pay" && prepared.quoteFailed && !busy && !error ? (
