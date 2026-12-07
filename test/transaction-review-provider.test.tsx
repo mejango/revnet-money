@@ -691,7 +691,9 @@ describe("TransactionReviewProvider", () => {
       reviewBatch({ ...call, functionName });
 
       const dialog = await screen.findByRole("dialog", { name: "Review batch" });
-      expect(within(dialog).getByText(`${functionName}(`, { exact: false, ignore: "pre" })).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(`${functionName}(`, { exact: false, ignore: "pre" }),
+      ).toBeInTheDocument();
       expect(within(dialog).getByText("Calls it makes, in order")).toBeInTheDocument();
       for (const [index, step] of steps.entries()) {
         expect(within(dialog).getByText(step.label)).toBeInTheDocument();
@@ -711,7 +713,9 @@ describe("TransactionReviewProvider", () => {
       );
 
       const dialog = await screen.findByRole("dialog", { name: "Review batch" });
-      expect(within(dialog).getByText("approveHash(", { exact: false, ignore: "pre" })).toBeInTheDocument();
+      expect(
+        within(dialog).getByText("approveHash(", { exact: false, ignore: "pre" }),
+      ).toBeInTheDocument();
       expect(within(dialog).queryByText("Calls it makes, in order")).toBeNull();
       expect(within(dialog).queryByText(/^Call 1 of/)).toBeNull();
     });
