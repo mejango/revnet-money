@@ -50,7 +50,7 @@ export function payContext(
           // Bought items come with the tokens: they sit under what the payer gets.
           ...(prepared.cartRows.length
             ? {
-                lines: prepared.cartRows.map((row) => `${row.quantity}× ${row.name}`),
+                lines: prepared.cartRows.map((row) => `${row.quantity} ${row.name}`),
                 lineImages: prepared.cartRows.map((row) => row.imageUri ?? null),
               }
             : {}),
@@ -61,7 +61,7 @@ export function payContext(
       ? [
           {
             label: "Items",
-            value: prepared.cartRows.map((row) => `${row.quantity}× ${row.name}`).join(", "),
+            value: prepared.cartRows.map((row) => `${row.quantity} ${row.name}`).join(", "),
           },
         ]
       : []),

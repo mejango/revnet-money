@@ -34,7 +34,7 @@ describe("payContext", () => {
     );
     expect(rows.map((row) => row.label)).not.toContain("Items");
     expect(rows.find((row) => row.label === "You get at least")).toMatchObject({
-      lines: ["2× Hat", "1× Scarf"],
+      lines: ["2 Hat", "1 Scarf"],
       lineImages: ["ipfs://hat", null],
     });
   });
