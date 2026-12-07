@@ -121,10 +121,17 @@ function tokenBalances(deployment: ShieldDeployment) {
 
 // The badge links to this chain's project page when no chainId is given.
 const DEFAULT_CHAIN_ID: ChainId = 8453;
+const CACHE_HEADERS = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
+
+function parsePositiveInt(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const projectId = parseInt(searchParams.get("projectId") ?? "");
+  const projectId = parsePositiveInt(searchParams.get("projectId"));
 
   const chainIdParam = searchParams.get("chainId");
   const chainId = chainIdParam ? Number(chainIdParam) : DEFAULT_CHAIN_ID;
@@ -132,7 +139,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unsupported chainId" }, { status: 400 });
   }
 
-  if (isNaN(projectId)) {
+  if (projectId === null) {
     return NextResponse.json({ error: "Missing or invalid projectId" }, { status: 400 });
   }
 
@@ -204,30 +211,36 @@ export async function GET(req: Request) {
   const color = badgeColor(totalUsd);
   if (searchParams.get("format") === "endpoint") {
     // Exactly Shields' endpoint schema, which rejects other keys.
-    return NextResponse.json({
-      schemaVersion: 1,
-      label: projectName,
-      message,
-      color,
-      cacheSeconds: 3600,
-    });
+    return NextResponse.json(
+      {
+        schemaVersion: 1,
+        label: projectName,
+        message,
+        color,
+        cacheSeconds: 3600,
+      },
+      { headers: CACHE_HEADERS },
+    );
   }
-  return NextResponse.json({
-    label: "Current value",
-    message,
-    tvlUsd: totalUsd,
-    /**
-     * The treasury in `denomination`, other tokens converted at their latest USD rate.
-     * Tokens with no rate are left out and listed in `tvlExcludedTokens`.
-     */
-    tvlBalance: treasury?.amount ?? null,
-    denomination: denomination?.tokenSymbol ?? "tokens",
-    tvlExcludedTokens: treasury?.excluded ?? [],
-    color,
-    chains: results,
-    badgeUrl,
-    markdown,
-  });
+  return NextResponse.json(
+    {
+      label: "Current value",
+      message,
+      tvlUsd: totalUsd,
+      /**
+       * The treasury in `denomination`, other tokens converted at their latest USD rate.
+       * Tokens with no rate are left out and listed in `tvlExcludedTokens`.
+       */
+      tvlBalance: treasury?.amount ?? null,
+      denomination: denomination?.tokenSymbol ?? "tokens",
+      tvlExcludedTokens: treasury?.excluded ?? [],
+      color,
+      chains: results,
+      badgeUrl,
+      markdown,
+    },
+    { headers: CACHE_HEADERS },
+  );
 }
 
 /**

@@ -17,6 +17,7 @@ const SECURITY_HEADERS = [
 /** @type {import('next').NextConfig} */
 module.exports = {
   reactStrictMode: true,
+  poweredByHeader: false,
   // The TypeScript 6 compatibility package exposes the compiler API and a
   // `tsc6` binary. Next's CLI mode looks for `tsc`, so retain the API path for
   // build type checks and tsconfig aliases; the standalone check uses TS 7.

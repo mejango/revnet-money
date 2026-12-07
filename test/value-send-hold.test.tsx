@@ -203,7 +203,6 @@ vi.mock("wagmi", async (importOriginal) => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/lib/cache", () => ({ revalidateCacheTag: async () => undefined }));
 vi.mock("@/components/ButtonWithWallet", () => ({
   ButtonWithWallet: ({
     children,
