@@ -11,6 +11,7 @@ import { FieldGroup } from "./Fields";
 const TOOLS: [MarkdownTool, string, string, string][] = [
   ["bold", "Bold", "B", "font-bold"],
   ["italic", "Italic", "I", "italic"],
+  ["code", "Code", "</>", "font-mono"],
   ["heading", "Heading", "H", "font-semibold"],
   ["link", "Link", "Link", ""],
   ["list", "List", "List", ""],

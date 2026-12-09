@@ -57,12 +57,30 @@ function safeImageSrc(value: string): string | undefined {
 }
 
 /**
+ * `**bold **` with a space inside a mark is not bold in markdown, and reads as a broken preview.
+ * Where a paragraph has exactly one pair of marks, the inner spaces move outside it.
+ * ponytail: one pair per paragraph only, so no pairing has to be guessed.
+ */
+export function tightenBoldMarks(value: string): string {
+  return value
+    .split(/(\n{2,})/u)
+    .map((block) =>
+      block.split("**").length === 3 && !block.includes("`")
+        ? block.replace(/\*\*(\s*)([\s\S]*?)(\s*)\*\*/u, (all, before, text, after) =>
+            text ? `${before}**${text}**${after}` : all,
+          )
+        : block,
+    )
+    .join("");
+}
+
+/**
  * Descriptions are authored as markdown. Raw HTML blocks pass through marked
  * untouched, so pre-markdown HTML descriptions keep rendering; either way the
  * sanitizer below still gates every tag and attribute.
  */
 function markdownToHtml(source: string): string {
-  return marked.parse(source.slice(0, MAX_CONTENT_LENGTH), {
+  return marked.parse(tightenBoldMarks(source.slice(0, MAX_CONTENT_LENGTH)), {
     async: false,
     breaks: true,
     gfm: true,
