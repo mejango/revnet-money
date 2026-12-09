@@ -131,6 +131,14 @@ export function DeploySection({
               : "Choose either live chains or test chains, not a mix."}
           </p>
         ) : null}
+        <div className="mb-4 border border-zinc-200 p-3 text-sm">
+          <p className="font-medium">By deploying, you accept these risks</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-zinc-600">
+            <li>Revnets run on experimental onchain software.</li>
+            <li>The stages are fixed once deployed. Nobody can change them.</li>
+            <li>A deployment can&apos;t be undone.</li>
+          </ul>
+        </div>
         <div className="flex justify-end">
           <ButtonWithWallet
             targetChainId={
