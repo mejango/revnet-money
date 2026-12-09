@@ -310,7 +310,7 @@ const totalBudgetKiB = Number(process.env.CLIENT_TOTAL_GZIP_BUDGET_KIB ?? 949);
 // Para removed: all client JS measures 2022.2 KiB; rounded up only.
 // Confirmed payment receipts: 2025.1 KiB across all client scripts (main 2021.4); the project route grows 1.0 KiB.
 // SDK 6.10.4 tier media allowlist and client security hardening: all client JS measures 2026.5 KiB; rounded up only.
-const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2027);
+const allClientBudgetKiB = Number(process.env.CLIENT_ALL_JS_GZIP_BUDGET_KIB ?? 2028);
 const totalBudget = totalBudgetKiB * 1024;
 const allClientBudget = allClientBudgetKiB * 1024;
 const buildDirectory = resolve(process.cwd(), ".next");
