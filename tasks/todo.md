@@ -2650,3 +2650,20 @@ The shared receipt image has a one-pixel #abbab0 border on all four sides with z
 ### Review
 
 Revnet pins published core 6.11.2, matching the verified npm integrity. The lockfile changes only its core package entry and root pin. All 159 focused tests passed against the installed artifact, including the copied audit prompt, ordinary payment fee eligibility and a bounded creation receipt lookup for ambiguous voting units. The original SOS poster matched every pixel in the resized card art. Credit and item-offer tests verify quantity, remaining credit and exact checkout metadata. Both live indexer schema contracts passed. Typecheck, production build and bundle budgets passed with 2027.0 KiB of total client JavaScript and 935.8 KiB of route-referenced JavaScript.
+
+## Final shop-credit offer wording
+
+## Plan refinement
+
+- **Objective:** Show the exact requested introductory sentence whenever earned shop credit appears alongside suggested items, for any offered quantity.
+- **System fit:** ShopCartOffer owns this introduction and V6PayCard already supplies the formatted amount. The offer and checkout logic need no edits.
+- **Reuse and simplicity:** Use one string for single and multiple items and remove the obsolete grammatical branch.
+- **Evidence and unknowns:** The user supplied the final wording. The preceding release already combined credit and offers and tested standalone cases.
+- **Verification:** Exercise the amount and token in the combined sentence, both offer counts, standalone offers, standalone credits and checkout. Confirm hosted CI, merge and live source after the change.
+- **Resource budget:** Limit this to offer copy, matching tests and task notes. Keep the preceding release head fixed for completion while validating the follow-up.
+
+- [x] Adopt the final copy and verify the existing payment flows.
+
+### Review
+
+All 69 payment-account and cart-suggestion tests passed with the exact combined introduction for one or multiple items, ETH and USDC. Standalone credit and offers retain their independently tested behavior.

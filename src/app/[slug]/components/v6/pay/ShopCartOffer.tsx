@@ -49,7 +49,6 @@ export function ShopCartOffer({
     tiers: shop.tiers.filter((tier) => offeredIds.has(tier.id)),
     hasResolver: shop.tiers.some((tier) => tier.resolvedUri),
   });
-  const singleItem = offered.length === 1 && offered[0]?.quantity === 1;
   const rows = offered.map((row) => {
     const item: ShopCartItem = {
       tierId: BigInt(row.tierId),
@@ -96,7 +95,7 @@ export function ShopCartOffer({
     <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-sm text-zinc-700">
       <p className="font-medium">
         {earnedCreditAmount
-          ? `Keep ${earnedCreditAmount} in shop credit or put it toward ${singleItem ? "this item" : "these items"}.`
+          ? `${earnedCreditAmount} in shop credits you could put toward these:`
           : "Paying could also get you"}
       </p>
       <ul className="mt-1 space-y-1">{rows}</ul>
