@@ -144,3 +144,5 @@
 - A payer can intentionally make an identical purchase. After a verified payment receipt, offer “Start a new payment” and run the normal review again. Use the actual held step so an approval alone never claims that a payment settled.
 
 - Keep the exact submitted payment available while its receipt is pending. Count forwarded signatures independently of raw calls, require a fresh fee choice for each quote, and show each destination as confirmed only after checking its own canonical receipt. Exercise the fourth signature, read delays and paid recovery with a simulated wallet.
+
+- Pass the reviewed sender into optional payout fee reads. Keep an unavailable return quiet while preserving known receipts, exact-call consent, and the final check. Aggregate payout activity identifies the sender as the actor. Only destination evidence can identify where funds went.

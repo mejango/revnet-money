@@ -2718,3 +2718,23 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 - All 3,428 unit tests passed locally. The targeted metadata suite passed all 24 cases through the operator’s lazy-loaded editor trigger. Both wallet inventories passed, including 19 reviewed signing or submission sites.
 - Chromium exercised the submitted payment and four separate launch signatures at five widths from 320 to 1280 px. Every signature had a distinct current step, and the fourth prompt remained responsive.
 - The production browser build met the existing bundle limits at 684.6 KiB for operator, 641.8 KiB for owners, and 1,973.0 KiB for all client JavaScript. Release tracking and hosted checks are on [PR 200](https://github.com/mejango/revnet-money/pull/200).
+
+## Optional payout fee estimate
+
+## Plan refinement
+
+- **Objective:** A payout with an unavailable optional estimate shows the normal consent and confirmation action. Known fee receipts and actionable rates stay visible.
+- **System fit:** The dialog presents the SDK review. Its confirmation rechecks the exact call, and the payout card already closes progress and displays confirmed status after a successful batch.
+- **Reuse and simplicity:** Keep the existing quote reader, receipt formatter and confirmation hook. Suppress unavailable presentation in the local notice and select the ordinary CTA for an unknown aggregate.
+- **Evidence and unknowns:** Main 4f80c152 has the unavailable copy in the fee-paying cash-out snapshot. Revnet drops the modeled sender required for all fee reads. Restore it so available amounts can appear. An unknown batch can contain known receipts. The payout-card test already asserts receipt confirmation and dialog closure. Aggregate payout activity renders “by” the transaction sender and carries no split beneficiary.
+- **Verification:** Test unknown, mixed and actionable quotes and actual dialog consent with a failed read. Pin the activity row’s “by” attribution with distinct sender and contract caller. Run the existing payout tests, CI and verify the release SHA from the production health endpoint without sending a wallet transaction.
+- **Resource budget:** Reuse the matching adjacent worktree dependency lock and local test fixtures. Keep the shared SDK unchanged and track one frontend PR.
+
+- [x] Update the fee notice and exact-call confirmation label.
+- [x] Verify unavailable and mixed reads, consent, and payout settlement.
+- [x] Record local checks and identify the production verification endpoint.
+
+### Review
+
+- All 44 focused tests passed, including a payout with a failed estimate, mixed batch receipts, exact-call consent, pending and completed payouts, and aggregate sender attribution. TypeScript, lint on the changed files and both wallet inventories passed.
+- After release, compare the merge commit with the revision served by `https://revnet.money/api/healthz`.

@@ -47,22 +47,25 @@ describe("the fee return notice", () => {
     expect(shown.wait).toHaveBeenCalledOnce();
   });
 
-  it("shows a pending first check as checking, never as unavailable", () => {
+  it("shows a known quote being rechecked", () => {
     render(<FeeBuybackNotice review={review({ busy: true, settled: false })} />);
     expect(document.body.textContent).toContain("Checking fee return…");
     expect(document.body.textContent).not.toContain("unavailable");
     expect(screen.queryByRole("button", { name: "Retry now" })).toBeNull();
   });
 
-  it("offers a retry when the return is unknown and nothing watches new blocks", () => {
-    const shown = review({
-      status: "unknown",
-      result: { status: "unknown", fees: [] },
-      autoRefresh: false,
-    });
-    render(<FeeBuybackNotice review={shown} />);
-    expect(document.body.textContent).toContain("Automatic checks unavailable. Retry now.");
-    fireEvent.click(screen.getByRole("button", { name: "Retry now" }));
-    expect(shown.retry).toHaveBeenCalledOnce();
+  it.each([false, true])("omits an unknown estimate even while checking (%s)", (busy) => {
+    render(<FeeBuybackNotice review={review({ busy, result: { status: "unknown", fees: [] } })} />);
+    expect(screen.queryByRole("region", { name: "Fee token return" })).toBeNull();
+  });
+
+  it("keeps known returns when another call in the batch could not be estimated", () => {
+    const shown = review({});
+    render(
+      <FeeBuybackNotice review={{ ...shown, result: { ...shown.result, status: "unknown" } }} />,
+    );
+    expect(screen.getByRole("region", { name: "Fee token return" }).textContent).toMatch(
+      /^~9,429 project #6 tokens to 0x6666…6666$/,
+    );
   });
 });
