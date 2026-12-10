@@ -2604,3 +2604,19 @@ The share sheet displays the exact string given to copy and social destinations,
 ### Review
 
 The shared receipt renderer and preview show every purchased tier in one row. Chromium tested the receipt and payment share in production markup and the gallery at 320px and 1000px. A single artwork stayed centered. ArrowRight reached the sixth purchase with four pixels of outline clearance. A pixel comparison of the transparent Astronaut Suit showed changes along its silhouette and none at the image corners. The narrow production confirmation header now allows its row to shrink within the dialog. Fifty focused tests, changed-file lint, formatting, source checks, the production build and bundle budgets passed. All client JavaScript measured 2026.2 KiB gzip and route-referenced JavaScript measured 935.2 KiB.
+
+## Compact purchased image frames
+
+## Plan refinement
+
+- **Objective:** Show a compact rectangular one-pixel frame around each purchased image on Revnet receipts and payment shares, including transparent clothing and opaque backgrounds.
+- **System fit:** The shared receipt image class owns both presentations. The private gallery has one corresponding image rule. Existing mint evidence, share text and horizontal keyboard navigation stay with their owners.
+- **Reuse and simplicity:** Replace each existing image filter with a native CSS border, flush to the full image rectangle.
+- **Evidence and unknowns:** The user clarified that the image rectangle should be visible. The six-item fixture includes the Astronaut Suit, Doc Coat and Hay Field for comparing the frame across asset types.
+- **Verification:** Measure solid edges and corners around all three images in Chromium, check zero padding and natural proportions, and reach the last purchase with ArrowRight in both views at 320px and desktop.
+- **Resource budget:** Reuse the prior rendered React fixtures, real art, browser checks and focused tests. Limit the product change to the owning style and its documentation.
+- [x] Apply the compact frame and verify the client and private gallery.
+
+### Review
+
+The shared receipt image has a one-pixel #abbab0 border on all four sides with zero padding. Chromium verified every perimeter pixel on the Astronaut Suit, Doc Coat and Hay Field in the app and gallery receipt and share views at 320px and 1000px. Single-item artwork remained centered, aspect ratios held and keyboard scrolling reached the sixth purchase. All 50 focused tests, formatting, source checks, production build and bundle budgets passed.
