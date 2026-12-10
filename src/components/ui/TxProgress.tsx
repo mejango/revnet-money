@@ -36,7 +36,6 @@ export type TxProgressRow = {
 export function TxProgress({
   open,
   onClose,
-  eyebrow = "Review",
   title,
   rows,
   children,
@@ -53,7 +52,6 @@ export function TxProgress({
 }: {
   open: boolean;
   onClose: () => void;
-  eyebrow?: string;
   title: ReactNode;
   rows?: readonly TxProgressRow[];
   /** Extra body content under the rows (warnings, notes, custom grids). */
@@ -107,8 +105,7 @@ export function TxProgress({
     >
       <header className="flex items-start justify-between gap-4 border-b border-melon-300 bg-melon-25 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-amber-700">{eyebrow}</p>
-          <h2 id={titleId} className="mt-1 text-xl font-medium text-zinc-900">
+          <h2 id={titleId} className="text-xl font-medium text-zinc-900">
             {title}
           </h2>
         </div>

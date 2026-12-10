@@ -266,14 +266,12 @@ function PrettyCall({
   index,
   total,
   nested = false,
-  headerAction,
 }: {
   call: ReviewCallModel;
   index: number;
   total: number;
   /** One call inside a batch: numbered as a call, no chain chip of its own. */
   nested?: boolean;
-  headerAction?: ReactNode;
 }) {
   const { args, byteLength, contractName } = call;
   const batched = call.calls;
@@ -297,7 +295,6 @@ function PrettyCall({
             </span>
             <span className="font-mono text-[11px] text-zinc-500">chain {call.chainId}</span>
           </div>
-          {headerAction}
         </div>
       )}
 
@@ -418,12 +415,10 @@ function SignatureView({
   signature,
   index,
   total,
-  headerAction,
 }: {
   signature: ReviewSignatureModel;
   index: number;
   total: number;
-  headerAction?: ReactNode;
 }) {
   return (
     <section className="border border-melon-200 bg-melon-50 p-4 sm:p-5">
@@ -440,7 +435,6 @@ function SignatureView({
           </span>
           <span className="font-mono text-[11px] text-zinc-500">chain {signature.chainId}</span>
         </div>
-        {headerAction}
       </div>
       <h3 className="mt-3 text-base font-medium text-zinc-900">
         {SIGNATURE_KINDS[signature.kind]}
@@ -552,7 +546,7 @@ function ReviewModal({
     window.setTimeout(() => setCopyState("idle"), 2200);
   };
 
-  // One audit prompt per review, on its first signature or, with none, its first call.
+  // One audit prompt per review, above its signatures and calls.
   const copyButton = (
     <button
       type="button"
@@ -647,15 +641,15 @@ function ReviewModal({
               ))}
             </dl>
           ) : null}
+          <div className="mt-2 flex justify-end">{copyButton}</div>
 
-          <div className="mt-4 space-y-4">
+          <div className="space-y-4">
             {model.signatures.map((signature, index) => (
               <SignatureView
                 key={`signature-${index}`}
                 signature={signature}
                 index={index}
                 total={model.signatures.length}
-                headerAction={index === 0 ? copyButton : null}
               />
             ))}
             {model.calls.map((call, index) => (
@@ -664,7 +658,6 @@ function ReviewModal({
                 call={call}
                 index={index}
                 total={model.calls.length}
-                headerAction={index === 0 && !model.signatures.length ? copyButton : null}
               />
             ))}
           </div>
