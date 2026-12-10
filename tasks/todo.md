@@ -2553,3 +2553,22 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 In Chromium, the inventory opened Work Station at its bound Base project 4 / tier 5 URL, reopened the detail after reload, copied the same link and returned to the inventory via Escape and Back. The sheet fits at 390px. The share sheet and public social image previews are in the workspace's tasks/shop-sharing-preview directory. The receipt uses proven mint names and quantities and links to the individual item when one tier minted.
 
 The production build passed. Reusing the existing shared-chunk rule for shop inventory and media brought all client JavaScript to 2026.2 KiB gzip and route-referenced JavaScript to 935.5 KiB, within every existing budget. Typechecking, changed-file lint, format ratchet, dead-code, source, wallet-write and standalone checks passed. The full unit run passed 3387 cases in the sandbox. All 19 cases requiring a public schema or local socket passed in focused retries, covering all 3406 cases. This worktree has no deployment or external post.
+
+## Confirmed receipt presentation
+
+## Plan refinement
+
+- **Objective:** Give confirmed Revnet receipts the actual Revnet mark, upper-left payment metadata, centered naturally sized minted artwork and caption, and right-aligned actions. Make the share text read like the requested payment announcement. Right-align Copy link, Post on X and More options on the item share sheet.
+- **System fit:** The confirmed receipt already owns the execution-derived project, amount, beneficiary and mint rows. Keep transaction confirmation, evidence checks, share destinations and cart ownership with their existing owners.
+- **Reuse and simplicity:** Use the existing Revnet double-chevron asset, image fallback, receipt renderer, Button and share-text formatter. Keep Farcaster available as a browser fallback for More options. Use CSS bounds to preserve each image's natural size and aspect ratio.
+- **Evidence and unknowns:** Both the product and the gallery had a generic check and a full-width image frame. Exact amount and mints still require evidence from the payment receipt. The gallery owner will update the fixture independently.
+- **Verification:** Test correct share text for proven amounts, sent-only receipts, gifted mints and multiple quantities. Inspect the actual production receipt at desktop and narrow widths, and run type, style, build and bundle checks.
+- **Resource budget:** Change the existing receipt and its dialog footer in one local commit. Reuse the verified worktree and existing deterministic fixture infrastructure.
+- [x] Update receipt presentation and share wording.
+- [x] Verify and record results.
+
+### Review
+
+The product and its gallery both previously used the generic check and stretched the art plate. The product now uses the Revnet favicon, centers borderless artwork and its caption, and pairs the transaction link with the upper-left payment metadata. The share sheet has three right-aligned initial actions, with native sharing or Farcaster and email under More options. Gifted items use recipient-aware wording.
+
+Fifty focused tests passed, including amount provenance, item labels, recipient wording, all three initial item sharing actions and desktop fallback destinations. The actual receipt DOM with production CSS measured centered, borderless 176px square artwork at 320px and 1000px viewports. The rightmost button ended at the panel's 24px inset on mobile and 25px including its border on desktop. Production build and typecheck, formatting, changed-file lint, and all bundle ceilings passed (2026.0 KiB aggregate and 935.2 KiB route-referenced). No wallet interaction or network post occurred.

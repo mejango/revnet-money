@@ -215,8 +215,8 @@ export function V6PayConfirmDialog({
             <div className="text-left">
               {receipt ? (
                 <div className="py-2">
-                  <PayReceipt view={receipt} />
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <PayReceipt view={receipt} txLink={txLink} />
+                  <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
                     <Button
                       className="min-h-11 bg-teal-500 text-melon-950 hover:bg-teal-600"
                       onClick={onDone}
@@ -243,20 +243,10 @@ export function V6PayConfirmDialog({
                             : `/${slugFor(chainId, prepared.receipt.projectId)}`
                         }
                         image={receipt.items[0]?.imageUri}
-                        fallback="✓"
+                        fallback={<PaidMark />}
                         copyMessage
                         onClose={() => setSharing(false)}
                       />
-                    ) : null}
-                    {txLink ? (
-                      <a
-                        href={txLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900"
-                      >
-                        View transaction
-                      </a>
                     ) : null}
                   </div>
                 </div>

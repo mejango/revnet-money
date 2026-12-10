@@ -4,7 +4,7 @@ import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { farcasterComposeUrl } from "@/lib/farcaster-compose";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 export function ShareSheet({
   heading,
@@ -21,7 +21,7 @@ export function ShareSheet({
   title: string;
   detail: string;
   image?: string;
-  fallback: string;
+  fallback: ReactNode;
   path: string;
   text: string;
   copyMessage?: boolean;
@@ -31,6 +31,7 @@ export function ShareSheet({
   const copyValue = copyMessage ? `${text}\n${url.href}` : url.href;
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
+  const [more, setMore] = useState(false);
 
   const post = new URL("https://twitter.com/intent/tweet");
   post.searchParams.set("text", text);
@@ -61,7 +62,7 @@ export function ShareSheet({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             onClick={async () => {
               try {
@@ -76,30 +77,43 @@ export function ShareSheet({
           </Button>
           <Button asChild variant="outline">
             <a href={post.href} target="_blank" rel="noopener noreferrer">
-              Post to X
+              Post on X
             </a>
           </Button>
-          <Button asChild variant="outline">
-            <a href={farcasterComposeUrl(text, url.href)} target="_blank" rel="noopener noreferrer">
-              Farcaster
-            </a>
-          </Button>
-          {typeof navigator.share === "function" ? (
-            <Button
-              variant="ghost"
-              onClick={async () => {
+          <Button
+            variant="outline"
+            aria-expanded={more}
+            onClick={async () => {
+              if (typeof navigator.share === "function") {
                 try {
                   await navigator.share({ text, url: url.href });
+                  return;
                 } catch (error) {
-                  if (!(error instanceof DOMException && error.name === "AbortError"))
-                    setManual(true);
+                  if (error instanceof DOMException && error.name === "AbortError") return;
                 }
-              }}
-            >
-              More…
-            </Button>
-          ) : null}
+              }
+              setMore(!more);
+            }}
+          >
+            More options
+          </Button>
         </div>
+        {more ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button asChild variant="ghost">
+              <a
+                href={farcasterComposeUrl(text, url.href)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Farcaster
+              </a>
+            </Button>
+            <Button asChild variant="ghost">
+              <a href={`mailto:?body=${encodeURIComponent(text + "\n" + url.href)}`}>Email</a>
+            </Button>
+          </div>
+        ) : null}
         {manual ? (
           <input
             aria-label="Text to copy"

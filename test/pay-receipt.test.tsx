@@ -1,5 +1,5 @@
 import { PAY_FLOW_START, payFlow, payFlowView } from "@/app/[slug]/components/v6/pay/payFlow";
-import { payReceiptView } from "@/app/[slug]/components/v6/pay/PayReceipt";
+import { paymentShareText, payReceiptView } from "@/app/[slug]/components/v6/pay/PayReceipt";
 import {
   confirmedPay,
   executedReceipt,
@@ -333,11 +333,46 @@ describe("the confirm dialog once the payment is confirmed", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
     const sheet = screen.getByRole("dialog", { name: "Share payment" });
     const post = new URL(
-      within(sheet).getByRole("link", { name: "Post to X" }).getAttribute("href")!,
+      within(sheet).getByRole("link", { name: "Post on X" }).getAttribute("href")!,
     );
-    expect(post.searchParams.get("text")).toBe("I paid 0.98 ETH to Bananapus. I bought 2 × Hat.");
+    expect(post.searchParams.get("text")).toBe(
+      "Just paid Bananapus 0.98 ETH and got 2 × Hat on Revnet.",
+    );
     expect(new URL(post.searchParams.get("url")!).pathname).toBe("/eth:7/shop");
     expect(new URL(post.searchParams.get("url")!).search).toBe(`?item=1&hook=${HOOK}`);
+  });
+
+  it("keeps share text scoped to the confirmed payment and its beneficiary", () => {
+    const view = payReceiptView(prepared(), OWN)!;
+    expect(paymentShareText(view)).toBe("Just supported Bananapus on Revnet.");
+    const paid = {
+      ...view,
+      project: "Banny Network",
+      amount: { label: "Paid" as const, value: "0.01 ETH" },
+      items: [{ tierId: "5", name: "Work Station", quantity: 1 }],
+    };
+    expect(paymentShareText(paid)).toBe(
+      "Just paid Banny Network 0.01 ETH and got a Work Station on Revnet.",
+    );
+    expect(paymentShareText({ ...paid, beneficiary: OTHER })).toBe(
+      "Just paid Banny Network 0.01 ETH and sent a Work Station to another wallet on Revnet.",
+    );
+  });
+
+  it("keeps more share destinations available without native sharing", () => {
+    dialog();
+    fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
+    const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    expect(within(sheet).queryByRole("link", { name: "Farcaster" })).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "More options" }));
+    expect(within(sheet).getByRole("link", { name: "Farcaster" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("farcaster.xyz/~/compose"),
+    );
+    expect(within(sheet).getByRole("link", { name: "Email" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("mailto:"),
+    );
   });
 
   it("links no transaction when only a Safe proposal's hash was ever known", () => {

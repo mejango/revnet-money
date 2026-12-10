@@ -8,7 +8,6 @@ import { NATIVE_TOKEN, USDC_ADDRESSES, type JBChainId } from "@bananapus/nana-sd
 import { formatUnits, isAddressEqual, type Address } from "viem";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
 import { confirmedPayOutcomes } from "./payReceiptEvidence";
-import { PAY_ITEM_ART_FRAME } from "./ShopCartOffer";
 
 export interface PayReceiptView {
   project: string;
@@ -115,37 +114,36 @@ export function payReceiptView(
 export function paymentShareText(view: PayReceiptView): string {
   const payment =
     view.amount?.label === "Paid"
-      ? `I paid ${view.amount.value} to ${view.project}.`
-      : `I supported ${view.project}.`;
-  const items = view.items.map((item) =>
-    item.quantity > 1 ? `${item.quantity} × ${item.name}` : item.name,
-  );
-  return items.length ? `${payment} I bought ${items.join(", ")}.` : payment;
+      ? `Just paid ${view.project} ${view.amount.value}`
+      : `Just supported ${view.project}`;
+  const items = view.items.map(({ name, quantity }) => {
+    if (quantity > 1) return `${quantity} × ${name}`;
+    if (/^(a|an|the)\s/i.test(name)) return name;
+    return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+  });
+  const names = new Intl.ListFormat("en").format(items);
+  const purchase = !names
+    ? ""
+    : view.beneficiary
+      ? ` and sent ${names} to another wallet`
+      : ` and got ${names}`;
+  return `${payment}${purchase} on Revnet.`;
 }
 
-/** The teal mark beside a confirmed payment's title. */
 export function PaidMark() {
   return (
-    <span
-      aria-hidden="true"
-      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-melon-100 text-melon-700"
-    >
-      <svg
-        viewBox="0 0 16 16"
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3.5 8.5l3 3 6-7" />
-      </svg>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/assets/img/small-bw.svg"
+      alt=""
+      width={28}
+      height={14}
+      className="h-auto w-7 shrink-0"
+    />
   );
 }
 
-export function PayReceipt({ view }: { view: PayReceiptView }) {
+export function PayReceipt({ view, txLink }: { view: PayReceiptView; txLink?: string }) {
   const single = view.items.length === 1;
   return (
     <section aria-label="Payment receipt" className="min-w-0 text-left text-zinc-900">
@@ -166,6 +164,16 @@ export function PayReceipt({ view }: { view: PayReceiptView }) {
         )}
         {view.chain}
       </p>
+      {txLink ? (
+        <a
+          href={txLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block py-1 text-xs text-zinc-700 underline underline-offset-2 hover:text-zinc-900"
+        >
+          View transaction
+        </a>
+      ) : null}
       {/* Nothing its logs prove: only that it confirmed, and what was sent. */}
       {!view.proven ? (
         <p className="mt-2 text-sm text-zinc-600">Your payment went through.</p>
@@ -186,35 +194,26 @@ export function PayReceipt({ view }: { view: PayReceiptView }) {
           className={single ? "mt-5" : "mt-5 max-h-56 space-y-2 overflow-y-auto overscroll-contain"}
         >
           {view.items.map((item) => (
-            <li
-              key={item.tierId}
-              className={single ? "min-w-0" : "flex min-w-0 items-center gap-3"}
-            >
-              {single ? (
+            <li key={item.tierId} className="min-w-0">
+              <figure className="flex flex-col items-center gap-2 text-center">
                 <ImageWithFallback
                   src={item.imageUri}
                   alt=""
-                  className="mb-2 h-44 w-full rounded-sm border border-zinc-200 bg-white object-contain"
-                  fallback={null}
+                  loading={single ? "eager" : "lazy"}
+                  className={
+                    single
+                      ? "h-auto max-h-44 w-auto max-w-full object-contain"
+                      : "h-auto max-h-24 w-auto max-w-full object-contain"
+                  }
+                  fallback={
+                    single ? null : <span className="text-xs text-zinc-500">#{item.tierId}</span>
+                  }
                 />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className={`${PAY_ITEM_ART_FRAME} rounded-sm bg-white text-xs text-zinc-500`}
-                >
-                  <ImageWithFallback
-                    src={item.imageUri}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-contain"
-                    fallback={`#${item.tierId}`}
-                  />
-                </span>
-              )}
-              <span className="min-w-0 wrap-anywhere text-sm font-medium">
-                {item.quantity > 1 ? `${item.quantity} × ` : ""}
-                {item.name}
-              </span>
+                <figcaption className="max-w-full wrap-anywhere text-sm font-medium">
+                  {item.quantity > 1 ? `${item.quantity} × ` : ""}
+                  {item.name}
+                </figcaption>
+              </figure>
             </li>
           ))}
         </ul>

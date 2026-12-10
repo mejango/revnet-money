@@ -142,6 +142,15 @@ describe("item detail sections", () => {
     expect(onMint).toHaveBeenCalledTimes(1);
   });
 
+  it("offers the item link, an X post and more sharing options", () => {
+    renderModal({});
+    fireEvent.click(screen.getByRole("button", { name: "Share item" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Post on X" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "More options" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Farcaster" })).toBeNull();
+  });
+
   it("renders no operator section without either action", () => {
     renderModal({});
 
