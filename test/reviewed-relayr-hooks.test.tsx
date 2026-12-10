@@ -649,18 +649,31 @@ describe("reviewed Relayr authorization hook", () => {
     const onSigning = vi.fn();
     const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
     let accept!: () => void;
-    mocks.signTypedData.mockImplementation(() => new Promise(resolve => { accept = () => resolve(SIGNATURE); }));
-    const pending = result.current.getRelayrTxQuote(chains.map(chainId => ({ ...REQUEST, chainId })), { onSigning });
+    mocks.signTypedData.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          accept = () => resolve(SIGNATURE);
+        }),
+    );
+    const pending = result.current.getRelayrTxQuote(
+      chains.map((chainId) => ({ ...REQUEST, chainId })),
+      { onSigning },
+    );
     for (const [index, chainId] of chains.entries()) {
       await waitFor(() => expect(mocks.signTypedData).toHaveBeenCalledTimes(index + 1));
       expect(onSigning.mock.lastCall).toEqual([{ phase: "signing", index, total: 4, chainId }]);
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
       expect(fetch).not.toHaveBeenCalled();
       accept();
     }
-    await act(async () => { await pending; });
-    expect(onSigning.mock.calls.map(([event]) => event)).toEqual(chains.flatMap((chainId, index) =>
-      ["signing", "signed"].map(phase => ({ phase, index, total: 4, chainId }))));
+    await act(async () => {
+      await pending;
+    });
+    expect(onSigning.mock.calls.map(([event]) => event)).toEqual(
+      chains.flatMap((chainId, index) =>
+        ["signing", "signed"].map((phase) => ({ phase, index, total: 4, chainId })),
+      ),
+    );
     expect(mocks.sendTransaction).not.toHaveBeenCalled();
   });
 

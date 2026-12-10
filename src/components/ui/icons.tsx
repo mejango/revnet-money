@@ -80,24 +80,6 @@ export function CircleDashedIcon(props: IconProps) {
   );
 }
 
-export function CircleDotDashedIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
-      <circle cx="12" cy="12" fill="currentColor" r="1" stroke="none" />
-    </Icon>
-  );
-}
-
-export function CircleDotIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" fill="currentColor" r="1" stroke="none" />
-    </Icon>
-  );
-}
-
 export function CircleXIcon(props: IconProps) {
   return (
     <Icon {...props}>

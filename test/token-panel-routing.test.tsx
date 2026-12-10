@@ -330,7 +330,11 @@ describe("token panel Relayr funding", () => {
       throw new Error("Destination receipt unavailable");
     });
     await openConfirmation([1, 8453]);
-    await waitFor(() => expect(within(confirmPanel()).getByRole("status")).toHaveTextContent("Sign the authorization on Base (2 of 2)."));
+    await waitFor(() =>
+      expect(within(confirmPanel()).getByRole("status")).toHaveTextContent(
+        "Sign the authorization on Base (2 of 2).",
+      ),
+    );
     expect(screen.getByText("Sign the authorization on Ethereum").closest("li")).toHaveAttribute(
       "data-state",
       "complete",

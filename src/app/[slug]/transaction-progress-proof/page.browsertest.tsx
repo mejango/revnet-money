@@ -16,7 +16,7 @@ import { zeroAddress, type Address, type Hex } from "viem";
 import { createConfig, http, WagmiProvider } from "wagmi";
 import { connect } from "wagmi/actions";
 import { mainnet } from "wagmi/chains";
-import { mock } from "wagmi/connectors";
+import { mock } from "wagmi/connectors/mock";
 
 const destinations: JBChainId[] = [1, 10, 8453, 42161];
 const hash = `0x${"ab".repeat(32)}` as Hex;
