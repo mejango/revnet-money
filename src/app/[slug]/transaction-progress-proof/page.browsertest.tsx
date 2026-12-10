@@ -28,7 +28,6 @@ const wallet = createConfig({
   connectors: [mock({ accounts: [account] })],
   transports: { [mainnet.id]: http("/api/rpc/1") },
   storage: null,
-  ssr: true,
 });
 
 const prepared: PreparedV6Pay = {
