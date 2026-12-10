@@ -263,7 +263,7 @@ async function render(
   ]);
   // A figure the indexer did not give is left out; a known zero is stated.
   const metrics = [
-    { label: "Payment volume", value: volume },
+    { label: "total", value: volume },
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
@@ -357,7 +357,7 @@ function drawCard(
               height: ART,
               justifyContent: "center",
               // The type's painted center sits just below the center of its line boxes.
-              marginTop: -4,
+              marginTop: -2,
               marginLeft: COLUMN_GAP,
               minWidth: 0,
             }}

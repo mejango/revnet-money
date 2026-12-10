@@ -174,7 +174,7 @@ describe("project card address", () => {
 
   it("changes with the displayed project, artwork or group volume", () => {
     const path = projectCardPath(1, 45n, project, group);
-    expect(path).toMatch(/^\/api\/project-og\/1\/45\?v=4-[0-9a-z]+$/u);
+    expect(path).toMatch(/^\/api\/project-og\/1\/45\?v=5-[0-9a-z]+$/u);
     expect(projectCardPath(1, 45, { ...project }, { ...group })).toBe(path);
     for (const changed of [
       projectCardPath(1, 45, { ...project, name: "Renamed" }, group),
