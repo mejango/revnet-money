@@ -68,7 +68,7 @@ export function projectPreviewSlogan(...values: Array<string | null | undefined>
 }
 
 /** Raise this when the project card is redrawn, so every shared link fetches the new one. */
-const PROJECT_CARD_DESIGN = 4;
+const PROJECT_CARD_DESIGN = 5;
 
 /**
  * The project card's path. Scrapers cache og:image by URL, so everything the card

@@ -107,7 +107,7 @@ describe("project link-preview metadata", () => {
       ["@example", "eth:1"].map((slug) => generateMetadata({ params: Promise.resolve({ slug }) })),
     );
     const [card] = alias.openGraph?.images as { url: string; width: number; height: number }[];
-    expect(card.url).toMatch(/\/api\/project-og\/1\/1\?v=4-[0-9a-z]+$/u);
+    expect(card.url).toMatch(/\/api\/project-og\/1\/1\?v=5-[0-9a-z]+$/u);
     expect([card.width, card.height]).toEqual([1200, 630]);
     expect(alias.twitter).toMatchObject({ card: "summary_large_image", images: [card] });
     expect(numeric.openGraph?.images).toEqual(alias.openGraph?.images);

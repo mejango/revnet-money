@@ -2738,3 +2738,20 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 
 - All 44 focused tests passed, including a payout with a failed estimate, mixed batch receipts, exact-call consent, pending and completed payouts, and aggregate sender attribution. TypeScript, lint on the changed files and both wallet inventories passed.
 - After release, compare the merge commit with the revision served by `https://revnet.money/api/healthz`.
+
+## Project sharing total
+
+## Plan refinement
+
+- **Objective:** Give the Revnet project share card the same “total” label that Juicebox uses for lifetime payments.
+- **System fit:** The existing card fetches its project metrics across deployments and generates a PNG for messaging clients. Only its visible label and design version need to change.
+- **Reuse and simplicity:** Reuse the current project-card renderer, scoped design version and existing rendered-text regression.
+- **Evidence and unknowns:** The Revnet card currently prints Payment volume. Its project page uses different statistics and has no raised label.
+- **Verification:** Run the card render, canonical link and grouped metrics tests, then verify the released versioned image.
+- **Resource budget:** Three one-line changes and targeted checks. No contract, wallet or SDK changes.
+
+- [x] Update and verify the rendered project card.
+
+### Review
+
+48 targeted tests passed, including the real painted image at 1200px and 320px, grouped metrics and versioned crawler links. The shorter label has no descenders, so the existing optical correction moved two pixels to keep the type centered against the artwork.

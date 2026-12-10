@@ -263,7 +263,7 @@ describe("project card", () => {
     mocks.participants.mockResolvedValueOnce({ participants: { items: [], totalCount: 0 } });
     mocks.project.mockResolvedValueOnce(project({ projectTagline: "Shared gardens" }));
     const { texts } = await card();
-    expect(texts).toEqual(["Example", "Shared gardens", "$0", "Payment volume", "0", "Owners"]);
+    expect(texts).toEqual(["Example", "Shared gardens", "$0", "total", "0", "Owners"]);
     const frame = mocks.drawn.at(-1);
     if (!isValidElement<{ children: unknown[] }>(frame)) throw new Error("Missing card frame");
     const [artwork, projectDetails] = frame.props.children;
