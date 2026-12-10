@@ -71,7 +71,14 @@ export function confirmHeldWriteExit(
  * This action's last write succeeded while the user was away. True only when the user chose to
  * send it again anyway.
  */
-export function confirmSendAgain(): Promise<boolean> {
+export function confirmSendAgain(payment: boolean): Promise<boolean> {
+  if (payment) {
+    return chooseInFlow({
+      title: "Your previous payment was confirmed.",
+      lines: ["You can review a new payment before confirming it in your wallet."],
+      confirmLabel: "Start a new payment",
+    });
+  }
   return chooseInFlow({
     title: "Already done",
     lines: [HELD_AWAY_SUCCESS_LINE],

@@ -55,12 +55,12 @@ async function load(sends: (() => unknown)[]) {
     prompt,
     send,
     // A held send answered the way every reviewed write answers its refusals.
-    sendHeld: async () => {
+    sendHeld: async (payment = false) => {
       for (;;) {
         try {
           return await send(INPUT as never, run as never);
         } catch (error) {
-          await holds.answerHeldRefusal(error, holds.holdOf(INPUT as never), {} as never);
+          await holds.answerHeldRefusal(error, holds.holdOf(INPUT as never), {} as never, payment);
         }
       }
     },
@@ -145,6 +145,27 @@ describe("answerHeldRefusal: the flow's dialogs over the SDK's held send", () =>
     await expect(accepted.sendHeld()).resolves.toBe(HASH);
     expect(sdk.handle.acknowledge).toHaveBeenCalledWith(success);
     expect(accepted.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts a separate payment review only after the payer accepts the confirmed receipt", async () => {
+    const previous = { result: "success", hash: HASH };
+    sdk.handle.unacknowledgedSuccess.mockReturnValue(previous);
+    const away = () => {
+      throw new Error(HELD_AWAY_SUCCESS_LINE);
+    };
+    const { prompt, sendHeld, send } = await load([away, away]);
+    await expect(sendHeld(true)).rejects.toThrow(HELD_AWAY_SUCCESS_LINE);
+    expect(prompt).toHaveBeenCalledWith({
+      title: "Your previous payment was confirmed.",
+      lines: ["You can review a new payment before confirming it in your wallet."],
+      confirmLabel: "Start a new payment",
+    });
+    expect(send).toHaveBeenCalledOnce();
+    expect(sdk.handle.acknowledge).not.toHaveBeenCalled();
+    prompt.mockResolvedValue(true);
+    await expect(sendHeld(true)).resolves.toBe(HASH);
+    expect(sdk.handle.acknowledge).toHaveBeenCalledExactlyOnceWith(previous);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it("asks for a fresh review when another window sent it, saying how that ended", async () => {
