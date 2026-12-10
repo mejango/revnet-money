@@ -8,7 +8,7 @@ import {
 import {
   prepareBestUserPay,
   resolvePaymentTerminal,
-  type PreparedUserPay,
+  type BestUserPay,
 } from "@bananapus/nana-sdk-core/v6";
 import { Address, PublicClient } from "viem";
 
@@ -20,7 +20,7 @@ type PaymentTerminal = {
   type: PaymentTerminalType;
 };
 
-export type V6PayRoute = PaymentTerminal & PreparedUserPay;
+export type V6PayRoute = PaymentTerminal & Omit<BestUserPay, "terminal" | "type">;
 
 /**
  * Resolve the best v6 pay route by preparing the payment on both the multi terminal and the

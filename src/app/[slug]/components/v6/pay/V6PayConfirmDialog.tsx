@@ -20,7 +20,11 @@ import { V6PayMode, V6PayTokenOption } from "@/lib/v6/pay";
 import { JBChainId } from "@bananapus/nana-sdk-core";
 import { useStartOnce } from "@bananapus/nana-sdk-core/review/react";
 import type { Permit2SignatureAuthorization } from "@bananapus/nana-sdk-core/v6";
-import { PAY_MAX_SLIPPAGE_BPS, PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
+import {
+  PAY_MAX_SLIPPAGE_BPS,
+  PAY_QUOTE_FAILED_MESSAGE,
+  type PreparedUserPay,
+} from "@bananapus/nana-sdk-core/v6";
 import { useMemo, useState } from "react";
 import { Abi, Address, Hex } from "viem";
 import { useAccount } from "wagmi";
@@ -76,6 +80,7 @@ export interface PreparedV6Pay {
   expectedTokens: bigint | null;
   reservedTokens: bigint | null;
   minReturned: bigint;
+  minimumBasis: PreparedUserPay["minimumBasis"] | null;
   /** The pool price was unreadable: `minReturned` is only the mint rate. */
   quoteFailed: boolean;
   needsApproval: boolean;

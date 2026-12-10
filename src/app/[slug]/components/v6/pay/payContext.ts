@@ -1,6 +1,6 @@
 import { chainDisplayName } from "@/app/constants";
-import { formatPayAmount, type V6PayMode } from "@/lib/v6/pay";
-import { PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
+import { formatPayAmount, formatPayMinimum, payReturnLabel, type V6PayMode } from "@/lib/v6/pay";
+import { PAY_QUOTE_FAILED_MESSAGE, type PreparedUserPay } from "@bananapus/nana-sdk-core/v6";
 import { formatUnits } from "viem";
 import { SHOP_CREDIT_NOTE } from "./shopCartSuggestion";
 
@@ -12,6 +12,8 @@ export function payContext(
     token: { symbol: string; decimals: number };
     chainId: number;
     minReturned: bigint;
+    expectedTokens: bigint | null;
+    minimumBasis: PreparedUserPay["minimumBasis"] | null;
     quoteFailed: boolean;
     additionalPayment?: bigint;
     cartRows: { quantity: number; name: string; imageUri?: string }[];
@@ -44,8 +46,8 @@ export function payContext(
     },
     prepared.mode === "pay"
       ? {
-          label: "You get at least",
-          value: `${formatPayAmount(prepared.minReturned, 18)} ${projectTokenSymbol}`,
+          label: payReturnLabel(prepared, prepared.expectedTokens),
+          value: `${formatPayMinimum(prepared.minReturned)} ${projectTokenSymbol}`,
           ...(prepared.quoteFailed ? { note: PAY_QUOTE_FAILED_MESSAGE } : {}),
           // Bought items come with the tokens: they sit under what the payer gets.
           ...(prepared.cartRows.length
