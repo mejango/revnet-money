@@ -564,6 +564,8 @@ describe("TransactionReviewProvider", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "[copy tx audit prompt]" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const [[copied]] = writeText.mock.calls;
+    expect(copied).toContain("Compare the decoded effects with the intent I have already stated");
+    expect(copied).toContain("Never ask me to identify the signing route");
     expect(copied).toContain('"primaryType": "ForwardRequest"');
     expect(copied).toContain('"resultingCall"');
   });

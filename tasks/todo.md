@@ -2620,3 +2620,33 @@ The shared receipt renderer and preview show every purchased tier in one row. Ch
 ### Review
 
 The shared receipt image has a one-pixel #abbab0 border on all four sides with zero padding. Chromium verified every perimeter pixel on the Astronaut Suit, Doc Coat and Hay Field in the app and gallery receipt and share views at 320px and 1000px. Single-item artwork remained centered, aspect ratios held and keyboard scrolling reached the sixth purchase. All 50 focused tests, formatting, source checks, production build and bundle budgets passed.
+
+## Consume the published transaction review SDK
+
+## Plan refinement
+
+- **Objective:** Ship the published SDK audit-prompt revision to Revnet and verify the production revision visitors receive.
+- **System fit:** The Revnet review dialog copies the result of the SDK review builder, passing the site's chain and explorer names through its existing adapter. Pin the released core package at this dependency boundary.
+- **Reuse and simplicity:** Update the existing exact dependency and lockfile. Reuse the receipt-independent transaction review tests, GitHub CI and the documented main-to-production deployment.
+- **Evidence and unknowns:** Revnet currently pins core 6.11.1. Wait for the SDK owner's confirmation of the actual npm release and prompt, inspect the artifact, and confirm the lock resolves to that package.
+- **Verification:** Exercise the exact prompt copied from the Revnet dialog, including the SDK's revised instructions and the supplied transaction payload. Verify the imported fee eligibility skips ordinary and shop payments and retains fee-bearing actions. Check locked dependencies, CI, merge SHA and production health plus the shipped prompt when available.
+- **Resource budget:** Only the published core package, its lock record, the owning prompt assertion as needed and this record. No live wallet actions are needed to verify the copied text.
+
+- [x] Verify the published package and update the Revnet pin. Track delivery and live verification in the workspace release record.
+
+## Shop voting units and poster previews in the SDK release
+
+## Plan refinement
+
+- **Objective:** In the shop Info panel, show “Same as price” when the tier inherits its voting weight and the exact count when the tier has custom units. Include the payment and audit SDK revision and restore social previews for real PNG artwork with embedded provenance metadata, and give buyers one sentence explaining the choice between earned credit and the offered items.
+- **System fit:** The shared SDK interprets immutable voting configuration and checks a matching hook and tier in the creation receipt. Revnet supplies the current chain, hook and tier and resolves the creation receipt for ambiguous values. The social image route owns its media decoder.
+- **Reuse and simplicity:** Reuse the detail query cache, allowlisted Bendystraw proxy and receipt client. Keep effective integer counts for unresolved states. Use the PNG signature in the existing decoder to distinguish the poster from SVG metadata and retain image limits. Compose the existing credited amount and item options once in the pay card, preserving their independent displays when only one applies.
+- **Evidence and unknowns:** The store’s public tier result omits useVotingUnits. AddTier contains the configuration; the indexer identifies its transaction. The SOS poster is a 1.46 MB PNG with an SVG string in its C2PA metadata. The payment card currently renders an offer introduction above its options and also repeats the earned credit in the receipt. The SDK release version remains pending.
+- **Verification:** Test explicit zero, explicit equal-to-price units, a normal price-based tier, unresolved data and a correctly bound receipt; check the real poster through the image route. Verify the imported fee check skips shop and ordinary pays and includes a real fee action, and the revised prompt reaches the clipboard. Cover combined singular and plural credit offers, either standalone state, the receipt token amount and cart behavior. After publication, pin the actual artifact, pass CI, merge and read back the deployed revision and public features.
+- **Resource budget:** One on-demand receipt lookup only when units are ambiguous, restricted to the current tier. One regression per distinct issue, the usual production build and existing CI, with the image work delegated separately. No wallet transactions.
+
+- [x] Apply and test the voting label, poster and shop credit corrections alongside the published SDK pin.
+
+### Review
+
+Revnet pins published core 6.11.2, matching the verified npm integrity. The lockfile changes only its core package entry and root pin. All 159 focused tests passed against the installed artifact, including the copied audit prompt, ordinary payment fee eligibility and a bounded creation receipt lookup for ambiguous voting units. The original SOS poster matched every pixel in the resized card art. Credit and item-offer tests verify quantity, remaining credit and exact checkout metadata. Both live indexer schema contracts passed. Typecheck, production build and bundle budgets passed with 2027.0 KiB of total client JavaScript and 935.8 KiB of route-referenced JavaScript.

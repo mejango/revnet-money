@@ -5,17 +5,27 @@ import {
 } from "@/app/[slug]/components/v6/shop/shopLib";
 import { TierDetailModal } from "@/app/[slug]/components/v6/shop/TierDetailModal";
 import { ShopCartProvider, ShopCartsProvider } from "@/app/[slug]/components/v6/ShopCartContext";
+import { buildTierConfigs, newDraftItem } from "@/components/shop/itemDraft";
+import { jb721TiersHookAbi } from "@bananapus/nana-sdk-core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  getAbiItem,
+  zeroAddress,
+  type PublicClient,
+} from "viem";
 import { describe, expect, it, vi } from "vitest";
+import { getPublicClient } from "wagmi/actions";
 
 vi.mock("wagmi", () => ({
   useConfig: () => ({}),
   usePublicClient: () => undefined,
   useReadContract: () => ({ data: undefined, isPending: false, isError: false }),
 }));
-vi.mock("wagmi/actions", () => ({ getPublicClient: () => undefined }));
+vi.mock("wagmi/actions", () => ({ getPublicClient: vi.fn() }));
 vi.mock("@/app/[slug]/components/v6/shop/TierMediaPreview", () => ({
   TierMediaPreview: () => null,
 }));
@@ -66,10 +76,15 @@ const shop: ShopInventory = {
 function renderModal(
   props: { onMint?: () => void; onChangeItem?: (change: string) => void },
   tierOverrides: Partial<ShopTier> = {},
+  useVotingUnits?: boolean,
 ) {
   const shown = { ...tier, ...tierOverrides };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: 0 } } });
+  if (useVotingUnits !== undefined) {
+    client.setQueryData(["v6TierVotingMode", 1, shop.hook, shown.id], useVotingUnits);
+  }
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
+    <QueryClientProvider client={client}>
       <ShopCartsProvider>
         <ShopCartProvider scope="group">
           <TierDetailModal
@@ -110,6 +125,59 @@ const precedes = (a: Node, b: Node) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe("item detail sections", () => {
+  it.each([
+    [10n ** 16n, 10n ** 16n, undefined, "Same as price"],
+    [5_000n, 5_000n, false, "Same as price"],
+    [5_000n, 5_000n, true, "5,000"],
+    [5_000n, 5_000n, undefined, "5,000"],
+    [5_000n, 0n, true, "0"],
+    [0n, 0n, false, "Same as price"],
+  ] as const)(
+    "shows voting units for price %s, count %s and flag %s",
+    (price, votingUnits, flag, expected) => {
+      renderModal({}, { price, votingUnits }, flag);
+      expect(screen.getByText("Voting units").nextElementSibling).toHaveTextContent(expected);
+    },
+  );
+
+  it("reads an ambiguous tier's creation receipt before labelling its voting units", async () => {
+    const hash = `0x${"12".repeat(32)}`;
+    const request = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: { addNftTierEvents: { items: [{ txHash: hash }] } },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", request);
+    const configs = buildTierConfigs([{ ...newDraftItem(), price: "5" }], 0);
+    if (typeof configs === "string") throw new Error(configs);
+    const { inputs } = getAbiItem({ abi: jb721TiersHookAbi, name: "AddTier" });
+    const receipt = vi.fn().mockResolvedValue({
+      logs: [
+        {
+          address: shop.hook,
+          topics: encodeEventTopics({
+            abi: jb721TiersHookAbi,
+            eventName: "AddTier",
+            args: { tierId: 7n },
+          }),
+          data: encodeAbiParameters([inputs[1], inputs[2]], [configs[0], zeroAddress]),
+        },
+      ],
+    });
+    vi.mocked(getPublicClient).mockReturnValueOnce({
+      getTransactionReceipt: receipt,
+    } as unknown as PublicClient);
+    renderModal({}, { price: 5n, votingUnits: 5n });
+    expect(await screen.findByText("Same as price")).toBeInTheDocument();
+    expect(receipt).toHaveBeenCalledWith({ hash });
+    expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+      operation: "tier-creation-event.v1",
+      variables: { chainId: 1, hook: shop.hook, tierId: 7 },
+    });
+  });
+
   it("groups the mint and every item change under one Operator actions section, after Info and Item rules", () => {
     const onMint = vi.fn();
     const onChangeItem = vi.fn();
