@@ -41,10 +41,13 @@ export function MarkdownFieldGroup({ groupClassName, ...props }: Parameters<type
     const element = document.getElementById(String(props.id)) as HTMLTextAreaElement | null;
     if (!element) return;
     const edit = applyMarkdown(value, element.selectionStart, element.selectionEnd, tool);
+    // Writing a new value scrolls a long textarea to its end; keep the writer where they were.
+    const scrollTop = element.scrollTop;
     setFieldValue(name, edit.value);
     requestAnimationFrame(() => {
       element.focus();
       element.setSelectionRange(edit.start, edit.end);
+      element.scrollTop = scrollTop;
     });
   };
 
