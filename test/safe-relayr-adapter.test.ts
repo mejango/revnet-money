@@ -299,7 +299,8 @@ describe("Safe Relayr shared ownership gate", () => {
     expect(hook).toContain("controller = safeRelayrController(config, true);");
     expect(hook).toMatch(/\.fund\(\{/);
     expect(hook).toMatch(/safeBundleController\(wagmiConfig, key\)\.check\(/);
-    expect(hook).toMatch(/safeBundleController\(wagmiConfig, bundleUuid\)\s*\.watch\(/);
+    expect(hook).toContain("const controller = safeBundleController(wagmiConfig, bundleUuid);");
+    expect(hook).toMatch(/await controller\s*\.watch\(/);
     expect(adapter).not.toMatch(
       /\b(?:bindRelayrQuote|relayrBundleRequest|relayrDeadlinePassed|verifyRelayrDestinations|requireRelayrBundleUnpaid)\b/,
     );

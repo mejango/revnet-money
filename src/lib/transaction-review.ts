@@ -54,17 +54,6 @@ export function relayrPaymentOptions(payments: readonly ChainPayment[]): Funding
   });
 }
 
-/** The quote on the preferred chain, else a lone quote, else none. */
-export function preselectedRelayrPayment(
-  payments: readonly ChainPayment[],
-  preferredChainId?: number,
-): ChainPayment | null {
-  return (
-    payments.find((payment) => payment.chain === preferredChainId) ??
-    (new Set(payments.map((payment) => payment.chain)).size === 1 ? payments[0] : null)
-  );
-}
-
 export async function chooseRelayrPayment(
   payments: readonly ChainPayment[],
   preferredChainId?: number,

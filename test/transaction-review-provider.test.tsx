@@ -71,24 +71,23 @@ describe("TransactionReviewProvider", () => {
     expect(dialog).toHaveAccessibleDescription(
       "One payment covers every chain. You’ll review it before your wallet sends it.",
     );
-    // The select names its value once its options have registered.
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Pay on" })).toHaveTextContent(
-        "Base (0.001 ETH)",
-      ),
-    );
+    const picker = screen.getByRole("combobox", { name: "Pay on" });
+    expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (0.001 ETH)" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(8453);
   });
 
-  it("asks where to pay with the connected chain preselected and lets the user change it", async () => {
+  it("requires a fee choice even when the connected chain is available", async () => {
     render(<TransactionReviewProvider>{null}</TransactionReviewProvider>);
     const selected = vi.fn();
     const choice = chooseRelayrPayment(relayrPayments, 8453).then(selected);
 
     const dialog = await screen.findByRole("dialog", { name: PICKER });
     const picker = screen.getByRole("combobox", { name: "Pay on" });
-    await waitFor(() => expect(picker).toHaveTextContent(BASE_FEE));
+    expect(picker).toHaveTextContent("Choose a chain");
+    expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
     expect(selected).not.toHaveBeenCalled();
 
     fireEvent.click(picker);
@@ -108,14 +107,15 @@ describe("TransactionReviewProvider", () => {
     expect(selected).toHaveBeenCalledExactlyOnceWith(relayrPayments[1]);
   });
 
-  it("preselects a lone quote when the connected chain is not quoted", async () => {
+  it("requires a deliberate choice for a lone quote", async () => {
     render(<TransactionReviewProvider>{null}</TransactionReviewProvider>);
     const choice = chooseRelayrPayment([relayrPayments[0]], 42161);
 
     await screen.findByRole("dialog", { name: PICKER });
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Pay on" })).toHaveTextContent(BASE_FEE),
-    );
+    const picker = screen.getByRole("combobox", { name: "Pay on" });
+    expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: BASE_FEE }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(relayrPayments[0]);
   });
@@ -203,9 +203,9 @@ describe("TransactionReviewProvider", () => {
     await expect(review).resolves.toBeUndefined();
 
     await screen.findByRole("dialog", { name: PICKER });
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Pay on" })).toHaveTextContent(OPTIMISM_FEE),
-    );
+    expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
+    fireEvent.click(screen.getByRole("option", { name: OPTIMISM_FEE }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(relayrPayments[1]);
   });
@@ -217,6 +217,8 @@ describe("TransactionReviewProvider", () => {
     const canceledSecond = expect(second).rejects.toBeInstanceOf(TransactionReviewCancelledError);
 
     await screen.findByRole("dialog", { name: PICKER });
+    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
+    fireEvent.click(screen.getByRole("option", { name: BASE_FEE }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(first).resolves.toBe(relayrPayments[0]);
 

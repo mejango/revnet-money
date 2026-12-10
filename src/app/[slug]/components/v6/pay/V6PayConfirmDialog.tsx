@@ -197,7 +197,7 @@ export function V6PayConfirmDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (busy && !following) return;
+        if (busy && phase !== "pending" && !following) return;
         if (!next && phase === "success") onDone();
         onOpenChange(next);
       }}
@@ -328,6 +328,23 @@ export function V6PayConfirmDialog({
                         <p className="text-sm text-zinc-500">
                           {PHASE_LABELS[phase as keyof typeof PHASE_LABELS]}
                         </p>
+                      ) : null}
+                      {phase === "pending" ? (
+                        <div className="flex items-center justify-between gap-2">
+                          {txLink ? (
+                            <a
+                              href={txLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm underline"
+                            >
+                              View the transaction
+                            </a>
+                          ) : null}
+                          <Button variant="outline" onClick={() => onOpenChange(false)}>
+                            Close and track status
+                          </Button>
+                        </div>
                       ) : null}
                       {error ? <p className="text-sm text-red-600">{error}</p> : null}
                       {retrySlippage ? (

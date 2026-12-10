@@ -2686,3 +2686,18 @@ All 69 payment-account and cart-suggestion tests passed with the exact combined 
 The 0.01 ETH fixture decodes both unsigned payments and checks the terminal minimum equals 100 SOS. The direct-payment fixture exercises an executable return above the terminal preview. The card also shows the same full issuance using a preview when the wallet is disconnected. Poster checkout also checks the selected tier metadata. The SDK distinguishes an unreadable router conversion from a market buyback. Its known issuance floor stays protected and the UI describes it as a minimum while the conversion quote is unavailable.
 
 All 3,423 tests passed against the SDK release candidate across the full suite and the three network-dependent suites rerun with their required connectivity. Typecheck, lint, formatting, wallet checks, dead-code checks and the production-shaped build passed. The client bundle measured 2,027.4 KiB gzip under its existing 2,028 KiB budget.
+
+## Responsive transaction and Relayr progress
+
+## Plan refinement
+
+- **Objective:** Keep Revnet responsive during a submitted payment. Show the current wallet signature, deliberate funding choice and amount, one funding attempt, and individual destination outcomes as chain evidence arrives. Resume a paid bundle without another send.
+- **System fit:** The reviewed Relayr hook owns signatures, authenticated quotes, funding and shared bundle polling. Operator/editor, batch and create views consume this evidence. Direct payments remain with the reviewed wallet send and receipt owners.
+- **Reuse and simplicity:** Extend the shared hook and existing step rows at their normal entry points. Keep the existing recovery journal, onchain verification and native Revnet branding.
+- **Evidence and unknowns:** Forwarded requests currently sign inside a loop with no per-signature updates. A preferred or sole network is preselected. The poller waits for every service status before verifying individual receipts. Check the direct payment UI and supported raw/forwarded/Safe surfaces independently.
+- **Verification:** Drive four separate wallet requests and check the current chain and count, with no signing steps for raw calls. Check explicit funding selection, repeated clicks, partial destinations, settled/reverted outcomes and paid recovery. Exercise real React UI or a browser fixture with only simulated wallets, checks, typecheck and existing bundle limits.
+- **Resource budget:** Share fixtures and the existing request engine. Keep browser and test workers bounded. Push one scoped PR, verify its CI and independently check the live release.
+
+- [x] Verify direct and relay entry points and their existing progress ownership.
+- [x] Wire explicit signature, funding and independent destination receipt evidence to shared progress and active views.
+- [ ] Test checkout UI and recovery, verify build gates and record release evidence.

@@ -37,7 +37,7 @@ export function RelayrPaymentSelect(props: Props) {
       <div className="max-w-sm">
         <Select
           onValueChange={(chainId) => onValueChange(Number(chainId))}
-          value={value?.toString()}
+          value={value?.toString() ?? ""}
           disabled={disabled}
         >
           <SelectTrigger id={id}>

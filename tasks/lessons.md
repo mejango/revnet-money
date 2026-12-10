@@ -141,3 +141,5 @@
 - When an earned shop credit and eligible items appear together, describe the choice once above those items. Use the requested introduction “<amount> <symbol> in shop credits you could put toward these:” for any item count.
 - Classify PNG artwork by its file signature before sniffing incidental markup in its metadata. Verify the decoded file format and limits, and check the rendered image pixels.
 - A payment priced solely by issuance should quote the full beneficiary amount and require it in calldata. Reserve slippage wording and retries for payments where an actual buyback affects the return.
+
+- Keep the exact submitted payment available while its receipt is pending. Count forwarded signatures independently of raw calls, require a fresh fee choice for each quote, and show each destination as confirmed only after checking its own canonical receipt. Exercise the fourth signature, read delays and paid recovery with a simulated wallet.

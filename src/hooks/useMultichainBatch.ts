@@ -96,7 +96,18 @@ export type BatchResult = {
   }>;
 };
 export type BatchCallProgress = {
-  status: "pending" | "submitted" | "confirmed" | "reverted" | "skipped";
+  status:
+    | "pending"
+    | "signing"
+    | "signed"
+    | "submitting"
+    | "proposed"
+    | "submitted"
+    | "confirmed"
+    | "reverted"
+    | "skipped";
+  /** Attached to the first call of the round that this payment funds. */
+  funding?: { chainId: number; hash: Hash };
   hash?: Hash;
 };
 
@@ -122,6 +133,8 @@ async function callGas(
 }
 
 function callProgress(call: FrozenBatchCall): BatchCallProgress {
+  if (call.state === "submitting") return { status: "submitting" };
+  if (call.state === "safe") return { status: "proposed", hash: call.hash };
   return {
     status:
       call.state === "success"
@@ -355,6 +368,7 @@ export function useMultichainBatch() {
         ? {
             id: batch.id,
             calls: batch.calls,
+            progress: batch.calls.map(callProgress),
             recoveryReason: routingBatchRecoveryReason(batch),
             refreshable: canRefreshRoutingBatch(batch),
             replaceableDraft:
@@ -849,6 +863,7 @@ export function useMultichainBatch() {
               // A display observer cannot interrupt execution or change the saved batch.
             }
           };
+          reportCalls();
           if (batch.route === "relayr") {
             if (batch.calls.some((call) => call.expectedRouterPending && call.relayrMode !== "raw"))
               throw new Error(
@@ -857,6 +872,19 @@ export function useMultichainBatch() {
             if (isSafeConnection(config))
               throw new Error("Resume this batch using its original EOA account connection.");
             for (const [roundIndex, round] of batch.rounds.entries()) {
+              const funded =
+                round.bundleUuid &&
+                refreshTransactionActivities()
+                  .find((row) => row.bundleUuid === round.bundleUuid)
+                  ?.relayrPayments?.at(-1);
+              const reportFunding = (funding: { chainId: number; hash: Hash }) => {
+                displayedCalls[round.indices[0]!].funding = {
+                  chainId: funding.chainId,
+                  hash: funding.hash,
+                };
+                reportCalls();
+              };
+              if (funded) reportFunding(funded);
               if (round.state === "success") continue;
               requireAccount();
               if (round.state === "funding" || round.state === "pending") input.onBeforePayment?.();
@@ -911,7 +939,17 @@ export function useMultichainBatch() {
                   };
                 });
                 requireAccount();
+                const forwarded = round.indices.filter(
+                  (_, position) => requests[position]?.relayrMode !== "raw",
+                );
                 const quote = await getRelayrTxQuote(requests, {
+                  onSigning: ({ phase, index, chainId }) => {
+                    const callIndex = forwarded[index];
+                    if (callIndex === undefined || batch!.calls[callIndex].chainId !== chainId)
+                      return;
+                    displayedCalls[callIndex].status = phase;
+                    reportCalls();
+                  },
                   signal: input.signal,
                   onMessage: progress,
                   ...(plan ? { planned: { plan, relayrRound: roundKey(roundIndex) } } : {}),
@@ -939,7 +977,10 @@ export function useMultichainBatch() {
                 await saveBatch(batch);
                 try {
                   progress("Review the network-fee payment.");
-                  await sendRelayrTx(payment, { onMessage: progress });
+                  await sendRelayrTx(payment, {
+                    onMessage: progress,
+                    onSubmitted: (hash) => reportFunding({ chainId: payment.chain, hash }),
+                  });
                 } catch (cause) {
                   const activity = refreshTransactionActivities().find(
                     (row) => row.bundleUuid === round.bundleUuid,
@@ -978,9 +1019,18 @@ export function useMultichainBatch() {
                     for (const [position, index] of round.indices.entries()) {
                       const id = round.transactionUuids?.[position];
                       // Legacy bundles without exact UUID bindings keep their existing recovery.
-                      const update = id && results.find((item) => item.transactionUuid === id);
+                      const update =
+                        id &&
+                        results.find(
+                          (item) =>
+                            item.transactionUuid === id &&
+                            item.chainId === batch!.calls[index].chainId,
+                        );
                       if (update)
-                        displayedCalls[index] = { status: update.status, hash: update.hash };
+                        Object.assign(displayedCalls[index], {
+                          status: update.status,
+                          hash: update.hash,
+                        });
                     }
                     reportCalls();
                     const checked = displayedCalls.filter((call) =>
@@ -1014,7 +1064,7 @@ export function useMultichainBatch() {
                     (item) => item.transactionUuid === transaction.tx_uuid,
                   );
                 call.state = identity?.receiptStatus === "reverted" ? "reverted" : "success";
-                displayedCalls[index] = callProgress(call);
+                Object.assign(displayedCalls[index], callProgress(call));
               }
               round.state = "success";
               await saveBatch(batch);

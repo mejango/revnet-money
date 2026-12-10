@@ -313,7 +313,7 @@ describe("the Safe queue's execute-all confirm", () => {
     mocks.quote.mockResolvedValue({ bundle_uuid: "bundle-1", payment_info: payments });
     const confirm = await openBatch();
     const pay = await within(confirm).findByRole("button", { name: "Pay" });
-    expect(pay).toBeEnabled();
+    expect(pay).toBeDisabled();
     expect(mocks.quote).toHaveBeenCalledOnce();
     const fee = within(confirm).getByRole("combobox", { name: "Pay network fee on" });
     const footer = confirm.querySelector("footer")!;
@@ -324,7 +324,7 @@ describe("the Safe queue's execute-all confirm", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(fee.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(fee).toHaveValue("8453");
+    expect(fee).toHaveValue("");
     fireEvent.change(fee, { target: { value: "10" } });
     expect(mocks.pay).not.toHaveBeenCalled();
 
@@ -388,7 +388,7 @@ describe("the Safe queue's execute-all confirm", () => {
         payment_info: [{ chain: 8453, amount: "1000", token: zeroAddress }],
       }),
     );
-    expect(await within(confirm).findByRole("button", { name: "Pay" })).toBeEnabled();
+    expect(await within(confirm).findByRole("button", { name: "Pay" })).toBeDisabled();
     expect(within(confirm).getByRole("combobox", { name: "Pay network fee on" })).toBeVisible();
     expect(mocks.pay).not.toHaveBeenCalled();
   });
@@ -593,6 +593,9 @@ describe("the Safe queue's execute-all confirm", () => {
   it("shows payment confirmation and each chain's verified progress while the bundle is still running", async () => {
     const confirm = await openBatch();
     const pay = await within(confirm).findByRole("button", { name: "Pay" });
+    fireEvent.change(within(confirm).getByRole("combobox", { name: "Pay network fee on" }), {
+      target: { value: "8453" },
+    });
     const requests = mocks.quote.mock.calls[0][0] as ReviewedRelayrRequest[];
     const session: SafeRelayrSession = {
       id: "progress-session",
@@ -726,6 +729,9 @@ describe("the Safe queue's execute-all confirm", () => {
   it("recovers a submitted payment with Check status instead of offering another payment", async () => {
     const confirm = await openBatch();
     const pay = await within(confirm).findByRole("button", { name: "Pay" });
+    fireEvent.change(within(confirm).getByRole("combobox", { name: "Pay network fee on" }), {
+      target: { value: "8453" },
+    });
     const activity: TransactionActivity = {
       id: "submitted-payment",
       kind: "relayr-bundle",
@@ -773,6 +779,9 @@ describe("the Safe queue's execute-all confirm", () => {
   it("refuses every way out during payment, then ends on Done", async () => {
     const confirm = await openBatch();
     const pay = await within(confirm).findByRole("button", { name: "Pay" });
+    fireEvent.change(within(confirm).getByRole("combobox", { name: "Pay network fee on" }), {
+      target: { value: "8453" },
+    });
     let release!: () => void;
     mocks.pay.mockReturnValue(
       new Promise((resolve) => {

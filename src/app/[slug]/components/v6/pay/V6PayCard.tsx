@@ -889,7 +889,13 @@ export function V6PayCard() {
     };
   });
 
+  const trackingPayment = !confirmOpen && (phase === "pending" || phase === "success");
+
   const openConfirm = () => {
+    if (trackingPayment) {
+      dispatch({ type: "show", open: true });
+      return;
+    }
     if (phase === "safe-proposed") return;
     if (!selected || amount !== debouncedAmount || amountTooPrecise) return;
     if (amountRaw <= 0n && !creditOnlyCheckout) return;
@@ -1272,7 +1278,7 @@ export function V6PayCard() {
           // An adopted send is an earlier one's; a Safe's hash is its proposal, not a transaction.
           if (!sent.adopted)
             sentPayment.current = { identity: prepared.identity, hash: sent.safe ? null : hash };
-          dispatch({ type: "submitted", hash });
+          if (!sent.safe) dispatch({ type: "submitted", hash });
         },
       });
       if (!result) {
@@ -1894,15 +1900,25 @@ export function V6PayCard() {
           </div>
           <div className="relative flex h-14 w-[150px] shrink-0 items-start border-y border-r border-melon-600">
             <Button
-              disabled={payDisabled}
-              loading={busy || (isConnected && pairPending)}
+              disabled={!trackingPayment && payDisabled}
+              loading={!trackingPayment && (busy || (isConnected && pairPending))}
               // Load the confirmation dialog on intent, so Pay opens it without waiting.
               onPointerEnter={() => void loadPayConfirm()}
               onFocus={() => void loadPayConfirm()}
-              onClick={isConnected ? openConfirm : requestSignIn}
+              onClick={trackingPayment || isConnected ? openConfirm : requestSignIn}
               className="h-14 w-full bg-teal-500 text-melon-950 hover:bg-teal-600"
             >
-              {notStarted ? "Soon" : !isConnected ? "Sign in" : mode === "pay" ? "Pay" : "Add"}
+              {trackingPayment
+                ? phase === "success"
+                  ? "View receipt"
+                  : "Track payment"
+                : notStarted
+                  ? "Soon"
+                  : !isConnected
+                    ? "Sign in"
+                    : mode === "pay"
+                      ? "Pay"
+                      : "Add"}
             </Button>
           </div>
         </div>

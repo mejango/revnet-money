@@ -2,11 +2,10 @@ import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import EtherscanLink from "@/components/EtherscanLink";
 import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
+import { Button } from "@/components/ui/button";
 import {
   CheckCircle,
   CircleDashedIcon,
-  CircleDotDashedIcon,
-  CircleDotIcon,
   CircleXIcon,
   FastForward,
   SquareArrowOutUpRightIcon,
@@ -14,19 +13,16 @@ import {
 import { TxProgress } from "@/components/ui/TxProgress";
 import { useToast } from "@/components/ui/use-toast";
 import { useGetRelayrTxBundle, useSendRelayrTx } from "@/hooks/useReviewedRelayr";
+import { formatClockWithSeconds } from "@/lib/date";
 import { submittedViaSafe } from "@/lib/held-rows";
 import type { ChainPayment, RelayrPostBundleResponse } from "@/lib/nana/types";
 import { reviewClosed } from "@/lib/review-refusal";
-import { preselectedRelayrPayment, relayrPaymentOptions } from "@/lib/transaction-review";
+import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatHexEther, formatWalletError } from "@/lib/utils";
 import { JB_CHAINS, JBChainId } from "@bananapus/nana-sdk-core";
-import {
-  relayrDestinationHash,
-  relayrStateIsFailed,
-  relayrStateIsSuccess,
-} from "@bananapus/nana-sdk-core/review/relayr";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
+import type { Hex } from "viem";
 import { useCreateForm } from "../form/useCreateForm";
 import { ensureFreshQuote, type QuotedStageStart } from "../helpers/staleQuote";
 import { GoToProjectButton } from "./GoToProjectButton";
@@ -34,35 +30,20 @@ import { GoToProjectButton } from "./GoToProjectButton";
 interface PaymentAndDeploySectionProps {
   relayrResponse: RelayrPostBundleResponse;
   revnetTokenSymbol: string;
-  /** The chain the wallet was on before signing switched it. */
-  preferredPaymentChainId?: number;
+  reset?: () => void;
   quotedStageStart?: QuotedStageStart;
   rebuildStaleQuote?: (stale: RelayrPostBundleResponse) => Promise<RelayrPostBundleResponse>;
 }
 
-// Only Relayr's Failed is a failure; any state it has not settled shows as pending.
-const statusToIcon = (status: string) => {
-  if (relayrStateIsSuccess(status))
-    return <CheckCircle className="w-5 h-5 text-emerald-500 fade-in-50" />;
-  if (relayrStateIsFailed(status))
-    return <CircleXIcon className="w-5 h-5 text-red-500 fade-in-50" />;
-  if (status === "Mempool")
-    return <CircleDotDashedIcon className="w-5 h-5 text-blue-400 animate-spin" />;
-  if (status === "Included")
-    return <CircleDotIcon className="w-5 h-5 text-cyan-400 animate-spin" />;
-  return <CircleDashedIcon className="w-5 h-5 text-amber-400 animate-spin" />;
-};
-
 export function PayAndDeploy({
   relayrResponse,
   revnetTokenSymbol,
-  preferredPaymentChainId,
+  reset,
   quotedStageStart,
   rebuildStaleQuote,
 }: PaymentAndDeploySectionProps) {
-  const [selectedPayment, selectPayment] = useState<ChainPayment | null>(() =>
-    preselectedRelayrPayment(relayrResponse.payment_info, preferredPaymentChainId),
-  );
+  const [selectedPayment, selectPayment] = useState<ChainPayment | null>(null);
+  const [submittedHash, setSubmittedHash] = useState<Hex>();
   /** The launch payment: not sent, being sent, sent (its bundle is then followed), or with a Safe. */
   const [paid, setPaid] = useState<"unsent" | "sending" | "sent" | "safe-proposed">("unsent");
   const payIsProcessing = paid === "sending";
@@ -72,6 +53,7 @@ export function PayAndDeploy({
   const { sendRelayrTx, data: paymentHash } = useSendRelayrTx();
   const {
     startPolling,
+    results,
     response: bundleResponse,
     isComplete,
     hasFailed,
@@ -80,9 +62,12 @@ export function PayAndDeploy({
   } = useGetRelayrTxBundle();
   const { toast } = useToast();
   // A receipt or bundle verification error cannot make an existing payment safe to repeat.
-  const paymentSent = paid === "sent" || paid === "safe-proposed" || !!paymentHash;
+  const paymentSent =
+    paid === "sent" || paid === "safe-proposed" || !!paymentHash || !!submittedHash;
   const paymentLocked = paymentSent || isComplete || hasFailed;
   const busy = payIsProcessing || isPolling;
+
+  const firstConfirmed = results.find((result) => result.status === "confirmed" && result.hash);
 
   const payAndLaunch = async () => {
     if (payIsProcessing || paymentLocked) return;
@@ -102,8 +87,16 @@ export function PayAndDeploy({
               "The quoted start time has passed. Sign the new launch requests to avoid a 7-day lock on cash-outs and loans.",
           }),
       });
-      if (payment !== selectedPayment) selectPayment(payment);
-      const hash = await sendRelayrTx(payment);
+      if (bundle !== relayrResponse) {
+        selectPayment(null);
+        setReview(false);
+        toast({
+          title: "Quote refreshed",
+          description: "Choose how to pay for the updated launch quote.",
+        });
+        return;
+      }
+      const hash = await sendRelayrTx(payment, { onSubmitted: setSubmittedHash });
       if (submittedViaSafe(hash)) {
         setPaid("safe-proposed");
         setReview(false);
@@ -133,8 +126,28 @@ export function PayAndDeploy({
     }
   };
 
+  const deadline = (selectedPayment ?? relayrResponse.payment_info[0])?.payment_deadline;
   return (
     <div>
+      <div className="mb-4 text-xs italic">
+        {deadline ? (
+          <>
+            Quote valid until{" "}
+            {formatClockWithSeconds(/^\d+$/.test(deadline) ? Number(deadline) * 1_000 : deadline)}.
+          </>
+        ) : null}
+        {reset && (
+          <Button
+            variant="link"
+            size="sm"
+            className="px-1 text-xs italic"
+            disabled={payIsProcessing || paymentLocked}
+            onClick={reset}
+          >
+            clear quote
+          </Button>
+        )}
+      </div>
       <RelayrPaymentSelect
         options={relayrPaymentOptions(relayrResponse.payment_info)}
         value={selectedPayment?.chain ?? null}
@@ -182,7 +195,12 @@ export function PayAndDeploy({
             },
           ]}
           activeIndex={payIsProcessing ? 0 : -1}
-          busy={payIsProcessing}
+          busy={payIsProcessing && !submittedHash}
+          status={
+            submittedHash && payIsProcessing
+              ? "Payment submitted. Waiting for its receipt."
+              : undefined
+          }
           error={error}
           start={paymentLocked ? undefined : () => void payAndLaunch()}
           rows={[
@@ -195,6 +213,17 @@ export function PayAndDeploy({
             { label: "Revnet", value: `${values.name || "Unnamed"} (${revnetTokenSymbol})` },
           ]}
         />
+      ) : null}
+      {submittedHash && selectedPayment ? (
+        <p className="mt-4 text-sm text-melon-700">
+          Funding transaction on {chainDisplayName(selectedPayment.chain)}{" "}
+          <EtherscanLink
+            value={submittedHash}
+            type="tx"
+            chain={JB_CHAINS[selectedPayment.chain as JBChainId].chain}
+            truncateTo={6}
+          />
+        </p>
       ) : null}
       {paid === "safe-proposed" ? (
         <p className="mt-4 text-sm text-melon-700">
@@ -222,35 +251,43 @@ export function PayAndDeploy({
             <div>Status</div>
             <div>Transaction</div>
           </div>
-          {bundleResponse.transactions.map(
-            (txn) =>
-              txn?.status && (
-                <div key={txn?.tx_uuid} className="grid grid-cols-3 gap-4">
-                  <div>{chainDisplayName(txn.request.chain as JBChainId)}</div>
-                  <div className="flex flex-row space-x-2 items-center justify-start">
-                    <div>{statusToIcon(txn.status.state)}</div>
-                    <div>{txn.status.state}</div>
-                  </div>
-                  {relayrDestinationHash(txn) ? (
-                    <div className="flex flex-row space-x-1 items-center">
-                      <EtherscanLink
-                        value={relayrDestinationHash(txn) ?? undefined}
-                        type="tx"
-                        chain={JB_CHAINS[txn.request.chain as JBChainId].chain}
-                        truncateTo={6}
-                      />
-                      <SquareArrowOutUpRightIcon className="w-3 h-3" />
-                    </div>
+          {bundleResponse.transactions.map((txn) => {
+            const result = results.find((entry) => entry.transactionUuid === txn.tx_uuid);
+            const chain = result?.chainId ?? txn.request.chain;
+            const status = result?.status ?? "pending";
+            return (
+              <div key={txn.tx_uuid} className="grid grid-cols-3 gap-4">
+                <div>{chainDisplayName(chain)}</div>
+                <div className="flex items-center gap-2 capitalize">
+                  {status === "confirmed" ? (
+                    <CheckCircle className="h-5 w-5 text-emerald-500" />
+                  ) : status === "reverted" ? (
+                    <CircleXIcon className="h-5 w-5 text-red-500" />
                   ) : (
-                    <div className="animate-pulse italic">generating...</div>
+                    <CircleDashedIcon className="h-5 w-5 text-amber-400" />
                   )}
+                  {status}
                 </div>
-              ),
-          )}
-          {isComplete && bundleResponse.transactions[0] ? (
+                {result?.hash ? (
+                  <div className="flex items-center gap-1">
+                    <EtherscanLink
+                      value={result.hash}
+                      type="tx"
+                      chain={JB_CHAINS[chain as JBChainId].chain}
+                      truncateTo={6}
+                    />
+                    <SquareArrowOutUpRightIcon className="w-3 h-3" />
+                  </div>
+                ) : (
+                  <div>Awaiting transaction</div>
+                )}
+              </div>
+            );
+          })}
+          {firstConfirmed ? (
             <GoToProjectButton
-              txHash={relayrDestinationHash(bundleResponse.transactions[0]) ?? undefined}
-              chainId={bundleResponse.transactions[0].request.chain}
+              txHash={firstConfirmed.hash}
+              chainId={firstConfirmed.chainId as JBChainId}
             />
           ) : bundleError ? null : hasFailed ? (
             <p className="border border-peel-400 bg-peel-25 p-3 text-sm text-peel-800">

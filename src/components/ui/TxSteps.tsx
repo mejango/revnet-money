@@ -1,3 +1,11 @@
+/** Independent on-chain results, rendered consistently in single and batch reviews. */
+export const destinationStepStates = {
+  pending: { status: "Waiting", state: "pending" },
+  submitted: { status: "Checking result", state: "active" },
+  confirmed: { status: "Confirmed", state: "complete" },
+  reverted: { status: "Reverted", state: "failed" },
+} as const;
+
 /**
  * The wallet-prompt queue for a multi-transaction flow, shown before the first
  * prompt so a signer knows how many are coming and why. Steps default to

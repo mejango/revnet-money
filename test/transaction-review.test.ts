@@ -3,7 +3,6 @@ import {
   buildTransactionDebugPrompt,
   buildTransactionReviewPrompt,
   chooseRelayrPayment,
-  preselectedRelayrPayment,
   registerFundingChainSelectionHandler,
   relayrPaymentOptions,
   TransactionReviewCancelledError,
@@ -135,13 +134,5 @@ describe("Relayr funding selection", () => {
     await expect(chooseRelayrPayment([base, optimism], 8453)).rejects.toBeInstanceOf(
       TransactionReviewCancelledError,
     );
-  });
-
-  it("preselects inline the same way the picker does", () => {
-    expect(preselectedRelayrPayment([base, optimism], 10)).toBe(optimism);
-    expect(preselectedRelayrPayment([base, payment(8453, 1n)], 42161)).toBe(base);
-    expect(preselectedRelayrPayment([base, optimism], 42161)).toBeNull();
-    expect(preselectedRelayrPayment([base, optimism])).toBeNull();
-    expect(preselectedRelayrPayment([])).toBeNull();
   });
 });

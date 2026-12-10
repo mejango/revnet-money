@@ -1,5 +1,6 @@
 "use client";
 
+import { relayrDestinationLine } from "@/hooks/useRelayrWriteProgress";
 import { useReviewedAction, useSafeTransactionSignature } from "@/hooks/useReviewedAction";
 import {
   useGetRelayrTxQuote,
@@ -26,7 +27,6 @@ import { readAuthorityIdentity, readBoundedSafeNonce } from "@bananapus/nana-sdk
 import { useQueryClient } from "@tanstack/react-query";
 import { Address, encodeFunctionData, isAddressEqual } from "viem";
 import { useConfig } from "wagmi";
-import { getAccount } from "wagmi/actions";
 import {
   ChainWrite,
   chainName,
@@ -95,7 +95,6 @@ export function useOperatorWrites() {
     onProgress: (message: string) => void;
   }): Promise<OperatorWritesResult> => {
     if (!writes.length) throw new Error("Choose at least one chain.");
-    const preferredPaymentChainId = getAccount(config).chainId;
 
     // Decide per chain who can sign before touching any wallet, so a mixed or
     // impossible selection fails whole instead of halfway through.
@@ -288,19 +287,21 @@ export function useOperatorWrites() {
     );
 
     onProgress("Getting payment options…");
-    const quote = await getRelayrTxQuote(requests);
+    const quote = await getRelayrTxQuote(requests, { onMessage: onProgress });
     if (!quote) throw new Error("No payment options are available.");
 
     onProgress("Choose the chain for your payment…");
-    const payment = await chooseRelayrPayment(quote.payment_info, preferredPaymentChainId);
+    const payment = await chooseRelayrPayment(quote.payment_info);
     onProgress("Confirm the payment in your wallet…");
-    const hash = await sendRelayrTx(payment);
+    const hash = await sendRelayrTx(payment, { onMessage: onProgress });
     if (submittedViaSafe(hash)) {
       return { ...result, chains: direct.length, viaRelayr: true, safeProposal: true };
     }
 
     onProgress("Waiting for execution on every chain…");
-    await waitForRelayrBundle(quote.bundle_uuid);
+    await waitForRelayrBundle(quote.bundle_uuid, undefined, (results) =>
+      onProgress(relayrDestinationLine(results)),
+    );
     resetRelayr();
     return { ...result, chains: direct.length, viaRelayr: true };
   };

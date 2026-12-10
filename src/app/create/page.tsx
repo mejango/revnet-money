@@ -7,6 +7,7 @@ import { useReviewedAction } from "@/hooks/useReviewedAction";
 import {
   requireRelayrRecoveryScopeAvailable,
   useGetRelayrTxQuote,
+  type RelayrSigningProgress,
 } from "@/hooks/useReviewedRelayr";
 import { FormProvider } from "@/lib/forms";
 import { withSchema } from "@/lib/formValidation";
@@ -83,7 +84,7 @@ function attemptAt(
 
 export default function Page() {
   const { toast } = useToast();
-  const { address, chainId: connectedChainId, isConnected, connector } = useAccount();
+  const { address, isConnected, connector } = useAccount();
   /** The launch the hold is about to hand the wallet: journaled only once it is reserved. */
   const reserving = useRef<{ key: string; salt: Hex; save: () => void; namespaces: string[] }>(
     undefined,
@@ -164,7 +165,7 @@ export default function Page() {
     if (key) setAttempt(attemptAt(key, address, undefined, () => forcing.current));
   }, [address, attempt, scanned]);
   const [quotedStageStart, setQuotedStageStart] = useState<QuotedStageStart>();
-  const [paymentChainId, setPaymentChainId] = useState<number>();
+  const [signing, setSigning] = useState<RelayrSigningProgress>();
   const quotedFormData = useRef<RevnetFormData | null>(null);
 
   async function deployProject(
@@ -179,6 +180,7 @@ export default function Page() {
     if (formData.chainIds.length > 1 && !areRelayrChainsCompatible(formData.chainIds)) {
       throw new Error("Choose either live chains or test chains, not a mix.");
     }
+    setSigning(undefined);
     setDirectDeployment(null);
     setLaunched(undefined);
     // The one copy of what the user submitted: the launch's intent, journal and settlement are all
@@ -411,7 +413,7 @@ export default function Page() {
       quotedFormData.current = deploymentFormData;
       setQuotedStageStart(quotedStageStartOf(firstRequest, deploymentFormData));
     }
-    return await getRelayrTxQuote(relayrTransactions, { context });
+    return await getRelayrTxQuote(relayrTransactions, { context, onSigning: setSigning });
   }
 
   // REVDeployer locks cash-outs and loans for 7 days when the first stage's
@@ -447,7 +449,6 @@ export default function Page() {
         onSubmit={async (formData: RevnetFormData, { setSubmitting }) => {
           try {
             setSubmitting(true);
-            setPaymentChainId(connectedChainId);
             await deployProject({
               ...formData,
               stages: calculateFinalStageStarts(formData.stages),
@@ -506,7 +507,7 @@ export default function Page() {
         <DeployRevnetForm
           relayrResponse={data}
           resetRelayrResponse={reset}
-          preferredPaymentChainId={paymentChainId}
+          signing={signing}
           directDeployment={directDeployment}
           quotedStageStart={quotedStageStart}
           rebuildStaleQuote={rebuildStaleQuote}

@@ -308,6 +308,22 @@ describe("the pay card at the real reviewed send's submission boundary", () => {
     expect(typeof sent.account === "string" ? sent.account : sent.account.address).toBe(ACCOUNT);
   });
 
+  it("dismisses immediately after broadcast and reopens the same payment while its receipt is outstanding", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const confirm = await sendFromReadyConfirm(client);
+    const close = await within(confirm).findByRole("button", { name: "Close and track status" });
+    expect(mocks.watchReceipt).toHaveBeenCalled();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Track payment" }));
+    const tracking = await screen.findByRole("dialog", { name: "Confirm payment" });
+    expect(within(tracking).getByRole("link", { name: "View the transaction" })).toHaveAttribute(
+      "href",
+      `https://etherscan.io/tx/${HASH}`,
+    );
+    expect(mocks.submit).toHaveBeenCalledOnce();
+  });
+
   it("holds a payment whose receipt can't be read as pending, then confirms it once the chain shows it, sent once", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

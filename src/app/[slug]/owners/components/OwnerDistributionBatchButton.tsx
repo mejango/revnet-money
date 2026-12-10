@@ -2,8 +2,8 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { TxError } from "@/components/ui/TxError";
-import { TxProgress } from "@/components/ui/TxProgress";
 import { toast } from "@/components/ui/use-toast";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { type GroupWriteTarget, useGroupWriteGate } from "@/lib/nana/groupWriteGate";
@@ -41,6 +41,7 @@ export function OwnerDistributionBatchButton({
 }) {
   const { address, chainId } = useAccount();
   const { runBatch, getPendingBatch } = useMultichainBatch();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
   const saved = getPendingBatch(scope);
   const [snapshots, setSnapshots] = useState<DistributionSnapshot[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -71,6 +72,7 @@ export function OwnerDistributionBatchButton({
 
   async function review() {
     setError(null);
+    setCallProgress([]);
     if (saved || (snapshots && pending)) {
       setOpen(true);
       return;
@@ -112,6 +114,7 @@ export function OwnerDistributionBatchButton({
         scope,
         context,
         calls: saved ? [] : (snapshots ?? []).map((row) => row.call),
+        onCallProgress: setCallProgress,
         onProgress: setProgress,
       });
       if (result.status === "pending") {
@@ -162,16 +165,18 @@ export function OwnerDistributionBatchButton({
       {gate.line ? <p className="text-xs text-zinc-600">{gate.line}</p> : null}
       <TxError error={open ? null : error} />
       {snapshots || saved ? (
-        <TxProgress
+        <BatchTxProgress
+          progress={callProgress}
+          saved={saved}
           open={open}
           onClose={() => setOpen(false)}
           title={`Confirm ${label.toLowerCase()}`}
           steps={(snapshots ?? []).map((row) => ({
+            key: row.id,
             title: `Project ${row.projectId} on ${chainDisplayName(row.chainId)}`,
             detail: `${formatUnits(row.amount, 18)} ${tokenSymbol}`,
           }))}
           stepsIntro="Review every selected transaction. Confirmed steps are retained if execution takes more than one round."
-          activeIndex={busy ? 0 : -1}
           start={() => void submit()}
           busy={busy}
           error={error}

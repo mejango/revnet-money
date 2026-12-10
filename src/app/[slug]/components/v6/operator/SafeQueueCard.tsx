@@ -62,7 +62,7 @@ import {
 } from "@/lib/safe-service-config";
 import { queueUnavailableMessage, REFUND_REFUSAL } from "@/lib/safe-transactions";
 import { refreshTransactionActivities } from "@/lib/transaction-activity";
-import { preselectedRelayrPayment, relayrPaymentOptions } from "@/lib/transaction-review";
+import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { etherscanLink, formatWalletError } from "@/lib/utils";
 import { requireNoViewAs } from "@/lib/view-as";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
@@ -342,7 +342,7 @@ export function SafeQueueCard({
   fallbackProject: ChainProjectRow;
 }) {
   const config = useConfig();
-  const { address, chainId: connectedChainId } = useAccount();
+  const { address } = useAccount();
   // Connected as a Safe (the Safe app, or Safe{Wallet} over WalletConnect), the
   // account is a Safe, not an owner: it cannot sign for itself, and executing
   // or paying Relayr from it would take the very nonce the queued transaction
@@ -716,8 +716,7 @@ export function SafeQueueCard({
       if (!quote?.payment_info.length) throw new Error("No payment option is available.");
       update({
         quote,
-        paymentChainId:
-          preselectedRelayrPayment(quote.payment_info, connectedChainId)?.chain ?? null,
+        paymentChainId: null,
         message: "Choose where to pay the quoted network fee, then confirm execution.",
       });
     } catch (cause) {

@@ -147,6 +147,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
 
   const {
     submitSplits,
+    relayrMessage,
     isSubmitting,
     isPending,
     isTxLoading,
@@ -400,6 +401,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
           error={failure}
           status={
             proposal ??
+            (writing && relayed ? relayrMessage : null) ??
             (isTxUnconfirmed
               ? SAFE_PROPOSAL_UNCONFIRMED_LINE
               : proposed

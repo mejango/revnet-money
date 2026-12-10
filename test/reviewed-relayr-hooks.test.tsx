@@ -641,6 +641,29 @@ describe("reviewed Relayr authorization hook", () => {
     expect(reviewer.mock.calls[0]![0].calls.map((call) => call.chainId)).toEqual([1, 10]);
   });
 
+  it("advances four wallet signatures before fetching the fee quote, with an event-loop turn during each wallet wait", async () => {
+    const { review, hooks } = await freshHarness();
+    review.answerReviews(async () => true);
+    vi.stubGlobal("fetch", relayrApi());
+    const chains = [1, 8453, 42161, 10] as const;
+    const onSigning = vi.fn();
+    const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
+    let accept!: () => void;
+    mocks.signTypedData.mockImplementation(() => new Promise(resolve => { accept = () => resolve(SIGNATURE); }));
+    const pending = result.current.getRelayrTxQuote(chains.map(chainId => ({ ...REQUEST, chainId })), { onSigning });
+    for (const [index, chainId] of chains.entries()) {
+      await waitFor(() => expect(mocks.signTypedData).toHaveBeenCalledTimes(index + 1));
+      expect(onSigning.mock.lastCall).toEqual([{ phase: "signing", index, total: 4, chainId }]);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(fetch).not.toHaveBeenCalled();
+      accept();
+    }
+    await act(async () => { await pending; });
+    expect(onSigning.mock.calls.map(([event]) => event)).toEqual(chains.flatMap((chainId, index) =>
+      ["signing", "signed"].map(phase => ({ phase, index, total: 4, chainId }))));
+    expect(mocks.sendTransaction).not.toHaveBeenCalled();
+  });
+
   it("binds each signed call to the record carrying its exact request when Relayr lists IDs out of order", async () => {
     const { review, activity, hooks } = await freshHarness();
     review.answerReviews(async () => true);
@@ -1631,20 +1654,20 @@ describe("raw pending-payment publication and funding", () => {
     expect(onResults.mock.calls).toEqual([
       [
         [
-          { transactionUuid: TX_UUIDS[1], hash: BLOCK_HASH, status: "submitted" },
-          { transactionUuid: TX_UUIDS[0], hash: HASH, status: "submitted" },
+          { transactionUuid: TX_UUIDS[1], chainId: 1, hash: BLOCK_HASH, status: "submitted" },
+          { transactionUuid: TX_UUIDS[0], chainId: 1, hash: HASH, status: "submitted" },
         ],
       ],
       [
         [
-          { transactionUuid: TX_UUIDS[1], hash: BLOCK_HASH, status: "reverted" },
-          { transactionUuid: TX_UUIDS[0], hash: HASH, status: "submitted" },
+          { transactionUuid: TX_UUIDS[1], chainId: 1, hash: BLOCK_HASH, status: "reverted" },
+          { transactionUuid: TX_UUIDS[0], chainId: 1, hash: HASH, status: "submitted" },
         ],
       ],
       [
         [
-          { transactionUuid: TX_UUIDS[1], hash: BLOCK_HASH, status: "reverted" },
-          { transactionUuid: TX_UUIDS[0], hash: HASH, status: "confirmed" },
+          { transactionUuid: TX_UUIDS[1], chainId: 1, hash: BLOCK_HASH, status: "reverted" },
+          { transactionUuid: TX_UUIDS[0], chainId: 1, hash: HASH, status: "confirmed" },
         ],
       ],
     ]);
@@ -4116,7 +4139,9 @@ describe("paying a reverted Relayr payment again", () => {
     mocks.sendTransaction.mockResolvedValueOnce(SECOND_HASH);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const messages: string[] = [];
+    const onSubmitted = vi.fn();
     const paid = result.current.sendRelayrTx(payment(), {
+      onSubmitted,
       onMessage: (message) => messages.push(message),
     });
     paid.catch(() => undefined);
@@ -4127,6 +4152,7 @@ describe("paying a reverted Relayr payment again", () => {
     )
       await vi.advanceTimersByTimeAsync(1_000);
     expect(messages).toContain("Confirming your transaction.");
+    expect(onSubmitted).toHaveBeenCalledExactlyOnceWith(SECOND_HASH);
     landed = true;
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(paid).resolves.toBe(SECOND_HASH);

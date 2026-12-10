@@ -303,9 +303,16 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     fireEvent.click(screen.getByRole("option", { name: "Base Sepolia (1 ETH)" }));
     fireEvent.click(confirm);
     await waitFor(() =>
-      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(testnetPayments[1]),
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        testnetPayments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
     );
-    expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(quote.bundle_uuid);
+    expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(
+      quote.bundle_uuid,
+      undefined,
+      expect.any(Function),
+    );
     await waitFor(() => expect(timers.mock.calls.some(([, delay]) => delay === 5000)).toBe(true));
     const delayedRefresh = timers.mock.calls.findIndex(([, delay]) => delay === 5000);
     clearTimeout(timers.mock.results[delayedRefresh].value);
@@ -351,14 +358,19 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     fireEvent.click(picker);
     fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     expect(confirm).not.toBeDisabled();
-    expect(screen.getByText("Pay 1.00000000 ETH to relay")).toBeInTheDocument();
+    expect(screen.getByText("Pay 1.00000000 ETH on Base")).toBeInTheDocument();
     fireEvent.click(confirm);
     // The payment names Base; the Relayr payment switches the wallet to its chain.
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledWith(payments[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledWith(
+        payments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
     expect(mocks.sendRelayrTx.mock.calls[0][0].chain).toBe(8453);
   });
 
-  it("preselects a lone quote when the connected chain is not quoted", async () => {
+  it("requires explicit funding selection even for a single quote", async () => {
     mocks.connectedChainId = 10;
     mocks.getRelayrTxQuote.mockResolvedValue({ ...quote, payment_info: [payments[1]] });
     await openDialog(projects);
@@ -366,14 +378,22 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    await waitFor(() => expect(picker).toHaveTextContent("Base (1 ETH)"));
+    expect(picker).toHaveTextContent("Select chain");
+    expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledWith(payments[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledWith(
+        payments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
   });
 
-  it("prefers the originally connected chain even when quote signing changes the wallet chain", async () => {
+  it("requires a funding selection when quote signing changes the wallet chain", async () => {
     mocks.connectedChainId = 8453;
     mocks.getRelayrTxQuote.mockImplementation(async () => {
       mocks.connectedChainId = 1;
@@ -388,12 +408,20 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    await waitFor(() => expect(picker).toHaveTextContent("Base (1 ETH)"));
+    expect(picker).toHaveTextContent("Select chain");
+    expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
     // The payment names Base, the chain connected before signing moved the wallet.
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledWith(payments[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledWith(
+        payments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
     expect(mocks.sendRelayrTx.mock.calls[0][0].chain).toBe(8453);
   });
 
@@ -406,14 +434,20 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    await waitFor(() => expect(picker).toHaveTextContent("Base (1 ETH)"));
+    expect(picker).toHaveTextContent("Select chain");
+    expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     fireEvent.click(screen.getByRole("button", { name: "Pay and submit" }));
 
     // Nothing is left to pay from here: Done, not the payment again.
     const done = await within(confirmPanel()).findByRole("button", { name: "Done" });
     expect(confirmPanel()).toHaveTextContent("Payment proposed to Safe.");
     expect(within(confirmPanel()).queryByRole("button", { name: "Pay and submit" })).toBeNull();
-    expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(payments[1]);
+    expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+      payments[1],
+      expect.objectContaining({ onMessage: expect.any(Function) }),
+    );
     expect(mocks.waitForRelayrBundle).not.toHaveBeenCalled();
 
     fireEvent.click(done);
