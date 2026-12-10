@@ -6,8 +6,10 @@
  * same rows it showed before.
  */
 
+import { jbMultiTerminalAbi } from "@bananapus/nana-sdk-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { encodeFunctionData, zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("wagmi", () => ({
@@ -18,12 +20,13 @@ vi.mock("next/image", () => ({
 }));
 // No fee-buyback reads: the notice stays in its unknown state.
 vi.mock("@/lib/fee-buyback-client", () => ({
-  feeBuybackContext: () => {
+  feeBuybackContext: vi.fn(() => {
     throw new Error("No fee-buyback reads in this test.");
-  },
+  }),
 }));
 
 import { TransactionReviewProvider } from "@/components/TransactionReviewProvider";
+import { feeBuybackContext } from "@/lib/fee-buyback-client";
 import { type TransactionReviewRequest } from "@/lib/transaction-review";
 import { promptReviewForTests, REVIEW_REQUESTS } from "@bananapus/nana-sdk-core/testing";
 import { requireReview as requireTransactionReview } from "./support/core-review";
@@ -71,6 +74,39 @@ describe("transaction review dialog", () => {
       expect(await renderedDialog(request)).toMatchSnapshot();
     });
   }
+
+  it("uses the reviewed sender for a fee quote and keeps exact-call consent when the read fails", async () => {
+    const { TransactionReviewDialog } = await import("@/components/TransactionReviewDialog");
+    const from = "0x2222222222222222222222222222222222222222";
+    const call = {
+      chainId: 8453,
+      from,
+      to: "0x3333333333333333333333333333333333333333",
+      abi: jbMultiTerminalAbi,
+      functionName: "sendPayoutsOf",
+      args: [42n, zeroAddress, 200n, 1n, 199n],
+    } as const;
+    const model = modelOf({
+      calls: [{ ...call, data: encodeFunctionData(call) }],
+      confirmLabel: "Confirm payout",
+    });
+    const onFinish = vi.fn();
+    await act(async () =>
+      root.render(
+        <TransactionReviewDialog pending={{ kind: "review", id: 1, model }} onFinish={onFinish} />,
+      ),
+    );
+    expect(feeBuybackContext).toHaveBeenCalledWith(call.chainId, from);
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.querySelector('[aria-label="Fee token return"]')).toBeNull();
+    const confirm = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Confirm payout",
+    )!;
+    expect(confirm.disabled).toBe(true);
+    act(() => dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    await act(async () => confirm.click());
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith(true);
+  });
 
   it("shows each signature the action asks for, with its text, rows and calls", async () => {
     const payment = REVIEW_REQUESTS["pay with 721 metadata"].calls[0];

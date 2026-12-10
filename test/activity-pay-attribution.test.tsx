@@ -168,6 +168,26 @@ describe("pay attribution", () => {
     expect(nativeShareText()).toBe(`⏩ 2 USDC, bought 3 REV from issuance\nMemo “gm”`);
   });
 
+  it("labels the transaction sender as the actor for an aggregate payout", () => {
+    const container = renderRow([
+      {
+        ...base,
+        id: "payout",
+        sendPayoutsEvent: {
+          ...base,
+          from: alice,
+          caller: contract,
+          amount: "2000000",
+          amountPaidOut: "2000000",
+          amountPaidOutUsd: "0",
+        },
+      },
+    ]);
+    expect(container).toHaveTextContent(`by ${short(alice)}`);
+    expect(container).toHaveTextContent("sent payouts");
+    expect(container).not.toHaveTextContent(`to ${short(alice)}`);
+  });
+
   it("attributes a fee or payout to its project, whoever called the terminal", () => {
     const fee = renderRow([pay({ feeFromProject: 7 })]);
     expect(fee).toHaveTextContent(`Fee from project #7, tokens to ${short(bob)}`);

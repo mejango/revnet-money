@@ -528,6 +528,7 @@ function ReviewModal({
         to: call.to,
         data: call.data,
         value: call.value,
+        from: call.from ?? undefined,
         functionName: call.functionName ?? undefined,
       })),
     [model],
@@ -722,7 +723,7 @@ function ReviewModal({
               disabled={!agreed || feeReview.busy || projectCheckPending}
               className="min-h-[44px] border border-melon-700 bg-melon-500 px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {feeReview.confirmLabel ??
+              {(feeReview.result.status === "unknown" ? undefined : feeReview.confirmLabel) ??
                 model.confirmLabel ??
                 (isAuthorization ? "Agree & authorize" : "Agree & continue")}
             </button>
