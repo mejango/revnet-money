@@ -2700,4 +2700,10 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 
 - [x] Verify direct and relay entry points and their existing progress ownership.
 - [x] Wire explicit signature, funding and independent destination receipt evidence to shared progress and active views.
-- [ ] Test checkout UI and recovery, verify build gates and record release evidence.
+- [x] Test checkout UI and recovery and verify the build gates.
+
+### Review
+
+- All 3,428 unit tests passed locally. The targeted metadata suite passed all 24 cases through the operator’s lazy-loaded editor trigger. Both wallet inventories passed, including 19 reviewed signing or submission sites.
+- Chromium exercised the submitted payment and four separate launch signatures at five widths from 320 to 1280 px. Every signature had a distinct current step, and the fourth prompt remained responsive.
+- The production browser build met the existing bundle limits at 684.6 KiB for operator, 641.8 KiB for owners, and 1,973.0 KiB for all client JavaScript. Release tracking and hosted checks are on [PR 200](https://github.com/mejango/revnet-money/pull/200).

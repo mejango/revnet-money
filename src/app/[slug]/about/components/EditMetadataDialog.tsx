@@ -137,10 +137,15 @@ interface Props {
     Pick<Project, "projectId" | "token" | "chainId"> & Partial<Pick<Project, "suckerGroupId">>
   >;
   triggerVariant?: "default" | "outline" | "secondary";
+  initiallyOpen?: boolean;
 }
 
-export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Props) {
-  const [open, setOpen] = useState(false);
+export function EditMetadataDialog({
+  projects,
+  triggerVariant = "outline",
+  initiallyOpen = false,
+}: Props) {
+  const [open, setOpen] = useState(initiallyOpen);
   const { metadata } = useJBProjectMetadataContext();
   const { contractAddress } = useJBContractContext();
   const displayedChainId = useJBChainId();

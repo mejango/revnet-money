@@ -156,7 +156,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/nana/groupWriteGate", () => import("./support/group-write-gate"));
 
-import { EditMetadataDialog } from "@/app/[slug]/about/components/EditMetadataDialog";
+import { EditMetadataTrigger } from "@/app/[slug]/about/components/EditMetadataTrigger";
 
 const CURRENT_METADATA = {
   name: "Current name",
@@ -173,7 +173,7 @@ const PROJECTS = [
 function renderDialog(projects = PROJECTS) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <EditMetadataDialog projects={projects} />
+      <EditMetadataTrigger projects={projects} />
     </QueryClientProvider>,
   );
 }

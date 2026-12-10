@@ -23,7 +23,7 @@ test("a four-chain launch paints each signing step and stays responsive during t
   page,
 }) => {
   const boundary = await installBrowserBoundary(page);
-  await page.goto("/eth:1/transaction-progress-proof");
+  await page.goto("/create/transaction-progress-proof");
   await page.getByRole("button", { name: "Connect fixture wallet" }).click();
   await page.getByRole("button", { name: "Sign and get quote" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm deploy request" });
