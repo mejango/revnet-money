@@ -1446,10 +1446,15 @@ export function V6PayCard() {
     !surface?.pausePay &&
     !insufficientBalance;
 
+  const earnedCreditAmount =
+    earnedCredits > 0n && shop
+      ? `${formatUnits(earnedCredits, shop.pricingDecimals)} ${shop.pricingSymbol}`
+      : null;
+  const receiptCredit = suggestion ? null : earnedCreditAmount;
   const showPayReceipt =
     mode === "pay" &&
     (cartCount > 0 ||
-      earnedCredits > 0n ||
+      !!receiptCredit ||
       (amountRaw > 0n &&
         !previewError &&
         (previewLoading || (!!preview && preview.beneficiaryTokenCount > 0n))));
@@ -1630,6 +1635,7 @@ export function V6PayCard() {
                 shop={shop}
                 chainId={chainId}
                 items={suggestion}
+                earnedCreditAmount={earnedCreditAmount}
                 onAdd={(item) => {
                   setTypedBudget({ route: cartRoute, hook: shop.hook });
                   cart.add(item, "at-least");
@@ -1643,7 +1649,7 @@ export function V6PayCard() {
                 <p className="text-sm text-zinc-500">
                   {previousEstimate
                     ? "Previous estimate, updating"
-                    : (cartCount > 0 || earnedCredits > 0n) && !receipt?.beneficiaryTokenCount
+                    : (cartCount > 0 || receiptCredit) && !receipt?.beneficiaryTokenCount
                       ? "You get"
                       : "You get at least"}
                 </p>
@@ -1663,13 +1669,13 @@ export function V6PayCard() {
                     aria-label="Calculating token return"
                   />
                 ) : null}
-                {earnedCredits > 0n && shop ? (
+                {receiptCredit ? (
                   <p
                     className={`wrap-anywhere text-zinc-900 ${
                       receipt?.beneficiaryTokenCount ? "text-sm" : "text-xl font-semibold"
                     }`}
                   >
-                    {`${formatUnits(earnedCredits, shop.pricingDecimals)} ${shop.pricingSymbol} of shop credits`}
+                    {receiptCredit} of shop credits
                   </p>
                 ) : null}
 

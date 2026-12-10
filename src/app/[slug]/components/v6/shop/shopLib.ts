@@ -560,14 +560,6 @@ export function formatShopAmount(value: bigint, decimals: number): string {
   return formatPayAmount(value, decimals);
 }
 
-/**
- * A tier's custom voting units, or null when it votes by price. JB721TiersHookStore reports the
- * price as the units unless custom units are stored, and the read has no flag for which.
- */
-export function customVotingUnits(tier: Pick<ShopTier, "price" | "votingUnits">): bigint | null {
-  return tier.votingUnits > 0n && tier.votingUnits !== tier.price ? tier.votingUnits : null;
-}
-
 export function tierDisplayName(media: TierMedia | undefined, tierId: number): string {
   return media?.name ?? `Item #${tierId}`;
 }

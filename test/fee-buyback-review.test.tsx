@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { useFeeBuybackReview } from "@bananapus/nana-sdk-core/review/react";
+import { isFeePayingCall } from "@bananapus/nana-sdk-core/v6/fee-buyback";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FeeBuybackNotice } from "../src/components/FeeBuybackNotice";
@@ -31,6 +32,11 @@ const review = (patch: Partial<Review>): Review =>
   }) as unknown as Review;
 
 describe("the fee return notice", () => {
+  it("skips fee estimates for terminal and shop payments while checking payout fees", () => {
+    expect(isFeePayingCall({ functionName: "pay" })).toBe(false);
+    expect(isFeePayingCall({ functionName: "sendPayoutsOf" })).toBe(true);
+  });
+
   it("shows a fallback's return and offers to wait for a better rate", () => {
     const shown = review({});
     render(<FeeBuybackNotice review={shown} />);

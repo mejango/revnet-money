@@ -55,6 +55,7 @@ const WORDMARK_HEIGHT = 31;
 /** Centers the artwork, gap and wordmark in the 630px card: 67 above, 66 below. */
 const STACK_TOP = Math.round((630 - ART - SIGNATURE_GAP - WORDMARK_HEIGHT) / 2);
 
+const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
 const ART_MAX_BYTES = 8 * 1024 * 1024;
 const ART_MAX_PIXELS = 16_777_216;
 const ART_FETCH_TIMEOUT_MS = 6_000;
@@ -99,7 +100,10 @@ const FONTS = [
  */
 async function artPng(bytes: Uint8Array): Promise<string | null> {
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) return null; // gzip: a compressed SVG
-  const svg = /<svg/iu.test(new TextDecoder("latin1").decode(bytes.subarray(0, 1024)));
+  // A PNG can contain SVG text in an ancillary C2PA metadata chunk.
+  const pngSignature = PNG_SIGNATURE.every((byte, i) => bytes[i] === byte);
+  const svg =
+    !pngSignature && /<svg/iu.test(new TextDecoder("latin1").decode(bytes.subarray(0, 1024)));
   if (svg) {
     if (bytes.length > 256_000) return null;
     // The Banny collection uses class-based fill palettes. For the safety check,

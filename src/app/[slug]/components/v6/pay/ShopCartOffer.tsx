@@ -32,12 +32,14 @@ export function ShopCartOffer({
   shop,
   chainId,
   items: offered,
+  earnedCreditAmount,
   onAdd,
 }: {
   shop: V6PayShop;
   chainId: JBChainId;
   /** The offered rows the cart does not hold yet. */
   items: NonNullable<ReturnType<typeof suggestShopCart>>;
+  earnedCreditAmount: string | null;
   /** The item's quantity is the offer's whole quantity for its tier, to set in the cart. */
   onAdd: (item: ShopCartItem) => void;
 }) {
@@ -47,6 +49,7 @@ export function ShopCartOffer({
     tiers: shop.tiers.filter((tier) => offeredIds.has(tier.id)),
     hasResolver: shop.tiers.some((tier) => tier.resolvedUri),
   });
+  const singleItem = offered.length === 1 && offered[0]?.quantity === 1;
   const rows = offered.map((row) => {
     const item: ShopCartItem = {
       tierId: BigInt(row.tierId),
@@ -91,7 +94,11 @@ export function ShopCartOffer({
   });
   return (
     <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-sm text-zinc-700">
-      <p className="font-medium">Paying could also get you</p>
+      <p className="font-medium">
+        {earnedCreditAmount
+          ? `Keep ${earnedCreditAmount} in shop credit or put it toward ${singleItem ? "this item" : "these items"}.`
+          : "Paying could also get you"}
+      </p>
       <ul className="mt-1 space-y-1">{rows}</ul>
     </div>
   );

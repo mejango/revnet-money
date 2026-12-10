@@ -7,6 +7,8 @@ import { ShareSheet } from "@/components/ShareSheet";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SkeletonLines } from "@/components/ui/skeleton";
+import { queryBendystrawFromBrowser } from "@/lib/bendystraw/client";
+import { TierCreationEventOperation } from "@/lib/bendystraw/operations";
 import { isStickyHook } from "@/lib/sticky";
 import {
   getJBContractAddress,
@@ -16,15 +18,19 @@ import {
   JBCoreContracts,
   jbSplitsAbi,
 } from "@bananapus/nana-sdk-core";
-import { effectiveTierPrice, getProject721Shop } from "@bananapus/nana-sdk-core/v6";
+import {
+  effectiveTierPrice,
+  getProject721Shop,
+  nftTierUseVotingUnitsFromReceipt,
+  nftTierVotingUnitsMode,
+} from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Address, PublicClient, zeroAddress } from "viem";
+import { Address, isHash, PublicClient, zeroAddress } from "viem";
 import { useConfig, useReadContract } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 import { ProjectItem } from "../shared";
 import {
-  customVotingUnits,
   describeTransferSchedule,
   discountLabel,
   formatShopAmount,
@@ -98,6 +104,27 @@ export function TierDetailModal({
   const cap = tier.unlimited ? 99 : tier.remaining;
   const discounted = tier.discountPercent > 0;
   const effective = effectiveTierPrice(tier.price, tier.discountPercent);
+
+  const votingEvidence = useQuery({
+    queryKey: ["v6TierVotingMode", chainId, shop.hook, tier.id],
+    enabled: nftTierVotingUnitsMode(tier) === "unknown",
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const client = getPublicClient(config, { chainId });
+      if (!client) return null;
+      const { addNftTierEvents } = await queryBendystrawFromBrowser(
+        TierCreationEventOperation,
+        { chainId, hook: shop.hook.toLowerCase(), tierId: tier.id },
+        chainId,
+      );
+      const hash = addNftTierEvents.items[0]?.txHash;
+      if (!hash || !isHash(hash)) return null;
+      const receipt = await client.getTransactionReceipt({ hash });
+      return nftTierUseVotingUnitsFromReceipt(receipt.logs, shop.hook, tier.id) ?? null;
+    },
+  });
+  const votingMode = nftTierVotingUnitsMode(tier, votingEvidence.data ?? undefined);
 
   // Remaining supply for this tier id on every linked deployment. Per-chain
   // failures stay local so one flaky RPC never hides the chains that read.
@@ -294,9 +321,14 @@ export function TierDetailModal({
                 {tier.reserveFrequency > 0 ? (
                   <Fact label="Items set aside" value={`1 per ${tier.reserveFrequency} sold`} />
                 ) : null}
-                {customVotingUnits(tier) !== null ? (
-                  <Fact label="Voting units" value={tier.votingUnits.toLocaleString("en-US")} />
-                ) : null}
+                <Fact
+                  label="Voting units"
+                  value={
+                    votingMode === "price"
+                      ? "Same as price"
+                      : tier.votingUnits.toLocaleString("en-US")
+                  }
+                />
               </dl>
             </div>
 

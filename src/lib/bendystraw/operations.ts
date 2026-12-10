@@ -502,6 +502,14 @@ export const OwnedNftsOperation = operation<OwnedNftsQuery, OwnedNftsQueryVariab
   variablesWith({ where: filter, limit: positiveLimit, offset }),
   hasIdentityItems("nfts"),
 );
+export const TierCreationEventOperation = operation<
+  { addNftTierEvents: { items: { txHash: string }[] } },
+  { chainId: number; hook: string; tierId: number }
+>(
+  "tier-creation-event.v1",
+  variablesWith({ chainId: isInteger, hook: isString, tierId: isInteger }),
+  hasRoot("addNftTierEvents", "items"),
+);
 export const MintNftEventsOperation = operation<MintNftEventsQuery, MintNftEventsQueryVariables>(
   "mint-nft-events.v1",
   variablesWith({ where: filter, limit: positiveLimit, offset }),
@@ -591,6 +599,7 @@ export const BENDYSTRAW_OPERATIONS = [
   IndexedPoolRangesOperation,
   OwnedNftsOperation,
   MintNftEventsOperation,
+  TierCreationEventOperation,
   ShieldProjectOperation,
   ShieldGroupOperation,
   PayEventRatesOperation,
@@ -630,6 +639,7 @@ export const BROWSER_BENDYSTRAW_OPERATIONS = [
   AllLoansOperation,
   OwnedNftsOperation,
   MintNftEventsOperation,
+  TierCreationEventOperation,
   IndexedLpPositionsOperation,
   IndexedPoolRangesOperation,
 ] as const;

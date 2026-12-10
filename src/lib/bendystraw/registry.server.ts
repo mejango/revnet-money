@@ -38,6 +38,7 @@ import {
   StoreAutoIssuanceAmountEventsOperation,
   SuckerGroupMomentsOperation,
   SuckerGroupOperation,
+  TierCreationEventOperation,
   TopSuckerGroupsOperation,
   V6AutoIssueEventsOperation,
   V6StoredAutoIssuancesOperation,
@@ -1035,6 +1036,14 @@ export const BENDYSTRAW_QUERY_REGISTRY: Readonly<Record<string, RegisteredQuery>
       ) {
         items { chainId projectId version owner tierId tokenId tokenUri }
         totalCount
+      }
+    }`,
+  },
+  [TierCreationEventOperation.id]: {
+    operationName: "TierCreationEvent",
+    query: `query TierCreationEvent($chainId: Int!, $hook: String!, $tierId: Int!) {
+      addNftTierEvents(where: { chainId: $chainId, version: 6, hook: $hook, tierId: $tierId }, limit: 1) {
+        items { txHash }
       }
     }`,
   },

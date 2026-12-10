@@ -7,6 +7,7 @@ import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
 import { NextRequest } from "next/server";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { crc32 } from "node:zlib";
 import { createElement, isValidElement } from "react";
 import sharp from "sharp";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -396,6 +397,27 @@ describe("project card", () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(body));
     expect((await card()).images[0]).toMatch(/^data:image\/svg\+xml;base64,/u);
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("renders a PNG with an SVG string in its provenance metadata", async () => {
+    // Insert a valid ancillary text chunk after the PNG header, inside the SVG sniff window.
+    const chunk = Buffer.from("tEXtDescription\0<svg/>");
+    const frame = Buffer.alloc(chunk.length + 8);
+    frame.writeUInt32BE(chunk.length - 4, 0);
+    chunk.copy(frame, 4);
+    frame.writeUInt32BE(crc32(chunk), frame.length - 4);
+    const poster = Buffer.concat([png.subarray(0, 33), frame, png.subarray(33)]);
+    vi.mocked(fetch).mockImplementation(async () => new Response(new Uint8Array(poster)));
+    mocks.project.mockResolvedValueOnce(project({ logoUri: `ipfs://${CID}` }));
+
+    const { bytes } = await card();
+    const pixel = await sharp(bytes)
+      .extract({ left: 270, top: 270, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    expect(pixel.toString("hex")).toBe("ff0000");
+    expect(fetched()).toEqual([`https://juicebox.center/ipfs/${CID}`]);
   });
 
   it("draws inline artwork without a request, and a filtered SVG as a picture", async () => {

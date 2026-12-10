@@ -1,4 +1,4 @@
-import { customVotingUnits, resolveTierMedia } from "@/app/[slug]/components/v6/shop/shopLib";
+import { resolveTierMedia } from "@/app/[slug]/components/v6/shop/shopLib";
 import { readFileSync } from "node:fs";
 import { BaseError, ContractFunctionRevertedError } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,15 +18,6 @@ const bareArtwork = () =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("voting units", () => {
-  it("are the price repeated on a tier that votes by price", () => {
-    expect(customVotingUnits({ price: 10n ** 18n, votingUnits: 10n ** 18n })).toBeNull();
-    expect(customVotingUnits({ price: 0n, votingUnits: 0n })).toBeNull();
-  });
-
-  it("show raw on a tier with custom units", () => {
-    expect(customVotingUnits({ price: 10n ** 18n, votingUnits: 5n })).toBe(5n);
-  });
-
   it("leave no empty line on an item card", () => {
     const source = readFileSync("src/app/[slug]/components/v6/shop/InventorySection.tsx", "utf8");
     expect(source).not.toContain("tier.votingUnits");

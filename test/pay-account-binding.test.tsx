@@ -350,7 +350,10 @@ describe("shop suggestions for a typed payment", () => {
       },
     ],
   };
-  const HEADING = "Paying could also get you";
+  const HEADING =
+    /^(?:Paying could also get you|Keep .+ in shop credit or put it toward (?:this item|these items)\.)$/u;
+  const creditOffer = (credit: string, items: "this item" | "these items") =>
+    `Keep ${credit} in shop credit or put it toward ${items}.`;
   const ESTIMATE = "Previous estimate, updating";
   const pressed = (name: string) => screen.findByRole("button", { name }, { timeout: 3_000 });
   const offered = (name: string) => screen.queryByRole("button", { name });
@@ -499,7 +502,9 @@ describe("shop suggestions for a typed payment", () => {
     expect(offered("Add all")).toBeNull();
     // Nothing is selected yet: the hook keeps the whole payment as new shop credit.
     expect(screen.getByText("You get at least")).toBeVisible();
-    expect(screen.getByText("1.05 ETH of shop credits")).toBeVisible();
+    expect(screen.getByText(creditOffer("1.05 ETH", "these items"))).toBeVisible();
+    expect(screen.queryByText("Paying could also get you")).toBeNull();
+    expect(screen.queryByText(/of shop credits/)).toBeNull();
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull();
     fireEvent.click(addPrint);
@@ -525,7 +530,7 @@ describe("shop suggestions for a typed payment", () => {
     expect(offered("Add Print")).toBeNull();
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
     // The credit is what the selected cart leaves, never what adding the offer would leave.
-    await screen.findByText("0.25 ETH of shop credits");
+    await screen.findByText(creditOffer("0.25 ETH", "this item"));
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
@@ -572,7 +577,8 @@ describe("shop suggestions for a typed payment", () => {
     mocks.shop = inventory;
     const { amount } = await renderShop();
     fireEvent.click(await pressed("Add Item #2"));
-    await screen.findByText("0.85 ETH of shop credits");
+    await screen.findByText(creditOffer("0.85 ETH", "these items"));
+    expect(screen.getByText("2 × Item #1")).toBeVisible();
     expect(offered("Add Item #1")).toBeVisible();
     expectOnlyTheCartChanged(amount, "1.05");
 
@@ -682,11 +688,11 @@ describe("shop suggestions for a typed payment", () => {
     const { amount } = await renderShop("1");
     const addFirst = await pressed("Add Item #1");
     // An exact-payment shop keeps no excess, with or without items.
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     fireEvent.click(addFirst);
     await screen.findByText(/couldn.t check what you will receive/i);
     expect(screen.getByText(/requires an exact payment/)).toBeVisible();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     const pay = screen.getByRole("button", { name: "Pay" });
     expect(pay).toBeDisabled();
     fireEvent.click(pay);
@@ -696,7 +702,9 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Item #2" }));
     await waitFor(() => expect(pay).toBeEnabled());
     expect(screen.queryByText(/requires an exact payment/)).toBeNull();
-    expect(screen.queryByText(/of shop credits|Additional project payment/)).toBeNull();
+    expect(
+      screen.queryByText(/of shop credits|in shop credit|Additional project payment/u),
+    ).toBeNull();
     expectOnlyTheCartChanged(amount, "1");
     fireEvent.click(pay);
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
@@ -714,7 +722,7 @@ describe("shop suggestions for a typed payment", () => {
     await screen.findByText(/couldn.t check what you will receive/i);
     expect(screen.queryByText(HEADING)).toBeNull();
     expect(offered("Add Item #2")).toBeNull();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
     expectOnlyTheCartChanged(amount, "1.05");
   });
@@ -744,7 +752,7 @@ describe("shop suggestions for a typed payment", () => {
     await quoted();
     expect(screen.queryByText(HEADING)).toBeNull();
     // The payment equals the cart's cost: no credit is earned.
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
 
     // 0.45 with an empty cart would buy one Item #1. The held Item #2 stays, and the rest buys
     // one more of it.
@@ -752,14 +760,14 @@ describe("shop suggestions for a typed payment", () => {
     expect(await screen.findByText("1 × Item #2", undefined, { timeout: 3_000 })).toBeVisible();
     expect(screen.getByText(HEADING)).toBeVisible();
     expect(offered("Add Item #1")).toBeNull();
-    await screen.findByText("0.25 ETH of shop credits", undefined, { timeout: 3_000 });
+    await screen.findByText(creditOffer("0.25 ETH", "this item"), undefined, { timeout: 3_000 });
 
     typeAmount(amount, "0.85");
     expect(await screen.findByText("1 × Item #1", undefined, { timeout: 3_000 })).toBeVisible();
     expect(screen.getByText("1 × Item #2")).toBeVisible();
-    await screen.findByText("0.65 ETH of shop credits", undefined, { timeout: 3_000 });
+    await screen.findByText(creditOffer("0.65 ETH", "these items"), undefined, { timeout: 3_000 });
     fireEvent.click(screen.getByRole("button", { name: "Add Item #1" }));
-    await screen.findByText("0.25 ETH of shop credits");
+    await screen.findByText(creditOffer("0.25 ETH", "this item"));
     expect(offered("Add Item #1")).toBeNull();
     expect(offered("Add Item #2")).toBeVisible();
     expectOnlyTheCartChanged(amount, "0.85");
@@ -785,11 +793,11 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove one Item #2" }));
     expect(await screen.findByText("1 × Item #2")).toBeVisible();
     expect(offered("Add Item #1")).toBeNull();
-    await screen.findByText("0.25 ETH of shop credits");
+    await screen.findByText(creditOffer("0.25 ETH", "this item"));
     fireEvent.click(screen.getByRole("button", { name: "Remove one Item #1" }));
     expect(await screen.findByText("1 × Item #1")).toBeVisible();
     expect(screen.getByText("1 × Item #2")).toBeVisible();
-    await screen.findByText("0.65 ETH of shop credits");
+    await screen.findByText(creditOffer("0.65 ETH", "these items"));
     expectOnlyTheCartChanged(amount, "1.05");
 
     // A larger payment keeps the one held, then spends what is left on the stock that remains.
@@ -818,11 +826,11 @@ describe("shop suggestions for a typed payment", () => {
     // 0.85 and 0.2 of credit cover both of Item #1 and one Item #2.
     const addFirst = await pressed("Add Item #1");
     // The 0.2 already held is not new: only the payment itself is.
-    expect(screen.getByText("0.85 ETH of shop credits")).toBeVisible();
+    expect(screen.getByText(creditOffer("0.85 ETH", "these items"))).toBeVisible();
     fireEvent.click(addFirst);
     // 0.85 fresh against the cart's full 0.8, not against the 0.6 left after the credit applied.
-    await screen.findByText("0.05 ETH of shop credits");
-    expect(screen.queryByText("0.25 ETH of shop credits")).toBeNull();
+    await screen.findByText(creditOffer("0.05 ETH", "this item"));
+    expect(screen.queryByText(creditOffer("0.25 ETH", "this item"))).toBeNull();
     expect(screen.getByText("Shop credit applied")).toBeVisible();
     expect(screen.getByText("1 × Item #2")).toBeVisible();
 
@@ -830,14 +838,16 @@ describe("shop suggestions for a typed payment", () => {
     typeAmount(amount, "0.5");
     await screen.findByText(/cost more than the payment amount/, undefined, { timeout: 3_000 });
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     expect(screen.getByRole("button", { name: "Pay" })).toBeDisabled();
 
     // 0.6 and the credit pay for the cart exactly.
     typeAmount(amount, "0.6");
     const call = await payAndRead();
     expect(screen.queryByText(HEADING)).toBeNull();
-    expect(screen.queryByText(/of shop credits|Additional project payment/)).toBeNull();
+    expect(
+      screen.queryByText(/of shop credits|in shop credit|Additional project payment/u),
+    ).toBeNull();
     expect(call.value).toBe(6n * 10n ** 17n);
     expect(call.args[6]).toBe(tiersOf(1n, 1n));
   });
@@ -875,7 +885,7 @@ describe("shop suggestions for a typed payment", () => {
     const add = await pressed("Add Item #1");
     expect(screen.getByText("You get at least")).toBeVisible();
     expect(screen.getByText("990 REV")).toHaveAttribute("aria-busy", "false");
-    expect(screen.getByText("1.05 ETH of shop credits")).toBeVisible();
+    expect(screen.getByText(creditOffer("1.05 ETH", "these items"))).toBeVisible();
 
     // The cart's own quote is held: the hook can change what the same payment returns.
     const cartQuote = deferred<void>();
@@ -886,7 +896,7 @@ describe("shop suggestions for a typed payment", () => {
     expect(screen.getByText("990 REV")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("You get at least")).toBeNull();
     // An estimate promises no credit: neither the empty cart's nor the changed cart's.
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     expect(screen.queryByRole("status", { name: "Calculating token return" })).toBeNull();
     const pay = screen.getByRole("button", { name: "Pay" });
     expect(pay).toBeDisabled();
@@ -897,7 +907,7 @@ describe("shop suggestions for a typed payment", () => {
     cartQuote.resolve();
     expect(await screen.findByText("500 REV")).toHaveAttribute("aria-busy", "false");
     expect(screen.getByText("You get at least")).toBeVisible();
-    expect(screen.getByText("0.25 ETH of shop credits")).toBeVisible();
+    expect(screen.getByText(creditOffer("0.25 ETH", "this item"))).toBeVisible();
     expect(screen.queryByText(ESTIMATE)).toBeNull();
     expect(screen.queryByText("990 REV")).toBeNull();
 
@@ -909,7 +919,7 @@ describe("shop suggestions for a typed payment", () => {
     await waitFor(() => expect(mocks.itemQuoteCalls).toBeGreaterThan(asked), { timeout: 3_000 });
     expect(screen.queryByText(ESTIMATE)).toBeNull();
     expect(screen.queryByText("You get at least")).toBeNull();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     expect(screen.queryByText("500 REV")).toBeNull();
     expect(screen.getByRole("status", { name: "Calculating token return" })).toBeInTheDocument();
     expect(pay).toBeDisabled();
@@ -937,10 +947,10 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Item #2" }));
     expect(await screen.findByText(ESTIMATE)).toBeVisible();
     expect(screen.getByText("990 REV")).toBeVisible();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     cartQuote.resolve();
     await screen.findByText(/couldn.t check what you will receive/i);
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     expect(screen.queryByText(ESTIMATE)).toBeNull();
     expect(screen.queryByText("You get at least")).toBeNull();
     expect(screen.queryByText("990 REV")).toBeNull();
@@ -955,7 +965,7 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(await pressed("Add Item #1"));
     await screen.findByText(PAY_QUOTE_FAILED_MESSAGE, { exact: false }, { timeout: 3_000 });
     // A quote that could not price the payment is no evidence of what the hook will keep.
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
 
     mocks.itemQuoteGate = new Promise(() => {});
     const asked = mocks.itemQuoteCalls;
@@ -1010,7 +1020,7 @@ describe("shop suggestions for a typed payment", () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
-  it("shows credits alone under You get when the payment issues no tokens, to the last unit, and signs the full amount", async () => {
+  it("keeps the exact credit in the offer, then in the cart receipt, when the payment issues no tokens", async () => {
     mocks.shop = inventory;
     mocks.beneficiaryTokens = 0n;
     mocks.minReturned = 0n;
@@ -1018,9 +1028,11 @@ describe("shop suggestions for a typed payment", () => {
     const { amount } = await renderShop(typed);
     // No rounding up to another amount or down to none.
     expect(
-      await screen.findByText(`${typed} ETH of shop credits`, undefined, { timeout: 3_000 }),
+      await screen.findByText(creditOffer(`${typed} ETH`, "this item"), undefined, {
+        timeout: 3_000,
+      }),
     ).toBeVisible();
-    expect(screen.getByText("You get")).toBeVisible();
+    expect(screen.queryByText("You get")).toBeNull();
     expect(screen.queryByText("You get at least")).toBeNull();
     expect(screen.queryByText(/REV$/)).toBeNull();
 
@@ -1042,16 +1054,16 @@ describe("shop suggestions for a typed payment", () => {
     mocks.erc20Symbol = "USDC";
     // The terminal credits what an arbitrary ERC-20 actually delivers, which can be less than typed.
     const impostor = await renderShop();
-    await screen.findByText(HEADING);
+    await screen.findByText("Paying could also get you");
     expect(screen.getByText("990 REV")).toBeVisible();
-    expect(screen.queryByText(/of shop credits/)).toBeNull();
+    expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     impostor.unmount();
     window.localStorage.clear();
 
     mocks.erc20Token = USDC_ADDRESSES[1];
     mocks.balances = new Map([[mocks.erc20Token, 10n ** 20n]]);
     await renderShop();
-    expect(await screen.findByText("1.05 USDC of shop credits")).toBeVisible();
+    expect(await screen.findByText(creditOffer("1.05 USDC", "these items"))).toBeVisible();
   });
 
   it.each(["disabled", "unknown", "unsupported currency", "router", "paused"] as const)(
@@ -1070,7 +1082,7 @@ describe("shop suggestions for a typed payment", () => {
       await screen.findByText("990 REV");
       expect(screen.queryByText(HEADING)).toBeNull();
       expect(offered("Add Item #1")).toBeNull();
-      expect(screen.queryByText(/of shop credits/)).toBeNull();
+      expect(screen.queryByText(/(?:of shop credits|in shop credit)/u)).toBeNull();
     },
   );
 });

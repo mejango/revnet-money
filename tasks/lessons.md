@@ -136,3 +136,7 @@
 - Item sharing shows Copy link, Post on X and More options. Keep all three available with desktop alternatives when native sharing is absent.
 - The payment share sheet previews the actual post first and reuses the confirmed receipt’s minted artwork and captions. A plain payment has a text-only preview. Keep the branded merchandise card for sharing a shop item.
 - Show purchased items in one horizontal, keyboard-scrollable strip in receipts and payment shares. Place a one-pixel rectangular border directly on the image with zero padding, retain its natural proportions and keep its caption outside the frame. Check all four edges on both transparent clothing and opaque backgrounds.
+
+- For tier voting weight, use the SDK’s pricing-mode evidence and the immutable AddTier flag when an effective count is ambiguous. Show “Same as price” only for a proven inherited value. Show custom or unresolved values as exact whole units.
+- When an earned shop credit and eligible items appear together, describe the choice once above those items. Count copies as well as distinct tiers when choosing singular or plural.
+- Classify PNG artwork by its file signature before sniffing incidental markup in its metadata. Verify the decoded file format and limits, and check the rendered image pixels.
