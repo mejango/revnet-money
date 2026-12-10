@@ -2667,3 +2667,22 @@ Revnet pins published core 6.11.2, matching the verified npm integrity. The lock
 ### Review
 
 All 69 payment-account and cart-suggestion tests passed with the exact combined introduction for one or multiple items, ETH and USDC. Standalone credit and offers retain their independently tested behavior.
+
+## Plan refinement
+
+- **Objective:** Apply full beneficiary issuance protection on Revnet Money for direct and shop payments and keep buyback-specific minimums for actual buybacks.
+- **System fit:** prepareUserPay and prepareBestUserPay supply the minimum and its basis. The card freezes it into calldata and shows the same terms in the review and wallet flows.
+- **Reuse and simplicity:** Carry the SDK's minimumBasis through the existing prepared payment. Use one returns label for the card and confirmation. Offer a wider tolerance only for buyback quote failures where it can change the outcome.
+- **Evidence and unknowns:** Current pages always say You get at least and propose a slippage retry regardless of the source. SDK 6.11.2 applies a haircut to issuance that the next published version corrects.
+- **Verification:** Exercise direct and shop-only issuance, a genuine buyback, stale estimates, zero-token payments and add-to-balance. Check the displayed amounts and unsigned calldata, lockfile, CI, merge and production.
+- **Resource budget:** One client PR following the SDK release; local mock wallet and read-only production checks.
+
+- [x] Use the SDK minimum and basis for ordinary payments and shop purchases, and show the same amount in the card and review.
+- [x] Verify signed-out issuance, a mint fallback, buyback-only retries and unsigned SOS payment calldata with and without a poster.
+- [x] Pin the published 6.11.3 artifact, match its public registry integrity and verify the client for the Revnet PR.
+
+## Review
+
+The 0.01 ETH fixture decodes both unsigned payments and checks the terminal minimum equals 100 SOS. The direct-payment fixture exercises an executable return above the terminal preview. The card also shows the same full issuance using a preview when the wallet is disconnected. Poster checkout also checks the selected tier metadata. The SDK distinguishes an unreadable router conversion from a market buyback. Its known issuance floor stays protected and the UI describes it as a minimum while the conversion quote is unavailable.
+
+All 3,423 tests passed against the SDK release candidate across the full suite and the three network-dependent suites rerun with their required connectivity. Typecheck, lint, formatting, wallet checks, dead-code checks and the production-shaped build passed. The client bundle measured 2,027.4 KiB gzip under its existing 2,028 KiB budget.

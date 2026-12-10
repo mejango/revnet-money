@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   /** Whether the sent payment's receipt says it reverted. */
   reverted: false,
   routeCalls: [] as { slippageBps?: bigint }[],
+  minimumBasis: "buyback" as "issuance" | "buyback" | "buyback-fallback",
   quoteFailed: false,
   routingUnavailable: false,
   surfaceFetching: false,
@@ -114,7 +115,13 @@ vi.mock("@/lib/paymentTerminal", () => ({
       type: "multi",
       preview: { beneficiaryTokenCount: 10n ** 21n, reservedTokenCount: 0n },
       metadata: "0x5150",
-      minReturnedTokens: (10n ** 21n * (10_000n - bps)) / 10_000n,
+      minimumBasis: mocks.minimumBasis,
+      minReturnedTokens:
+        mocks.minimumBasis === "issuance"
+          ? 1_000n * TOKEN
+          : mocks.minimumBasis === "buyback-fallback"
+            ? 990n * TOKEN
+            : (1_000n * TOKEN * (10_000n - bps)) / 10_000n,
       quoteFailed: mocks.quoteFailed,
     };
   },
@@ -193,6 +200,7 @@ beforeEach(() => {
   mocks.terminal = FIRST;
   mocks.routeError = null;
   mocks.routeCalls = [];
+  mocks.minimumBasis = "buyback";
   mocks.quoteFailed = false;
   mocks.routingUnavailable = false;
   mocks.surfaceFetching = false;
@@ -218,7 +226,7 @@ async function payFromConfirm() {
   await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
   fireEvent.click(pay);
   const confirm = await screen.findByRole("dialog", { name: "Confirm payment" });
-  await within(confirm).findByText(/^990 /);
+  await within(confirm).findByText(mocks.minimumBasis === "issuance" ? /^1,000 / : /^990 /);
   return confirm;
 }
 
@@ -270,7 +278,7 @@ describe("a failed payment's reason and a looser minimum", () => {
     const confirm = await payFromConfirm();
 
     await within(confirm).findByText(
-      "This payment would get fewer tokens than your minimum, so lower your minimum or try again.",
+      "This payment would return fewer tokens than your reviewed minimum.",
     );
     // 20 short of 990 is 2.03%; on top of the 1% it was floored by, rounded up to a half percent.
     const field = within(confirm).getByLabelText(/Custom allowed decrease/);
@@ -290,18 +298,32 @@ describe("a failed payment's reason and a looser minimum", () => {
     expect((mocks.submit.mock.calls[0]![0] as { args: unknown[] }).args[4]).toBe(960n * TOKEN);
   });
 
-  it("offers no looser tolerance for a failed quote's minimum, which is the mint rate", async () => {
-    mocks.quoteFailed = true;
-    mocks.cardSimulate.mockRejectedValueOnce(underMin(970n * TOKEN, 990n * TOKEN));
+  it("keeps the reviewed issuance intact after a terminal shortfall", async () => {
+    mocks.minimumBasis = "issuance";
+    mocks.cardSimulate.mockRejectedValueOnce(underMin(970n * TOKEN, 1_000n * TOKEN));
     const confirm = await payFromConfirm();
-
-    await within(confirm).findByText(
-      "This payment would get fewer tokens than your minimum, so lower your minimum or try again.",
-    );
+    await within(confirm).findByText(/fewer tokens/);
     expect(within(confirm).queryByLabelText(/Custom allowed decrease/)).toBeNull();
     expect(within(confirm).queryByRole("button", { name: "Review again" })).toBeNull();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    "offers no looser tolerance for a mint fallback with quoteFailed %s",
+    async (quoteFailed) => {
+      mocks.minimumBasis = "buyback-fallback";
+      mocks.quoteFailed = quoteFailed;
+      mocks.cardSimulate.mockRejectedValueOnce(underMin(970n * TOKEN, 990n * TOKEN));
+      const confirm = await payFromConfirm();
+
+      await within(confirm).findByText(
+        "This payment would return fewer tokens than your reviewed minimum.",
+      );
+      expect(within(confirm).queryByLabelText(/Custom allowed decrease/)).toBeNull();
+      expect(within(confirm).queryByRole("button", { name: "Review again" })).toBeNull();
+      expect(mocks.submit).not.toHaveBeenCalled();
+    },
+  );
 
   it("caps the looser tolerance below half, so the minimum never nears zero", async () => {
     mocks.cardSimulate.mockRejectedValueOnce(underMin(1n, 990n * TOKEN));
@@ -337,7 +359,7 @@ describe("a failed payment's reason and a looser minimum", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: "Review again" }));
     await waitFor(() => expect(mocks.routeCalls.length).toBeGreaterThan(quotes));
     await within(confirm).findByText(
-      "This payment would get fewer tokens than your minimum, so lower your minimum or try again.",
+      "This payment would return fewer tokens than your reviewed minimum.",
     );
     expect(mocks.cardSimulate.mock.calls.at(-1)?.[0]).not.toHaveProperty("blockNumber", 101n);
     expect(within(confirm).getByLabelText(/Custom allowed decrease/)).toHaveValue(2.5);

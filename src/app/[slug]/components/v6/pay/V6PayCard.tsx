@@ -34,6 +34,7 @@ import {
   formatStartCountdown,
   isNativePayToken,
   MEMO_MAX_LENGTH,
+  payReturnLabel,
   payTokenKey,
   V6PayMode,
 } from "@/lib/v6/pay";
@@ -614,6 +615,7 @@ export function V6PayCard() {
           ...p.preview,
           metadata: p.metadata,
           minReturned: p.minReturnedTokens,
+          minimumBasis: p.minimumBasis,
           quoteFailed: !!p.quoteFailed,
           terminal: resolved.address,
           routeType: resolved.isRouter ? "swap" : "multi",
@@ -633,8 +635,10 @@ export function V6PayCard() {
       if (!route) throw new Error("No pay route with a live quote");
       return {
         ...route.preview,
+        beneficiaryTokenCount: route.simulatedTokenCount ?? route.preview.beneficiaryTokenCount,
         metadata: route.metadata,
         minReturned: route.minReturnedTokens,
+        minimumBasis: route.minimumBasis,
         quoteFailed: !!route.quoteFailed,
         terminal: route.address,
         routeType: route.type,
@@ -987,6 +991,7 @@ export function V6PayCard() {
           expectedTokens: quote.beneficiaryTokenCount,
           reservedTokens: quote.reservedTokenCount,
           minReturned: quote.minReturned,
+          minimumBasis: quote.minimumBasis,
           quoteFailed: quote.quoteFailed,
           needsApproval: !!authorization.tokenApproval,
           tokenApprovalComplete: false,
@@ -1034,6 +1039,7 @@ export function V6PayCard() {
           expectedTokens: null,
           reservedTokens: null,
           minReturned: 0n,
+          minimumBasis: null,
           quoteFailed: false,
           needsApproval: !!authorization.tokenApproval,
           tokenApprovalComplete: false,
@@ -1301,10 +1307,10 @@ export function V6PayCard() {
       }
       // The revert's own reason, when known, and a looser minimum when that is the fix.
       const decoded = decodePayFailure(failure);
-      // A failed quote's minimum is the mint rate, not a market price a looser tolerance widens.
+      // Only a priced buyback can benefit from a wider market tolerance.
       // The tolerance is the failed attempt's, never a loosened one not yet sent.
       const retry =
-        prepared.mode === "pay" && !prepared.quoteFailed
+        prepared.mode === "pay" && prepared.minimumBasis === "buyback" && !prepared.quoteFailed
           ? payRetrySlippageBps(
               decoded,
               slippageBps === undefined ? PAY_DEFAULT_SLIPPAGE_BPS : BigInt(slippageBps),
@@ -1649,9 +1655,11 @@ export function V6PayCard() {
                 <p className="text-sm text-zinc-500">
                   {previousEstimate
                     ? "Previous estimate, updating"
-                    : (cartCount > 0 || receiptCredit) && !receipt?.beneficiaryTokenCount
-                      ? "You get"
-                      : "You get at least"}
+                    : payReturnLabel(
+                        receipt,
+                        receipt?.beneficiaryTokenCount ??
+                          (cartCount > 0 || receiptCredit ? 0n : undefined),
+                      )}
                 </p>
                 {receiptShown && receiptShown.beneficiaryTokenCount > 0n ? (
                   <p

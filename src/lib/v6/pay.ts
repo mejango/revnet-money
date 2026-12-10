@@ -1,6 +1,7 @@
 import { chainRevert } from "@/lib/contract-revert";
 import { commaNumber } from "@/lib/number";
 import { jbRouterTerminalRegistryAbi, NATIVE_TOKEN } from "@bananapus/nana-sdk-core";
+import type { PreparedUserPay } from "@bananapus/nana-sdk-core/v6";
 import {
   parseTierMetadataJson,
   tierDisplayMetadata as sdkTierDisplayMetadata,
@@ -118,6 +119,16 @@ export function formatStartCountdown(secs: number): string {
   const h = Math.floor(secs / 3600);
   if (h >= 1) return `${h}h ${Math.floor((secs % 3600) / 60)}m`;
   return `${Math.max(1, Math.floor(secs / 60))}m`;
+}
+
+/** Exact language belongs to known issuance and a settled estimate. */
+export function payReturnLabel(
+  quote: { minimumBasis: PreparedUserPay["minimumBasis"] | null; quoteFailed: boolean } | undefined,
+  expectedTokens: bigint | null | undefined,
+) {
+  return (quote?.minimumBasis === "issuance" && !quote.quoteFailed) || expectedTokens === 0n
+    ? "You get"
+    : "You get at least";
 }
 
 /** Localized token-amount label with sensible fraction digits for the pay card. */

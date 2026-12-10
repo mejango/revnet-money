@@ -1,14 +1,15 @@
 import { V6PayCard } from "@/app/[slug]/components/v6/pay/V6PayCard";
-import { USDC_ADDRESSES } from "@bananapus/nana-sdk-core";
+import { jbMultiTerminalAbi, USDC_ADDRESSES } from "@bananapus/nana-sdk-core";
 import {
   build721PayMetadata,
   PAY_QUOTE_FAILED_MESSAGE,
+  type PreparedUserPay,
   type UserPayTiers,
 } from "@bananapus/nana-sdk-core/v6";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import type { Address, Hex } from "viem";
+import { decodeFunctionData, type Address, type Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A payment's tokens go to the account it was prepared for. When the wallet
@@ -31,9 +32,12 @@ const mocks = vi.hoisted(() => ({
   sign: vi.fn(),
   routeError: null as Error | null,
   terminal: "0x3333333333333333333333333333333333333333",
+  projectTokenSymbol: "REV",
+  minimumBasis: "buyback" as PreparedUserPay["minimumBasis"],
   minReturned: 99n * 10n ** 19n,
   /** Project tokens every quote issues the beneficiary. */
   beneficiaryTokens: 10n ** 21n,
+  simulatedTokens: undefined as bigint | undefined,
   reservedTokens: 0n,
   quoteFailed: false,
   failingCartTierCount: 0,
@@ -130,6 +134,7 @@ vi.mock("@bananapus/nana-sdk-core/v6", async (importOriginal) => {
         preview: { beneficiaryTokenCount: mocks.beneficiaryTokens, reservedTokenCount: 0n },
         metadata: args.tiers ? sdk.build721PayMetadata(args.tiers) : "0x",
         minReturnedTokens: mocks.minReturned,
+        minimumBasis: mocks.itemQuoteFailed ? "buyback-fallback" : mocks.minimumBasis,
         quoteFailed: mocks.itemQuoteFailed,
       };
     },
@@ -199,7 +204,9 @@ vi.mock("@/hooks/useTokenBalances", () => ({
 }));
 vi.mock("@/lib/nana/project", () => ({
   useJBChainId: () => 1,
-  useJBTokenContext: () => ({ token: { data: { symbol: "REV", decimals: 18 } } }),
+  useJBTokenContext: () => ({
+    token: { data: { symbol: mocks.projectTokenSymbol, decimals: 18 } },
+  }),
   useJBProjectMetadataContext: () => ({ metadata: { data: { payDisclosure: "No refunds." } } }),
 }));
 vi.mock("@/lib/nana/suckers", async (importOriginal) => ({
@@ -217,14 +224,16 @@ vi.mock("@/lib/paymentTerminal", () => ({
     if (mocks.routeGate) await mocks.routeGate;
     if (mocks.routeError) throw mocks.routeError;
     return {
+      minimumBasis: mocks.quoteFailed ? "buyback-fallback" : mocks.minimumBasis,
       quoteFailed: mocks.quoteFailed,
       address: mocks.terminal,
       type: mocks.routeType,
+      simulatedTokenCount: mocks.simulatedTokens,
       preview: {
         beneficiaryTokenCount: mocks.beneficiaryTokens,
         reservedTokenCount: mocks.reservedTokens,
       },
-      metadata: "0x5150",
+      metadata: mocks.minimumBasis === "issuance" ? "0x" : "0x5150",
       minReturnedTokens: mocks.minReturned,
     };
   },
@@ -290,8 +299,11 @@ beforeEach(() => {
   ]);
   mocks.routeError = null;
   mocks.terminal = "0x3333333333333333333333333333333333333333";
+  mocks.projectTokenSymbol = "REV";
+  mocks.minimumBasis = "buyback";
   mocks.minReturned = 99n * 10n ** 19n;
   mocks.beneficiaryTokens = 10n ** 21n;
+  mocks.simulatedTokens = undefined;
   mocks.reservedTokens = 0n;
   mocks.quoteFailed = false;
   mocks.failingCartTierCount = 0;
@@ -439,8 +451,66 @@ describe("shop suggestions for a typed payment", () => {
     await waitFor(() => expect(pay).toBeEnabled(), { timeout: 3_000 });
     fireEvent.click(pay);
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
-    return mocks.write.mock.calls[0]![0] as { value: bigint; args: readonly unknown[] };
+    return mocks.write.mock.calls[0]![0] as { value: bigint; data: Hex; args: readonly unknown[] };
   };
+
+  it("shows the full issuance quote before a wallet connects", async () => {
+    mocks.address = undefined;
+    mocks.projectTokenSymbol = "SOS";
+    mocks.minimumBasis = "issuance";
+    mocks.beneficiaryTokens = mocks.minReturned = 100n * 10n ** 18n;
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <V6PayCard />
+      </QueryClientProvider>,
+    );
+    typeAmount(screen.getByLabelText("Amount"), "0.01");
+    expect(await screen.findByText("100 SOS", undefined, { timeout: 3_000 })).toBeVisible();
+    expect(screen.getByText("You get")).toBeVisible();
+    expect(mocks.simulate).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "quotes and signs 100 SOS for 0.01 ETH with poster checkout %s",
+    async (poster) => {
+      const price = 10n ** 16n;
+      const issued = 100n * 10n ** 18n;
+      mocks.projectTokenSymbol = "SOS";
+      mocks.minimumBasis = "issuance";
+      // A funded public call can prove tokens that a direct terminal's preview didn't report.
+      // The tier-specific checkout uses its own preview with the tier metadata.
+      mocks.beneficiaryTokens = poster ? issued : 0n;
+      mocks.simulatedTokens = poster ? undefined : issued;
+      mocks.minReturned = issued;
+      if (poster) {
+        mocks.shop = { ...SHOP, tiers: [{ ...SHOP.tiers[0]!, price }] };
+        mocks.cart = [{ ...cartOf(1)[0]!, name: "SOS Poster", price }];
+      }
+      render(
+        <QueryClientProvider client={queryClient()}>
+          <V6PayCard />
+        </QueryClientProvider>,
+      );
+      typeAmount(screen.getByLabelText("Amount"), "0.01");
+      expect(await screen.findByText("100 SOS", undefined, { timeout: 3_000 })).toBeVisible();
+      expect(screen.getByText("You get")).toBeVisible();
+      const payment = await payAndRead();
+      expect(payment.value).toBe(price);
+      const call = decodeFunctionData({ abi: jbMultiTerminalAbi, data: payment.data });
+      expect(call.functionName).toBe("pay");
+      expect(call.args?.[2]).toBe(price);
+      expect(call.args?.[4]).toBe(issued);
+      expect(call.args?.[6]).toBe(poster ? tiersOf(1n) : "0x");
+      expect(reviewed()).toContainEqual(
+        expect.objectContaining({
+          label: "You get",
+          value: "100 SOS",
+          ...(poster ? { lines: ["1 SOS Poster"] } : {}),
+        }),
+      );
+    },
+  );
 
   it("preserves selections made in the Shop while the paid cart's receipt is open", async () => {
     mocks.shop = inventory;

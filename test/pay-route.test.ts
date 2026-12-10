@@ -28,11 +28,15 @@ const { previewPayMock } = vi.hoisted(() => ({ previewPayMock: vi.fn() }));
 
 vi.mock("@bananapus/nana-sdk-core/v6", async (importOriginal) => {
   const { bestUserPayOver } = await import("./support/best-user-pay");
-  const prepareUserPay = async (...args: unknown[]) => ({
-    preview: await previewPayMock(...args),
-    metadata: "0x",
-    minReturnedTokens: 0n,
-  });
+  const prepareUserPay = async (...args: unknown[]) => {
+    const preview = await previewPayMock(...args);
+    return {
+      preview,
+      metadata: "0x",
+      minReturnedTokens: preview.beneficiaryTokenCount,
+      minimumBasis: "issuance",
+    };
+  };
   const actual = await importOriginal<typeof import("@bananapus/nana-sdk-core/v6")>();
   return {
     ...actual,
@@ -80,7 +84,13 @@ describe("v6 payment route selection", () => {
 
     const result = await resolveBestV6PayRoute(routeArgs);
 
-    expect(result).toMatchObject({ address: MULTI, type: "multi", preview: preview(120n) });
+    expect(result).toMatchObject({
+      address: MULTI,
+      type: "multi",
+      preview: preview(120n),
+      minReturnedTokens: 120n,
+      minimumBasis: "issuance",
+    });
     expect(previewPayMock).toHaveBeenCalledTimes(2);
     expect(previewPayMock).toHaveBeenCalledWith(
       routeArgs.client,
