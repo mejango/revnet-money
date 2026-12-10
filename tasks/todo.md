@@ -2572,3 +2572,19 @@ The production build passed. Reusing the existing shared-chunk rule for shop inv
 The product and its gallery both previously used the generic check and stretched the art plate. The product now uses the Revnet favicon, centers borderless artwork and its caption, and pairs the transaction link with the upper-left payment metadata. The share sheet has three right-aligned initial actions, with native sharing or Farcaster and email under More options. Gifted items use recipient-aware wording.
 
 Fifty focused tests passed, including amount provenance, item labels, recipient wording, all three initial item sharing actions and desktop fallback destinations. The actual receipt DOM with production CSS measured centered, borderless 176px square artwork at 320px and 1000px viewports. The rightmost button ended at the panel's 24px inset on mobile and 25px including its border on desktop. Production build and typecheck, formatting, changed-file lint, and all bundle ceilings passed (2026.0 KiB aggregate and 935.2 KiB route-referenced). No wallet interaction or network post occurred.
+
+## Payment share preview content
+
+## Plan refinement
+
+- **Objective:** Show the complete payment post first in its share sheet, followed by each confirmed purchase's borderless artwork and caption. Preserve the shop item's branded preview.
+- **System fit:** Keep the post text and URLs with the receipt formatter and share sheet, and render exactly the receipt's proven mint list beside the text.
+- **Reuse and simplicity:** Extract the existing receipt item list for both views. Keep the actions in one share sheet and use its existing item card only in the shop.
+- **Evidence and unknowns:** The product still supplied the purchase to the item social card as if it were merchandise, although the gallery shows the actual payment post and centered artwork. Plain payments need only the message.
+- **Verification:** Exercise item card, multiple purchases, no purchases, copied post text and fallback actions. Render the actual payment-share DOM with compiled production styles at narrow and wide widths.
+- **Resource budget:** Touch only the shop share caller, receipt list and shared sheet composition, plus targeted tests and notes. Reuse the existing local worktree, dependencies and rendering checks.
+- [x] Align the product share view and verify its conditional content.
+
+### Review
+
+The share sheet displays the exact string given to copy and social destinations, with the receipt’s minted-item component directly below it. Payments proving no items have no artwork slot. Merchandise links retain their original artwork, price and wordmark. Fifty receipt, evidence and item-sheet tests passed. Browser geometry checks with the built CSS verified the message, centered 176px borderless artwork, caption and rightmost button at both 320px and 1000px. The production build, typecheck, changed-file lint, formatting and bundle budgets passed (2026.1 KiB aggregate, 935.2 KiB route-referenced).

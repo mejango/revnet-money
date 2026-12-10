@@ -332,6 +332,15 @@ describe("the confirm dialog once the payment is confirmed", () => {
     dialog();
     fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
     const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    const items = within(sheet).getByRole("list", { name: "Minted items" });
+    expect(within(items).getByText("2 × Hat").tagName).toBe("FIGCAPTION");
+    expect(items.querySelector("img")).toHaveAttribute("src", "https://example.test/hat.png");
+    expect(
+      within(sheet)
+        .getByText("Just paid Bananapus 0.98 ETH and got 2 × Hat on Revnet.")
+        .compareDocumentPosition(items) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(sheet).queryByAltText("Revnet")).toBeNull();
     const post = new URL(
       within(sheet).getByRole("link", { name: "Post on X" }).getAttribute("href")!,
     );
@@ -363,6 +372,8 @@ describe("the confirm dialog once the payment is confirmed", () => {
     dialog();
     fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
     const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    expect(within(sheet).queryByRole("list")).toBeNull();
+    expect(sheet.querySelector("img")).toBeNull();
     expect(within(sheet).queryByRole("link", { name: "Farcaster" })).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "More options" }));
     expect(within(sheet).getByRole("link", { name: "Farcaster" })).toHaveAttribute(

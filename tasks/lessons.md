@@ -134,3 +134,4 @@
 - A durable shop item link names its chain, project, collection address and tier. Check the current collection before showing a tier or its public preview.
 - Revnet's confirmed receipt uses its double-chevron mark, left-aligned payment metadata and right-aligned actions. Center each minted item's borderless artwork at its natural size with its name directly underneath.
 - Item sharing shows Copy link, Post on X and More options. Keep all three available with desktop alternatives when native sharing is absent.
+- The payment share sheet previews the actual post first and reuses the confirmed receipt’s minted artwork and captions. A plain payment has a text-only preview. Keep the branded merchandise card for sharing a shop item.

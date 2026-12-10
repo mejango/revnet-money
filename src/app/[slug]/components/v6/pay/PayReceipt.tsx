@@ -143,8 +143,43 @@ export function PaidMark() {
   );
 }
 
+export function ReceiptItems({ items }: { items: PayReceiptView["items"] }) {
+  if (!items.length) return null;
+  const single = items.length === 1;
+  return (
+    <ul
+      aria-label="Minted items"
+      tabIndex={single ? undefined : 0}
+      className={single ? undefined : "max-h-56 space-y-2 overflow-y-auto overscroll-contain"}
+    >
+      {items.map((item) => (
+        <li key={item.tierId} className="min-w-0">
+          <figure className="flex flex-col items-center gap-2 text-center">
+            <ImageWithFallback
+              src={item.imageUri}
+              alt=""
+              loading={single ? "eager" : "lazy"}
+              className={
+                single
+                  ? "h-auto max-h-44 w-auto max-w-full object-contain"
+                  : "h-auto max-h-24 w-auto max-w-full object-contain"
+              }
+              fallback={
+                single ? null : <span className="text-xs text-zinc-500">#{item.tierId}</span>
+              }
+            />
+            <figcaption className="max-w-full wrap-anywhere text-sm font-medium">
+              {item.quantity > 1 ? `${item.quantity} × ` : ""}
+              {item.name}
+            </figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function PayReceipt({ view, txLink }: { view: PayReceiptView; txLink?: string }) {
-  const single = view.items.length === 1;
   return (
     <section aria-label="Payment receipt" className="min-w-0 text-left text-zinc-900">
       <h3 className="mt-2">
@@ -188,35 +223,9 @@ export function PayReceipt({ view, txLink }: { view: PayReceiptView; txLink?: st
       ) : null}
 
       {view.items.length > 0 ? (
-        <ul
-          aria-label="Minted items"
-          tabIndex={single ? undefined : 0}
-          className={single ? "mt-5" : "mt-5 max-h-56 space-y-2 overflow-y-auto overscroll-contain"}
-        >
-          {view.items.map((item) => (
-            <li key={item.tierId} className="min-w-0">
-              <figure className="flex flex-col items-center gap-2 text-center">
-                <ImageWithFallback
-                  src={item.imageUri}
-                  alt=""
-                  loading={single ? "eager" : "lazy"}
-                  className={
-                    single
-                      ? "h-auto max-h-44 w-auto max-w-full object-contain"
-                      : "h-auto max-h-24 w-auto max-w-full object-contain"
-                  }
-                  fallback={
-                    single ? null : <span className="text-xs text-zinc-500">#{item.tierId}</span>
-                  }
-                />
-                <figcaption className="max-w-full wrap-anywhere text-sm font-medium">
-                  {item.quantity > 1 ? `${item.quantity} × ` : ""}
-                  {item.name}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-5">
+          <ReceiptItems items={view.items} />
+        </div>
       ) : null}
 
       {view.tokens || view.credits ? (

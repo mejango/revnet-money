@@ -186,10 +186,13 @@ export function TierDetailModal({
             {sharing ? (
               <ShareSheet
                 heading="Share item"
-                title={name}
-                detail={`${formatShopAmount(effective, shop.pricing.decimals)} ${shop.pricing.symbol}${shop.collection.name ? ` • ${shop.collection.name}` : ""}`}
-                image={media?.image}
-                fallback={`#${tier.id}`}
+                content={{
+                  kind: "item",
+                  title: name,
+                  detail: `${formatShopAmount(effective, shop.pricing.decimals)} ${shop.pricing.symbol}${shop.collection.name ? ` • ${shop.collection.name}` : ""}`,
+                  image: media?.image,
+                  fallback: `#${tier.id}`,
+                }}
                 path={sharePath}
                 text={`${name}${shop.collection.name ? ` from ${shop.collection.name}` : ""}`}
                 onClose={() => setSharing(false)}

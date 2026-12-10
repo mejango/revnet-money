@@ -27,7 +27,7 @@ import { useAccount } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
 import { PayItemLines } from "./PayItemLines";
-import { PaidMark, PayReceipt, payReceiptView, paymentShareText } from "./PayReceipt";
+import { PaidMark, paymentShareText, PayReceipt, payReceiptView, ReceiptItems } from "./PayReceipt";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
 
 export { payContext };
@@ -229,8 +229,7 @@ export function V6PayConfirmDialog({
                     {sharing && prepared?.receipt ? (
                       <ShareSheet
                         heading="Share payment"
-                        title={receipt.project}
-                        detail={paymentShareText(receipt)}
+                        content={{ kind: "payment", items: <ReceiptItems items={receipt.items} /> }}
                         text={paymentShareText(receipt)}
                         path={
                           receipt.items.length === 1 && prepared.receipt.scope?.shopHook
@@ -242,9 +241,6 @@ export function V6PayConfirmDialog({
                               )
                             : `/${slugFor(chainId, prepared.receipt.projectId)}`
                         }
-                        image={receipt.items[0]?.imageUri}
-                        fallback={<PaidMark />}
-                        copyMessage
                         onClose={() => setSharing(false)}
                       />
                     ) : null}

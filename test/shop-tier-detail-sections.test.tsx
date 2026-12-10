@@ -145,6 +145,7 @@ describe("item detail sections", () => {
   it("offers the item link, an X post and more sharing options", () => {
     renderModal({});
     fireEvent.click(screen.getByRole("button", { name: "Share item" }));
+    expect(screen.getByAltText("Revnet")).toHaveAttribute("src", "/assets/img/revnet-hero.svg");
     expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Post on X" })).toBeVisible();
     expect(screen.getByRole("button", { name: "More options" })).toBeVisible();
