@@ -1,0 +1,115 @@
+"use client";
+
+import { ImageWithFallback } from "@/components/IpfsImage";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { farcasterComposeUrl } from "@/lib/farcaster-compose";
+import { useState } from "react";
+
+export function ShareSheet({
+  heading,
+  title,
+  detail,
+  image,
+  fallback,
+  path,
+  text,
+  copyMessage = false,
+  onClose,
+}: {
+  heading: string;
+  title: string;
+  detail: string;
+  image?: string;
+  fallback: string;
+  path: string;
+  text: string;
+  copyMessage?: boolean;
+  onClose: () => void;
+}) {
+  const url = new URL(path, window.location.origin);
+  const copyValue = copyMessage ? `${text}\n${url.href}` : url.href;
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+
+  const post = new URL("https://twitter.com/intent/tweet");
+  post.searchParams.set("text", text);
+  post.searchParams.set("url", url.href);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg gap-4">
+        <DialogTitle className="pr-6 text-xl">{heading}</DialogTitle>
+        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-center gap-5 border border-melon-200 bg-melon-25 p-5 text-melon-950 sm:gap-7 sm:p-7">
+          <div className="min-w-0">
+            <div className="flex aspect-square items-center justify-center overflow-hidden bg-melon-100 text-2xl font-medium">
+              <ImageWithFallback
+                alt=""
+                src={image}
+                fallback={fallback}
+                className="h-full w-full object-contain"
+              />
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img alt="Revnet" src="/assets/img/revnet-hero.svg" className="mt-4 h-4 max-w-full" />
+          </div>
+          <div className="min-w-0">
+            <p className="line-clamp-4 wrap-anywhere text-xl font-bold leading-tight sm:text-3xl">
+              {title}
+            </p>
+            <p className="mt-2 line-clamp-5 wrap-anywhere text-sm leading-snug text-melon-800">
+              {detail}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(copyValue);
+                setCopied(true);
+              } catch {
+                setManual(true);
+              }
+            }}
+          >
+            {copied ? "Copied" : copyMessage ? "Copy post" : "Copy link"}
+          </Button>
+          <Button asChild variant="outline">
+            <a href={post.href} target="_blank" rel="noopener noreferrer">
+              Post to X
+            </a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href={farcasterComposeUrl(text, url.href)} target="_blank" rel="noopener noreferrer">
+              Farcaster
+            </a>
+          </Button>
+          {typeof navigator.share === "function" ? (
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                try {
+                  await navigator.share({ text, url: url.href });
+                } catch (error) {
+                  if (!(error instanceof DOMException && error.name === "AbortError"))
+                    setManual(true);
+                }
+              }}
+            >
+              More…
+            </Button>
+          ) : null}
+        </div>
+        {manual ? (
+          <input
+            aria-label="Text to copy"
+            readOnly
+            value={copyValue}
+            onFocus={(event) => event.target.select()}
+            className="w-full border p-2 text-sm"
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

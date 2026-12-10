@@ -2531,3 +2531,25 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - The project renderer now uses the same Simplon Mono Light and Bold faces as the website. Using actual indexed records, the full names Banny Network, Revnet Network, Defifa Game Network and Juicebox Protocol V6 fit one visible line at 74px, 73px, 55px and 52px respectively. Longer names wrap at a readable minimum size. All four illustrations and taglines were rendered from real project metadata.
 - [x] Use the same site's Simplon Mono Regular at 500 for the project tagline only; verify it reads at feed size on all four actual project cards.
 - The final gallery renders use Simplon Mono Regular (500) for the tagline, Bold (700) for names and values, and Light (400) for metric captions. All four verified names still fit on one line.
+
+## Shop item links and payment sharing
+
+## Plan refinement
+
+- **Objective:** Give each shop item a chain, project, collection and tier-bound address, a branded share preview and public unfurl. Preserve Revnet’s existing payment artwork and offer to share a settled payment and its confirmed mints.
+- **System fit:** The inventory reads the selected tier from the project shop URL. The modal and public preview use the tier and project identity. The existing payment monitor and execution-scoped receipt determine which facts can be shared.
+- **Reuse and simplicity:** Reuse the numeric project slug, tier media, dialog and theme, project OG rendering and activity share destinations. Keep cart state and transaction review with their original owners.
+- **Evidence and unknowns:** Revnet currently shows text while pending and a checkmark after confirmation. The user scoped the archived orange to Juicebox Money. The receipt already distinguishes settled sends, matched executions and proven item mints.
+- **Verification:** Test direct links, malformed or replaced collections and unavailable items, artwork and share actions, pending and settled phases, and receipt-only purchase copy. Render the actual item sheet in a browser and run focused unit, types and bundle checks.
+- **Resource budget:** Use a fresh worktree at 356fd49a, reuse dependencies with the same lockfile, and split the independent public metadata route from the inventory and receipt changes. Replan on incompatible routing or unavailable tier metadata.
+
+- [x] Wire inventory links and share sheet.
+- [x] Render item-specific social metadata and image.
+- [x] Add confirmed payment sharing.
+- [x] Verify checks and capture the preview.
+
+### Review
+
+In Chromium, the inventory opened Work Station at its bound Base project 4 / tier 5 URL, reopened the detail after reload, copied the same link and returned to the inventory via Escape and Back. The sheet fits at 390px. The share sheet and public social image previews are in the workspace's tasks/shop-sharing-preview directory. The receipt uses proven mint names and quantities and links to the individual item when one tier minted.
+
+The production build passed. Reusing the existing shared-chunk rule for shop inventory and media brought all client JavaScript to 2026.2 KiB gzip and route-referenced JavaScript to 935.5 KiB, within every existing budget. Typechecking, changed-file lint, format ratchet, dead-code, source, wallet-write and standalone checks passed. The full unit run passed 3387 cases in the sandbox. All 19 cases requiring a public schema or local socket passed in focused retries, covering all 3406 cases. This worktree has no deployment or external post.

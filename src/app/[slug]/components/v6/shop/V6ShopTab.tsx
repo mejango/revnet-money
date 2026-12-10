@@ -129,6 +129,16 @@ function ShopTabInner({ projects }: { projects: ProjectItem[] }) {
             projectId={projectId}
             projects={projects}
             mediaById={mediaById}
+            selectedItem={
+              subtab === "inventory" && searchParams.has("item")
+                ? searchParams.getAll("item").length === 1
+                  ? searchParams.get("item")
+                  : ""
+                : null
+            }
+            selectedHook={
+              searchParams.getAll("hook").length === 1 ? searchParams.get("hook") : null
+            }
           />
         </div>
       ) : null}

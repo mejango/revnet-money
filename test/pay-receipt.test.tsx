@@ -327,6 +327,19 @@ describe("the confirm dialog once the payment is confirmed", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("shares the executed amount and minted items, linking a single tier directly", () => {
+    mocks.outcomes.mockReturnValue({ ...OUTCOME, mints: [{ tierId: 1n, quantity: 2 }] });
+    dialog();
+    fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
+    const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    const post = new URL(
+      within(sheet).getByRole("link", { name: "Post to X" }).getAttribute("href")!,
+    );
+    expect(post.searchParams.get("text")).toBe("I paid 0.98 ETH to Bananapus. I bought 2 × Hat.");
+    expect(new URL(post.searchParams.get("url")!).pathname).toBe("/eth:7/shop");
+    expect(new URL(post.searchParams.get("url")!).search).toBe(`?item=1&hook=${HOOK}`);
+  });
+
   it("links no transaction when only a Safe proposal's hash was ever known", () => {
     dialog({ txHash: undefined, confirmed: { receipt: null, matches: true } });
     const confirmed = screen.getByRole("dialog", { name: "Payment confirmed" });
@@ -343,6 +356,7 @@ describe("the confirm dialog once the payment is confirmed", () => {
     within(confirmed).getByText("Your payment went through.");
     expect(within(confirmed).queryByText("Bananapus")).toBeNull();
     expect(within(confirmed).queryByText("Tokens received")).toBeNull();
+    expect(within(confirmed).queryByRole("button", { name: "Share payment" })).toBeNull();
   });
 
   it("keeps add to balance's confirmation as it was", () => {

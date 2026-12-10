@@ -13,10 +13,14 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   project: vi.fn(),
+  readContract: vi.fn(),
   group: vi.fn(),
   participants: vi.fn(),
   drawn: [] as unknown[],
   fonts: new Map<number, Buffer>(),
+}));
+vi.mock("@/lib/wagmiTransports", () => ({
+  getViemPublicClient: () => ({ readContract: mocks.readContract }),
 }));
 vi.mock("@/app/[slug]/getProject", () => ({ getPreviewProject: mocks.project }));
 vi.mock("@/app/[slug]/getSuckerGroup", () => ({ getPreviewSuckerGroup: mocks.group }));
@@ -90,10 +94,15 @@ function drawn(node: unknown, into = { texts: [] as string[], images: [] as stri
 }
 
 /** Requests a card from a host the app does not own, and checks a real one came back. */
-async function card() {
-  const response = await GET(new NextRequest("https://attacker.example/api/project-og/1/45"), {
-    params: Promise.resolve({ chainId: "1", projectId: "45" }),
-  });
+async function card(tierId?: number) {
+  const response = await GET(
+    new NextRequest(
+      `https://attacker.example/api/project-og/1/45${tierId ? `?item=${tierId}&hook=0x0000000000000000000000000000000000000011` : ""}`,
+    ),
+    {
+      params: Promise.resolve({ chainId: "1", projectId: "45" }),
+    },
+  );
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/png");
   const bytes = Buffer.from(await response.arrayBuffer());
@@ -191,6 +200,54 @@ describe("homepage poster", () => {
     expect(bytes.byteLength).toBeLessThan(1_000_000);
     // Links shared before the redraw still name this file.
     expect(existsSync("public/assets/img/revnet-social.png")).toBe(true);
+  });
+});
+
+describe("shop item card", () => {
+  it("renders the requested tier in the project frame, including an inert SVG fill palette", async () => {
+    const palette =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><style>.tone{fill:#97a42b}</style><path class="tone" d="M0 0h8v8H0z"/></svg>';
+    const read = vi
+      .fn()
+      .mockResolvedValue(new Response(palette, { headers: { "content-type": "image/svg+xml" } }));
+    vi.stubGlobal("fetch", read);
+    mocks.project.mockResolvedValue(project({ name: "Banny Network" }));
+    mocks.readContract.mockImplementation(async ({ functionName, args }) => {
+      if (functionName === "tiered721HookOf" || functionName === "STORE")
+        return "0x0000000000000000000000000000000000000011";
+      expect(functionName).toBe("tiersOf");
+      expect(args.slice(1)).toEqual([[], true, 5n, 1n]);
+      return [
+        {
+          id: 5,
+          initialSupply: 12,
+          resolvedUri:
+            "data:application/json," +
+            encodeURIComponent(JSON.stringify({ name: "Work Station", image: `ipfs://${CID}` })),
+          encodedIpfsUri: "0x",
+        },
+      ];
+    });
+    const stale = await GET(
+      new NextRequest(
+        "https://revnet.example/api/project-og/1/45?item=5&hook=0x0000000000000000000000000000000000000012",
+      ),
+      {
+        params: Promise.resolve({ chainId: "1", projectId: "45" }),
+      },
+    );
+    expect(stale.status).toBe(404);
+    expect(read).not.toHaveBeenCalled();
+    const { texts, images } = await card(5);
+    expect(texts).toEqual(["Work Station", "Banny Network"]);
+    expect(images[0]).toMatch(/^data:image\/png;base64,/u);
+    expect(fetched()).toEqual([`https://juicebox.center/ipfs/${CID}`]);
+    // A different stylesheet must still go through the existing placeholder path.
+    read.mockResolvedValueOnce(
+      new Response(palette.replace("#97a42b", "url(https://example.org/paint)")),
+    );
+    expect((await card(5)).images[0]).toMatch(/^data:image\/svg\+xml;base64,/u);
+    expect(fetched()).toEqual(Array(2).fill(`https://juicebox.center/ipfs/${CID}`));
   });
 });
 

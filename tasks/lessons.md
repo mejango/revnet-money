@@ -127,3 +127,8 @@
 - Verify the font face actually used by visible project content against the live site’s computed family and weight. Rendering the same brand’s proportional face can still change line wrapping and the feel of the card.
 - For monospaced card titles, use the fixed glyph width and the available column width to fit real names, then exercise long unbroken and multiword names at feed size.
 - Check branded font weights at the intended preview size. For the project tagline, use the site’s Regular face at 500 so its strokes survive downsampling.
+
+## Shop and payment sharing
+
+- The legacy orange yo-yo belongs to Juicebox Money. Retain Revnet’s established payment artwork when adding its receipt share prompt.
+- A durable shop item link names its chain, project, collection address and tier. Check the current collection before showing a tier or its public preview.

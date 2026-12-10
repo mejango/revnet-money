@@ -15,9 +15,14 @@ const mocks = vi.hoisted(() => ({
   overviewTab: vi.fn(() => null),
   ownersTab: vi.fn(() => null),
   resolveRoute: vi.fn(),
+  previewItem: vi.fn(),
   shopTab: vi.fn(() => null),
 }));
 
+vi.mock("@/lib/server/shop-item-preview", () => ({ getShopItemPreview: mocks.previewItem }));
+vi.mock("@/app/[slug]/getProject", () => ({
+  getProject: () => Promise.resolve({ name: "Editions" }),
+}));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("@/app/[slug]/resolveProjectRoute.server", () => ({
   resolveProjectRoute: mocks.resolveRoute,
@@ -46,7 +51,7 @@ import ExtrasPage from "@/app/[slug]/extras/page";
 import OperatorPage from "@/app/[slug]/operator/page";
 import OwnersPage from "@/app/[slug]/owners/page";
 import OverviewPage from "@/app/[slug]/page";
-import ShopPage from "@/app/[slug]/shop/page";
+import ShopPage, { generateMetadata as shopMetadata } from "@/app/[slug]/shop/page";
 
 const route = { chainId: 1, projectId: 1n } as const;
 const project = {
@@ -76,6 +81,36 @@ describe("verified handle pages without an indexed sucker group", () => {
     mocks.getOperator.mockReset().mockResolvedValue(null);
     mocks.getRulesets.mockReset().mockResolvedValue([]);
     mocks.notFound.mockClear();
+  });
+
+  it("sets the item's own canonical URL and social image after resolving its project", async () => {
+    const params = Promise.resolve({ slug: "%40fixture-revnet" });
+    mocks.previewItem.mockResolvedValueOnce({ name: "Work Station", description: "Limited print" });
+    const meta = await shopMetadata({
+      params,
+      searchParams: Promise.resolve({
+        item: "5",
+        hook: "0x0000000000000000000000000000000000000011",
+      }),
+    });
+    expect(meta.alternates?.canonical).toBe(
+      "/eth:1/shop?item=5&hook=0x0000000000000000000000000000000000000011",
+    );
+    expect(meta.openGraph).toMatchObject({
+      title: "Work Station | Editions",
+      url: "/eth:1/shop?item=5&hook=0x0000000000000000000000000000000000000011",
+      images: [
+        { url: "/api/project-og/1/1?item=5&hook=0x0000000000000000000000000000000000000011" },
+      ],
+    });
+    expect(meta.twitter).toMatchObject({
+      card: "summary_large_image",
+      images: meta.openGraph?.images,
+    });
+    expect(
+      await shopMetadata({ params, searchParams: Promise.resolve({ item: ["1", "5"] }) }),
+    ).toEqual({});
+    expect(mocks.previewItem).toHaveBeenCalledTimes(1);
   });
 
   it("renders every nested tab from the single verified project instead of false-404ing", async () => {

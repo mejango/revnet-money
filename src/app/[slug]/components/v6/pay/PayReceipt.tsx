@@ -112,6 +112,17 @@ export function payReceiptView(
   };
 }
 
+export function paymentShareText(view: PayReceiptView): string {
+  const payment =
+    view.amount?.label === "Paid"
+      ? `I paid ${view.amount.value} to ${view.project}.`
+      : `I supported ${view.project}.`;
+  const items = view.items.map((item) =>
+    item.quantity > 1 ? `${item.quantity} × ${item.name}` : item.name,
+  );
+  return items.length ? `${payment} I bought ${items.join(", ")}.` : payment;
+}
+
 /** The teal mark beside a confirmed payment's title. */
 export function PaidMark() {
   return (

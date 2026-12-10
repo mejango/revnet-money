@@ -1,6 +1,7 @@
 "use client";
 
 import { AllowedDecreaseField } from "@/components/AllowedDecreaseField";
+import { ShareSheet } from "@/components/ShareSheet";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,19 +13,21 @@ import {
 import { useAwaitingReview } from "@/components/ui/reviewOpen";
 import { SummaryRow } from "@/components/ui/TxProgress";
 import { TxSteps } from "@/components/ui/TxSteps";
+import { shopItemPath } from "@/lib/shop-item-link";
+import { slugFor } from "@/lib/slug";
 import { etherscanLink } from "@/lib/utils";
 import { V6PayMode, V6PayTokenOption } from "@/lib/v6/pay";
 import { JBChainId } from "@bananapus/nana-sdk-core";
 import { useStartOnce } from "@bananapus/nana-sdk-core/review/react";
 import type { Permit2SignatureAuthorization } from "@bananapus/nana-sdk-core/v6";
 import { PAY_MAX_SLIPPAGE_BPS, PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Abi, Address, Hex } from "viem";
 import { useAccount } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
 import { PayItemLines } from "./PayItemLines";
-import { PaidMark, PayReceipt, payReceiptView } from "./PayReceipt";
+import { PaidMark, PayReceipt, payReceiptView, paymentShareText } from "./PayReceipt";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
 
 export { payContext };
@@ -151,6 +154,7 @@ export function V6PayConfirmDialog({
   /** The sent payment is only followed until its hold settles: the confirm can close. */
   following?: boolean;
 }) {
+  const [sharing, setSharing] = useState(false);
   const busy =
     phase === "authorizing" ||
     phase === "approving-token" ||
@@ -219,6 +223,31 @@ export function V6PayConfirmDialog({
                     >
                       Done
                     </Button>
+                    <Button variant="outline" onClick={() => setSharing(true)}>
+                      Share payment
+                    </Button>
+                    {sharing && prepared?.receipt ? (
+                      <ShareSheet
+                        heading="Share payment"
+                        title={receipt.project}
+                        detail={paymentShareText(receipt)}
+                        text={paymentShareText(receipt)}
+                        path={
+                          receipt.items.length === 1 && prepared.receipt.scope?.shopHook
+                            ? shopItemPath(
+                                chainId,
+                                prepared.receipt.projectId,
+                                Number(receipt.items[0].tierId),
+                                prepared.receipt.scope.shopHook,
+                              )
+                            : `/${slugFor(chainId, prepared.receipt.projectId)}`
+                        }
+                        image={receipt.items[0]?.imageUri}
+                        fallback="✓"
+                        copyMessage
+                        onClose={() => setSharing(false)}
+                      />
+                    ) : null}
                     {txLink ? (
                       <a
                         href={txLink}

@@ -14,11 +14,15 @@ import { decodeSafeDataImage, safeDataImageUrl } from "@/lib/safe-data-image";
 import { cachedOgCard, ogCardCacheKey } from "@/lib/server/ogCardCache";
 import { getProjectCardMetrics } from "@/lib/server/project-card-metrics";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
+import { getShopItemPreview } from "@/lib/server/shop-item-preview";
+import { parseShopItemHook, parseShopItemId } from "@/lib/shop-item-link";
+import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
+import type { Address } from "viem";
 
 // One libvips thread and no operation cache: this route runs per request.
 sharp.concurrency(1);
@@ -98,7 +102,14 @@ async function artPng(bytes: Uint8Array): Promise<string | null> {
   const svg = /<svg/iu.test(new TextDecoder("latin1").decode(bytes.subarray(0, 1024)));
   if (svg) {
     if (bytes.length > 256_000) return null;
-    const inline = `data:image/svg+xml,${encodeURIComponent(new TextDecoder().decode(bytes))}`;
+    // The Banny collection uses class-based fill palettes. For the safety check,
+    // omit only stylesheets whose entire grammar is class selectors and literal hex colors.
+    const markup = new TextDecoder()
+      .decode(bytes)
+      .replace(/<style>([^<]*)<\/style>/gu, (tag, css: string) =>
+        /^(?:\.[\w-]+\{fill:#[0-9a-f]{3,8}\})+$/iu.test(css) ? "" : tag,
+      );
+    const inline = `data:image/svg+xml,${encodeURIComponent(markup)}`;
     if (!safeDataImageUrl(inline)) return null;
   }
   const image = sharp(bytes, { animated: false, limitInputPixels: ART_MAX_PIXELS });
@@ -123,6 +134,7 @@ async function projectArt(
   chainId: number,
   projectId: number,
   logoUri: string | null,
+  useProjectFallback = true,
 ): Promise<string | null> {
   try {
     const inline = decodeSafeDataImage(logoUri);
@@ -132,7 +144,9 @@ async function projectArt(
   }
   const site = process.env.NEXT_PUBLIC_SITE_URL;
   const projectImageUrl =
-    site && URL.parse(`/api/project-image/${chainId}/${projectId}`, site)?.href;
+    useProjectFallback &&
+    site &&
+    URL.parse(`/api/project-image/${chainId}/${projectId}`, site)?.href;
   for (const url of [ipfsUriToAppUrl(logoUri), projectImageUrl]) {
     if (!url) continue;
     try {
@@ -185,8 +199,15 @@ export async function GET(request: NextRequest, context: Context) {
     return new Response(null, { status: 400 });
   }
 
+  const itemParams = request.nextUrl.searchParams.getAll("item");
+  const item = parseShopItemId(itemParams.length === 1 ? itemParams[0] : null);
+  const hookParams = request.nextUrl.searchParams.getAll("hook");
+  const hook = parseShopItemHook(hookParams.length === 1 ? hookParams[0] : null);
+  if ((itemParams.length || hookParams.length) && (item === null || !hook))
+    return new Response(null, { status: 400 });
+
   const response = await gate(async () => {
-    const card = await render(chainId, projectId);
+    const card = await render(chainId, projectId, item, hook);
     // ImageResponse draws while its body streams, so the body is read here to
     // keep the render inside the gate.
     return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
@@ -194,7 +215,31 @@ export async function GET(request: NextRequest, context: Context) {
   return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
 }
 
-async function render(chainId: number, projectId: number): Promise<Response> {
+async function render(
+  chainId: number,
+  projectId: number,
+  tierId: number | null,
+  hook: Address | null,
+): Promise<Response> {
+  if (tierId !== null && hook) {
+    const [item, project] = await Promise.all([
+      getShopItemPreview(chainId as JBChainId, BigInt(projectId), tierId, hook).catch(
+        () => undefined,
+      ),
+      getPreviewProject(projectId, chainId),
+    ]);
+    if (item === undefined) return turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+    if (!item) return new Response(null, { status: 404 });
+    const art = await projectArt(chainId, projectId, item.image, false);
+    return drawCard(
+      chainId,
+      projectId,
+      item.name,
+      project?.name?.slice(0, 160) || `Project #${projectId}`,
+      art,
+      [],
+    );
+  }
   const project = await getPreviewProject(projectId, chainId);
   if (!project) return new Response(null, { status: 404 });
 
@@ -218,6 +263,17 @@ async function render(chainId: number, projectId: number): Promise<Response> {
     { label: "Owners", value: owners },
   ].filter((metric) => metric.value != null);
 
+  return drawCard(chainId, projectId, name, tagline, art, metrics);
+}
+
+function drawCard(
+  chainId: number,
+  projectId: number,
+  name: string,
+  tagline: string | null,
+  art: string | null,
+  metrics: { label: string; value: string | null }[],
+) {
   // Simplon Mono advances about 0.61em per character. Fit a single line until
   // 48px, then wrap the name instead of shrinking its letters further.
   const titleWidth = CARD_WIDTH - 2 * MARGIN - ART - COLUMN_GAP;
@@ -228,7 +284,7 @@ async function render(chainId: number, projectId: number): Promise<Response> {
   const renderKey = ogCardCacheKey(
     chainId,
     projectId,
-    JSON.stringify([name, tagline, art ?? "", volume ?? "", owners ?? ""]),
+    JSON.stringify([name, tagline, art, metrics]),
   );
 
   // The artwork and wordmark hang from a fixed top, so optional text never moves

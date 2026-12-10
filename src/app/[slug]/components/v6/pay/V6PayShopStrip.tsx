@@ -1,6 +1,7 @@
 "use client";
 
 import { useJBChainId } from "@/lib/nana/project";
+import { shopItemPath } from "@/lib/shop-item-link";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
 import { formatPayAmount } from "@/lib/v6/pay";
 import { JBChainId } from "@bananapus/nana-sdk-core";
@@ -95,6 +96,7 @@ export function V6PayShopStrip({
           const price = effectiveTierPrice(tier.price, tier.discountPercent);
           const media = mediaById?.[tier.id];
           const name = media?.name ?? `Item #${tier.id}`;
+          const itemHref = shopItemPath(chainId, projectId, tier.id, shop.hook);
           return (
             <div
               key={tier.id}
@@ -120,6 +122,17 @@ export function V6PayShopStrip({
                   title={soldOut ? `${name} is sold out` : `Add ${name} to cart`}
                 />
               </div>
+              <Link
+                href={itemHref}
+                prefetch={false}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  navigate(() => router.push(itemHref, { scroll: false }), itemHref);
+                }}
+                className="block truncate px-2 py-1 text-xs font-medium underline-offset-2 hover:underline"
+              >
+                {name}
+              </Link>
               {soldOut ? (
                 <p className="px-2 pb-2 text-[10px] text-zinc-500">Sold out</p>
               ) : qty === 0 ? (

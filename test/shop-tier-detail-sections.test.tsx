@@ -86,6 +86,7 @@ function renderModal(
                 tokenSymbol: "ETH",
               },
             ]}
+            sharePath={`/eth:1/shop?item=7&hook=${shop.hook}`}
             tier={shown}
             media={undefined}
             onClose={() => {}}
