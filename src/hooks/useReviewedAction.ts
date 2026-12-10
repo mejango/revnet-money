@@ -220,6 +220,7 @@ export function useReviewedAction() {
             result.failure,
             held.handle,
             client as unknown as WriteHoldClient,
+            (safe && action.batch ? action.calls.at(-1) : held.call)?.functionName === "pay",
           );
         } catch (cause) {
           return {

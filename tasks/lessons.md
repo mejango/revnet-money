@@ -141,3 +141,4 @@
 - When an earned shop credit and eligible items appear together, describe the choice once above those items. Use the requested introduction “<amount> <symbol> in shop credits you could put toward these:” for any item count.
 - Classify PNG artwork by its file signature before sniffing incidental markup in its metadata. Verify the decoded file format and limits, and check the rendered image pixels.
 - A payment priced solely by issuance should quote the full beneficiary amount and require it in calldata. Reserve slippage wording and retries for payments where an actual buyback affects the return.
+- A payer can intentionally make an identical purchase. After a verified payment receipt, offer “Start a new payment” and run the normal review again. Use the actual held step so an approval alone never claims that a payment settled.
