@@ -679,3 +679,11 @@ input[type="range"]::-moz-range-thumb {
     animation: none;
   }
 }
+
+/* Follow transparent pixels as well as opaque artwork's edge. The item row leaves
+   clearance for the contour outside the natural image rectangle. */
+.receipt-item-art {
+  --item-outline: rgb(42 66 49 / 55%);
+  filter: drop-shadow(1px 0 0 var(--item-outline)) drop-shadow(-1px 0 0 var(--item-outline))
+    drop-shadow(0 1px 0 var(--item-outline)) drop-shadow(0 -1px 0 var(--item-outline));
+}

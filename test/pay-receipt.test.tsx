@@ -287,7 +287,7 @@ describe("the confirm dialog once the payment is confirmed", () => {
     return onDone;
   };
 
-  it("renders the receipt with a scrollable item list, Done and the execution's explorer link", () => {
+  it("renders the receipt with a horizontal item strip, Done and the execution's explorer link", () => {
     mocks.outcomes.mockReturnValue({
       ...OUTCOME,
       mints: Array.from({ length: 12 }, (_, index) => ({
@@ -311,8 +311,9 @@ describe("the confirm dialog once the payment is confirmed", () => {
 
     const items = within(confirmed).getByRole("list", { name: "Minted items" });
     expect(within(items).getAllByRole("listitem")).toHaveLength(12);
-    // Many items scroll inside the receipt, from the keyboard too.
-    expect(items).toHaveClass("overflow-y-auto", "max-h-56");
+    // Every purchased item is in a single keyboard-scrollable row.
+    expect(items).toHaveClass("flex-nowrap", "overflow-x-auto");
+    expect(items.querySelector("img")).toHaveClass("receipt-item-art");
     expect(items).toHaveAttribute("tabindex", "0");
     expect(within(items).getAllByRole("listitem")[0]).toHaveTextContent("2 × Hat");
     // Artwork only where the frozen cart had it; the rest show their tier number.

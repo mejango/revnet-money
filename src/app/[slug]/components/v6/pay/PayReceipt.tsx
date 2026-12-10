@@ -150,10 +150,14 @@ export function ReceiptItems({ items }: { items: PayReceiptView["items"] }) {
     <ul
       aria-label="Minted items"
       tabIndex={single ? undefined : 0}
-      className={single ? undefined : "max-h-56 space-y-2 overflow-y-auto overscroll-contain"}
+      className={
+        single
+          ? "p-1"
+          : "flex min-w-0 max-w-full flex-nowrap justify-center-safe gap-3 overflow-x-auto overscroll-x-contain p-1"
+      }
     >
       {items.map((item) => (
-        <li key={item.tierId} className="min-w-0">
+        <li key={item.tierId} className={single ? "min-w-0" : "w-28 shrink-0"}>
           <figure className="flex flex-col items-center gap-2 text-center">
             <ImageWithFallback
               src={item.imageUri}
@@ -161,8 +165,8 @@ export function ReceiptItems({ items }: { items: PayReceiptView["items"] }) {
               loading={single ? "eager" : "lazy"}
               className={
                 single
-                  ? "h-auto max-h-44 w-auto max-w-full object-contain"
-                  : "h-auto max-h-24 w-auto max-w-full object-contain"
+                  ? "receipt-item-art h-auto max-h-44 w-auto max-w-full object-contain"
+                  : "receipt-item-art h-auto max-h-24 w-auto max-w-full object-contain"
               }
               fallback={
                 single ? null : <span className="text-xs text-zinc-500">#{item.tierId}</span>

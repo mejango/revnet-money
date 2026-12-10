@@ -2588,3 +2588,19 @@ Fifty focused tests passed, including amount provenance, item labels, recipient 
 ### Review
 
 The share sheet displays the exact string given to copy and social destinations, with the receipt’s minted-item component directly below it. Payments proving no items have no artwork slot. Merchandise links retain their original artwork, price and wordmark. Fifty receipt, evidence and item-sheet tests passed. Browser geometry checks with the built CSS verified the message, centered 176px borderless artwork, caption and rightmost button at both 320px and 1000px. The production build, typecheck, changed-file lint, formatting and bundle budgets passed (2026.1 KiB aggregate, 935.2 KiB route-referenced).
+
+## Purchased artwork strip
+
+## Plan refinement
+
+- **Objective:** In both Revnet’s receipt and payment share, show every purchased tier in one horizontally scrollable row, retaining centered captions and indicating the alpha silhouette of the actual artwork.
+- **System fit:** ReceiptItems owns both product views and receives the confirmed mint rows. The private gallery mirrors them with its shared sample. Buttons, payment evidence and social text use their existing owners.
+- **Reuse and simplicity:** Keep one list for every item. Native horizontal overflow supplies touch and keyboard scrolling. Apply a crisp one-pixel drop-shadow to each image and leave clearance around it.
+- **Evidence and unknowns:** The prior scrollable list was vertical. The six-item sample includes opaque backgrounds and transparent garments and accessories.
+- **Verification:** Check that all six captions share a row, ArrowRight reaches the last purchase in each view, filters follow transparent and opaque artwork without cropping and one item remains centered. Run the receipt suites, browser checks, production build and bundle gate.
+- **Resource budget:** Limit the change to the shared purchased-item renderer, its styles and tests, and the corresponding gallery styles. Reuse the approved six real items for testing.
+- [x] Implement and verify the receipt and purchase-share strip.
+
+### Review
+
+The shared receipt renderer and preview show every purchased tier in one row. Chromium tested the receipt and payment share in production markup and the gallery at 320px and 1000px. A single artwork stayed centered. ArrowRight reached the sixth purchase with four pixels of outline clearance. A pixel comparison of the transparent Astronaut Suit showed changes along its silhouette and none at the image corners. The narrow production confirmation header now allows its row to shrink within the dialog. Fifty focused tests, changed-file lint, formatting, source checks, the production build and bundle budgets passed. All client JavaScript measured 2026.2 KiB gzip and route-referenced JavaScript measured 935.2 KiB.

@@ -198,7 +198,7 @@ export function V6PayConfirmDialog({
       }}
     >
       <DialogContent className="max-w-lg" showCloseButton={!receipt}>
-        <DialogHeader className="text-left">
+        <DialogHeader className="min-w-0 text-left">
           <DialogTitle className={receipt ? "flex items-center gap-2" : undefined}>
             {receipt ? <PaidMark /> : null}
             {phase === "success"
