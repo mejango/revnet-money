@@ -199,10 +199,11 @@ export async function answerHeldRefusal(
   error: unknown,
   handle: WriteHoldHandle,
   client: WriteHoldClient,
+  payment = false,
 ): Promise<true> {
   if (error instanceof Error && error.message === HELD_AWAY_SUCCESS_LINE) {
     const success = handle.unacknowledgedSuccess();
-    if (!success || !(await confirmSendAgain())) throw error;
+    if (!success || !(await confirmSendAgain(payment))) throw error;
     await handle.acknowledge(success);
     return true;
   }

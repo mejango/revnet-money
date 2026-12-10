@@ -2687,6 +2687,17 @@ The 0.01 ETH fixture decodes both unsigned payments and checks the terminal mini
 
 All 3,423 tests passed against the SDK release candidate across the full suite and the three network-dependent suites rerun with their required connectivity. Typecheck, lint, formatting, wallet checks, dead-code checks and the production-shaped build passed. The client bundle measured 2,027.4 KiB gzip under its existing 2,028 KiB budget.
 
+## Plan refinement
+
+- **Objective:** Let a payer explicitly start another reviewed Revnet payment after the previous payment was confirmed, including an identical purchase.
+- **System fit:** Revnet already asks a flow choice on a verified success, acknowledges its exact hash and returns to the normal reviewed send. Select payment copy for a checkout payment step and retain recovery for outstanding writes and Safe proposals.
+- **Reuse and simplicity:** Keep the hold, dialog provider, guarded review loop and existing payment calldata preparation. Scope the wording to the payment step.
+- **Evidence and unknowns:** The current flow uses “Already done” and “Send it again” for every write. A token approval is a distinct step. Test that choice and acknowledgement independently of pending writes.
+- **Verification:** Exercise acceptance, cancellation, separate reviews and exact hash acknowledgement. Run the wallet and formatting checks, merge with the transaction-progress release and verify the deployed client.
+- **Resource budget:** Reuse the existing hold regression, shared dependencies and CI. No wallet transactions.
+
+- [ ] Verify and release the explicit repeat-payment choice.
+
 ## Responsive transaction and Relayr progress
 
 ## Plan refinement
