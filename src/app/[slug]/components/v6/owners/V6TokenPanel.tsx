@@ -21,6 +21,7 @@ import { ErrorNote } from "@/components/ui/TxError";
 import { TxProgress } from "@/components/ui/TxProgress";
 import { useToast } from "@/components/ui/use-toast";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useRelayrWriteProgress } from "@/hooks/useRelayrWriteProgress";
 import {
   isSafeProposalPendingError,
   requireDone,
@@ -45,7 +46,7 @@ import type { ChainPayment, JBChainId, RelayrPostBundleResponse } from "@/lib/na
 import { PERSIST } from "@/lib/query-persist";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { useSafeConnection } from "@/lib/safe-connector";
-import { preselectedRelayrPayment, relayrPaymentOptions } from "@/lib/transaction-review";
+import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatEthAddress, formatHexEther, formatWalletError } from "@/lib/utils";
 import { wagmiConfig } from "@/lib/wagmiConfig";
 import {
@@ -297,6 +298,7 @@ function TokenEditDialog({
   const gate = useGroupWriteGate(states);
   const { address, chainId: connectedChainId } = useAccount();
   const { run } = useReviewedAction();
+  const progress = useRelayrWriteProgress();
   const { getRelayrTxQuote, reset: resetRelayr } = useGetRelayrTxQuote();
   const { sendRelayrTx } = useSendRelayrTx();
   const { toast } = useToast();
@@ -315,6 +317,7 @@ function TokenEditDialog({
   const resetQuote = () => {
     setQuote(null);
     setSelectedPayment(null);
+    progress.reset();
     resetRelayr();
   };
 
@@ -471,11 +474,14 @@ function TokenEditDialog({
           };
         }),
       );
-      const relayrQuote = await getRelayrTxQuote(transactions);
+      const relayrQuote = await getRelayrTxQuote(transactions, {
+        onSigning: progress.onSigning,
+        onMessage: progress.onMessage,
+      });
       if (!relayrQuote) throw new Error("No payment options are available.");
       setQuote(relayrQuote);
-      // Signing may switch the wallet; prefer the chain captured before this submission.
-      setSelectedPayment(preselectedRelayrPayment(relayrQuote.payment_info, connectedChainId));
+      setSelectedPayment(null);
+      progress.onMessage("Choose a funding chain.");
       return true;
     } catch (cause) {
       if (reviewClosed(cause)) {
@@ -499,17 +505,22 @@ function TokenEditDialog({
     setBusy(true);
     setError(null);
     try {
-      gate.assertVerified(states);
-      const hash = await sendRelayrTx(selectedPayment);
-      if (submittedViaSafe(hash)) {
-        toast({
-          title: "Safe payment proposal submitted",
-          description:
-            "The bundle is not paid yet. Complete the payment proposal in Safe; do not submit another payment.",
+      if (progress.fundingBundle !== quote.bundle_uuid) {
+        gate.assertVerified(states);
+        const hash = await sendRelayrTx(selectedPayment, {
+          onMessage: progress.onMessage,
+          onSubmitted: () => progress.setFundingBundle(quote.bundle_uuid),
         });
-        return true;
+        if (submittedViaSafe(hash)) {
+          const message = "Payment proposed to Safe. Approve and execute it there.";
+          setProposed(message);
+          toast({ title: "Safe payment proposal submitted", description: message });
+          return false;
+        }
+        progress.setFundingBundle(quote.bundle_uuid);
       }
-      await waitForRelayrBundle(quote.bundle_uuid);
+      progress.onMessage("Checking destination transactions…");
+      await waitForRelayrBundle(quote.bundle_uuid, undefined, progress.onResults);
       finish(`Confirmed the ${deployed ? "update" : "deployment"} on ${states.length} chains.`);
       return true;
     } catch (cause) {
@@ -560,18 +571,13 @@ function TokenEditDialog({
       : []),
   ];
   const confirmSteps = relayed
-    ? [
-        {
-          title: "Sign the authorizations",
-          detail: `Sign one authorization for each of the ${states.length} chains.`,
-        },
-        {
-          title: selectedPayment
-            ? `Pay ${formatHexEther(selectedPayment.amount)} ETH to relay`
-            : "Pay the relay fee",
-          detail: "The transaction is then submitted on each chain.",
-        },
-      ]
+    ? progress.steps(
+        states.map((state) => state.chainId),
+        selectedPayment
+          ? `Pay ${formatHexEther(selectedPayment.amount)} ETH on ${chainDisplayName(selectedPayment.chain)}`
+          : "Pay the relay fee",
+        !!quote,
+      )
     : states.map((state) => ({
         title: state.token ? "Update the name and symbol" : "Deploy the ERC-20",
         detail: chainDisplayName(state.chainId),
@@ -605,7 +611,9 @@ function TokenEditDialog({
             setProposed(null);
           }}
           title={deployed ? "Confirm token update" : "Confirm token deployment"}
-          preparing={relayed && confirming === "submit"}
+          stepsIntro={
+            relayed ? "Sign the authorizations, then choose a chain to fund the relay." : undefined
+          }
           steps={confirmSteps}
           activeIndex={confirming === "pay" ? 1 : relayed && busy ? 0 : directWriteIndex}
           start={confirming === "submit" && !relayed ? () => void confirm() : undefined}
@@ -613,6 +621,7 @@ function TokenEditDialog({
           complete={proposed !== null}
           status={
             proposed ??
+            progress.message ??
             (relayed && confirming === "submit"
               ? "Getting a relay quote… Your wallet will ask for a signature."
               : null)
@@ -630,14 +639,14 @@ function TokenEditDialog({
                       quote.payment_info.find((payment) => payment.chain === chainId) ?? null,
                     )
                   }
-                  disabled={busy}
+                  disabled={busy || !!progress.fundingBundle || !!proposed}
                 />
                 <Button
                   className="mt-3 w-full"
-                  disabled={busy || confirming !== "pay" || !selectedPayment}
+                  disabled={busy || confirming !== "pay" || !selectedPayment || !!proposed}
                   onClick={() => void confirm()}
                 >
-                  Pay and submit
+                  {progress.fundingBundle ? "Check progress" : "Pay and submit"}
                 </Button>
               </>
             ) : undefined

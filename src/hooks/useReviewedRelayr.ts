@@ -1,5 +1,6 @@
 "use client";
 
+import { chainDisplayName } from "@/app/constants";
 import { ReviewRefusal } from "@/lib/review-refusal";
 
 import { activityJournal } from "@/lib/activity-journal";
@@ -220,8 +221,17 @@ type RememberedQuote = {
 /** A plan and the Relayr round in it that one bundle runs. */
 export type PlannedRound = { plan: ReviewedPlan; relayrRound: string };
 
+/** A forwarded request's position among the wallet signatures in this quote. */
+export type RelayrSigningProgress = {
+  phase: "signing" | "signed";
+  index: number;
+  total: number;
+  chainId: JBChainId;
+};
+
 export type RelayrDestinationProgress = {
   transactionUuid: string;
+  chainId: number;
   hash?: Hex;
   status: "pending" | "submitted" | "confirmed" | "reverted";
 };
@@ -238,6 +248,18 @@ const bundleResultSnapshots = new Map<string, readonly RelayrDestinationProgress
 const safeBundleControllers = new Map<string, ReturnType<typeof safeRelayrController>>();
 
 function publishDestinationResults(key: string, results: readonly RelayrDestinationProgress[]) {
+  const previous = bundleResultSnapshots.get(key);
+  if (
+    previous?.length === results.length &&
+    results.every(
+      (row, i) =>
+        previous[i].transactionUuid === row.transactionUuid &&
+        previous[i].chainId === row.chainId &&
+        previous[i].status === row.status &&
+        previous[i].hash === row.hash,
+    )
+  )
+    return;
   bundleResultSnapshots.set(key, structuredClone(results));
   for (const listener of bundleResultListeners.get(key) ?? []) notifyProgress(listener, results);
 }
@@ -1494,71 +1516,114 @@ function verifyBundleIdentity(
   }
 }
 
+async function readDestinationReceipt(
+  client: NonNullable<ReturnType<typeof getPublicClient>>,
+  hash: Hex,
+  identity: RelayrExpectedTransaction,
+) {
+  const [onchain, receipt] = await Promise.all([
+    client.getTransaction({ hash }),
+    client.getTransactionReceipt({ hash }),
+  ]);
+  if (
+    onchain.hash.toLowerCase() !== hash.toLowerCase() ||
+    receipt.transactionHash.toLowerCase() !== hash.toLowerCase() ||
+    onchain.to?.toLowerCase() !== identity.target.toLowerCase() ||
+    onchain.input.toLowerCase() !== identity.data.toLowerCase() ||
+    onchain.value !== BigInt(identity.value) ||
+    receipt.to?.toLowerCase() !== identity.target.toLowerCase() ||
+    onchain.blockHash !== receipt.blockHash ||
+    onchain.blockNumber !== receipt.blockNumber
+  )
+    throw new RelayrVerificationError(
+      "The onchain destination transaction does not match the signed request. Do not pay again.",
+    );
+  const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+  if (block.hash !== receipt.blockHash)
+    throw new Error("Destination receipt is not in the current canonical chain.");
+  if (receipt.status === "reverted") return receipt;
+  if (receipt.status !== "success")
+    throw new RelayrVerificationError("The destination receipt has no verified execution status.");
+  try {
+    await verifyActionReceipt(
+      client,
+      receipt,
+      identity.target,
+      identity.expectedDeployment,
+      identity.rejectEvents,
+      identity.reservedReceipt,
+      identity.expectedPayout,
+      identity.expectedRouterPending,
+    );
+  } catch (cause) {
+    throw new RelayrVerificationError(
+      cause instanceof Error
+        ? cause.message
+        : "The destination action result could not be verified.",
+    );
+  }
+  return receipt;
+}
+
+type DestinationProof = {
+  hash: Hex;
+  blockNumber: bigint;
+  blockHash: Hex;
+  status: "confirmed" | "reverted";
+};
+
 async function verifyDestinationReceipts(
   bundle: RelayrGetBundleResponse,
   expected: RelayrExpectedTransaction[],
-  onVerified?: (result: RelayrDestinationProgress) => void,
+  proofs = new Map<string, DestinationProof>(),
+  onResult?: (result: RelayrDestinationProgress) => void,
 ): Promise<void> {
   const { wagmiConfig } = await import("@/lib/wagmiConfig");
-  for (const transaction of bundle.transactions) {
+  await mapConcurrentChecks(bundle.transactions, async (transaction) => {
+    const transactionUuid = transaction.tx_uuid;
+    const identity = expected.find((item) => item.transactionUuid === transactionUuid)!;
+    const chainId = identity.chainId;
     const hash = relayrDestinationHash(transaction);
-    if (!hash)
-      throw new RelayrVerificationError(
-        "Completion was reported without a destination transaction hash. Do not pay again.",
-      );
-    const identity = expected.find((item) => item.transactionUuid === transaction.tx_uuid)!;
-    const client = getPublicClient(wagmiConfig, { chainId: identity.chainId as JBChainId });
-    if (!client) throw new Error("The destination RPC is unavailable.");
-    const [onchain, receipt] = await Promise.all([
-      client.getTransaction({ hash }),
-      client.getTransactionReceipt({ hash }),
-    ]);
-    if (
-      onchain.hash.toLowerCase() !== hash.toLowerCase() ||
-      receipt.transactionHash.toLowerCase() !== hash.toLowerCase() ||
-      onchain.to?.toLowerCase() !== identity.target.toLowerCase() ||
-      onchain.input.toLowerCase() !== identity.data.toLowerCase() ||
-      onchain.value !== BigInt(identity.value) ||
-      receipt.to?.toLowerCase() !== identity.target.toLowerCase() ||
-      onchain.blockHash !== receipt.blockHash ||
-      onchain.blockNumber !== receipt.blockNumber
-    )
-      throw new RelayrVerificationError(
-        "The onchain destination transaction does not match the signed request. Do not pay again.",
-      );
-    const block = await client.getBlock({ blockNumber: receipt.blockNumber });
-    if (block.hash !== receipt.blockHash)
-      throw new Error("Destination receipt is not in the current canonical chain.");
-    if (receipt.status === "reverted" && identity.expectedRouterPending) {
-      identity.receiptStatus = "reverted";
-      onVerified?.({ transactionUuid: transaction.tx_uuid, hash, status: "reverted" });
-      continue;
+    if (!hash) {
+      proofs.delete(transactionUuid);
+      if (relayrStateIsSuccess(transaction.status?.state))
+        throw new RelayrVerificationError(
+          "Completion was reported without a destination transaction hash. Do not pay again.",
+        );
+      return;
     }
-    if (receipt.status !== "success")
+
+    let proof = proofs.get(transactionUuid);
+    try {
+      const client = getPublicClient(wagmiConfig, { chainId: chainId as JBChainId });
+      if (!client) throw new Error("The destination RPC is unavailable.");
+      if (proof?.hash === hash) {
+        // An immutable receipt's calldata and events are still the same while its block is canonical.
+        const block = await client.getBlock({ blockNumber: proof.blockNumber });
+        if (block?.hash !== proof.blockHash)
+          throw new Error("Destination receipt is no longer canonical.");
+      } else {
+        const receipt = await readDestinationReceipt(client, hash, identity);
+        proof = {
+          hash,
+          blockNumber: receipt.blockNumber,
+          blockHash: receipt.blockHash,
+          status: receipt.status === "reverted" ? "reverted" : "confirmed",
+        };
+        proofs.set(transactionUuid, proof);
+      }
+    } catch (cause) {
+      proofs.delete(transactionUuid);
+      onResult?.({ transactionUuid, chainId, hash, status: "submitted" });
+      throw cause;
+    }
+    onResult?.({ transactionUuid, chainId, hash, status: proof.status });
+    if (proof.status === "reverted" && !identity.expectedRouterPending)
       throw new RelayrVerificationError(
         "A destination transaction reverted onchain. Review the original bundle before attempting recovery.",
       );
-    try {
-      await verifyActionReceipt(
-        client,
-        receipt,
-        identity.target,
-        identity.expectedDeployment,
-        identity.rejectEvents,
-        identity.reservedReceipt,
-        identity.expectedPayout,
-        identity.expectedRouterPending,
-      );
-    } catch (cause) {
-      throw new RelayrVerificationError(
-        cause instanceof Error
-          ? cause.message
-          : "The destination action result could not be verified.",
-      );
-    }
-    identity.receiptStatus = "success";
-    onVerified?.({ transactionUuid: transaction.tx_uuid, hash, status: "confirmed" });
-  }
+    identity.receiptStatus = proof.status === "confirmed" ? "success" : "reverted";
+  });
 }
 
 /**
@@ -1610,37 +1675,48 @@ async function fetchBundle(bundleUuid: string): Promise<RelayrGetBundleResponse>
   return response.json();
 }
 
-function bundleSummary(bundle: RelayrGetBundleResponse): string {
-  return bundle.transactions
-    .map((transaction) => {
-      const hash = relayrDestinationHash(transaction);
-      return `Chain ${transaction.request.chain}: ${transaction.status?.state ?? "Pending"}${hash ? ` (${hash})` : ""}`;
-    })
-    .join(" | ");
-}
-
-function bundleChainStates(bundle: RelayrGetBundleResponse) {
-  return bundle.transactions.map((transaction) => ({
-    chainId: Number(transaction.request.chain),
-    status: transaction.status?.state ?? "Pending",
-    hash: relayrDestinationHash(transaction) ?? undefined,
-  }));
+function bundleChainStates(
+  bundle: RelayrGetBundleResponse,
+  results?: readonly RelayrDestinationProgress[],
+) {
+  return bundle.transactions.map((transaction, index) => {
+    const hash = relayrDestinationHash(transaction) ?? undefined;
+    const receipt = results?.[index]?.status;
+    const reported = transaction.status?.state ?? "Pending";
+    const status =
+      receipt === "reverted"
+        ? "Reverted"
+        : receipt === "confirmed"
+          ? relayrStateIsSuccess(reported)
+            ? reported
+            : "Confirmed"
+          : hash && results
+            ? "Submitted"
+            : reported;
+    return { chainId: Number(transaction.request.chain), status, hash };
+  });
 }
 
 export async function waitForRelayrBundle(
   bundleUuid: string,
   onUpdate?: (bundle: RelayrGetBundleResponse) => void,
   onResults?: DestinationResultsListener,
+  signal?: AbortSignal,
 ): Promise<RelayrGetBundleResponse> {
   const listeners =
     bundleListeners.get(bundleUuid) ?? new Set<(bundle: RelayrGetBundleResponse) => void>();
-  if (onUpdate) listeners.add(onUpdate);
+  if (onUpdate && !signal?.aborted) listeners.add(onUpdate);
   bundleListeners.set(bundleUuid, listeners);
-  const unsubscribeResults = subscribeDestinationResults(bundleUuid, onResults);
+  const unsubscribeResults = subscribeDestinationResults(
+    bundleUuid,
+    signal?.aborted ? undefined : onResults,
+  );
   const unsubscribe = () => {
     if (onUpdate) listeners.delete(onUpdate);
     unsubscribeResults();
+    signal?.removeEventListener("abort", unsubscribe);
   };
+  signal?.addEventListener("abort", unsubscribe, { once: true });
   const notify = (bundle: RelayrGetBundleResponse) =>
     listeners.forEach((listener) => listener(bundle));
   const existing = bundleInflight.get(bundleUuid);
@@ -1651,7 +1727,30 @@ export async function waitForRelayrBundle(
     const safeSession = activity && safeRelayrSession(activity);
     if (safeSession) {
       const { wagmiConfig } = await import("@/lib/wagmiConfig");
-      const result = await safeBundleController(wagmiConfig, bundleUuid)
+      const controller = safeBundleController(wagmiConfig, bundleUuid);
+      const showSafeResults = () => {
+        const view = controller.getState();
+        const bindings = safeSession.quote?.expectedTransactions;
+        if (!bindings?.length || !Object.keys(view.executions).length) return;
+        publishDestinationResults(
+          bundleUuid,
+          bindings.map((binding, index) => {
+            const row = view.executions[index];
+            // The Safe SDK labels an execution executed only after checking its exact Safe event.
+            // Its failed status also covers unavailable or mismatched evidence, not only a mined revert.
+            return {
+              transactionUuid: binding.txUuid,
+              chainId: binding.chain,
+              hash: row?.hash,
+              status:
+                row?.status === "executed" ? "confirmed" : row?.hash ? "submitted" : "pending",
+            };
+          }),
+        );
+      };
+      const stop = controller.subscribe(showSafeResults);
+      showSafeResults();
+      const result = await controller
         .watch({
           account: safeSession.account,
           sessionId: safeSession.id,
@@ -1663,7 +1762,8 @@ export async function waitForRelayrBundle(
         })
         .catch((cause) => {
           throw safeRecoveryError(cause);
-        });
+        })
+        .finally(stop);
       if (result.state === "complete")
         return {
           bundle_uuid: bundleUuid,
@@ -1680,6 +1780,7 @@ export async function waitForRelayrBundle(
             : `Transaction bundle ${bundleUuid} is still pending. Check its status before paying again.`;
       throw recovery;
     }
+    const proofs = new Map<string, DestinationProof>();
     let last: RelayrGetBundleResponse | null = null;
     for (let attempt = 0; attempt < 180; attempt += 1) {
       try {
@@ -1689,49 +1790,53 @@ export async function waitForRelayrBundle(
           transactionActivitySnapshot().find((item) => item.id === activityId)
             ?.relayrPaymentStatus === "reverted";
         if (!reverted) await provePayment(bundleUuid);
-        const expected = expectedBundleTransactions(bundleUuid);
+        const expected = expectedBundleTransactions(bundleUuid).map((item) => ({ ...item }));
         last = await fetchBundle(bundleUuid);
         verifyBundleIdentity(bundleUuid, last, expected);
         if (reverted && !relayrBundleFunded(last))
           throw new RelayrVerificationError("The funding transaction reverted onchain.");
         const results: RelayrDestinationProgress[] = last.transactions.map((transaction) => {
           const hash = relayrDestinationHash(transaction) ?? undefined;
+          const identity = expected.find((item) => item.transactionUuid === transaction.tx_uuid)!;
+          const proof = proofs.get(transaction.tx_uuid);
           return {
-            transactionUuid: transaction.tx_uuid,
+            transactionUuid: identity.transactionUuid,
+            chainId: identity.chainId,
             hash,
-            status: hash ? "submitted" : "pending",
+            status: hash && proof?.hash === hash ? proof.status : hash ? "submitted" : "pending",
           };
         });
         publishDestinationResults(bundleUuid, results);
-        const states = last.transactions.map((transaction) => transaction.status?.state);
-        const summary = bundleSummary(last);
-        const routingComplete =
-          expected.every((item) => item.expectedRouterPending) &&
-          last.transactions.every(
-            (transaction) =>
-              relayrDestinationHash(transaction) &&
-              (relayrStateIsSuccess(transaction.status?.state) ||
-                relayrStateIsFailed(transaction.status?.state)),
+        await verifyDestinationReceipts(last, expected, proofs, (result) => {
+          const index = results.findIndex(
+            (item) => item.transactionUuid === result.transactionUuid,
           );
-        if (states.some(relayrStateIsFailed) && !routingComplete) {
+          if (results[index].status === result.status) return;
+          results[index] = result;
+          publishDestinationResults(bundleUuid, results);
+        });
+        const chainStates = bundleChainStates(last, results);
+        const summary = chainStates
+          .map((row) => `Chain ${row.chainId}: ${row.status}${row.hash ? ` (${row.hash})` : ""}`)
+          .join(" | ");
+        if (
+          last.transactions.some(
+            (transaction, index) =>
+              relayrStateIsFailed(transaction.status?.state) &&
+              !["confirmed", "reverted"].includes(results[index].status),
+          )
+        ) {
           updateTransactionActivity(activityId, {
             status: "failed",
             manualVerificationRequired: true,
             message: `Do not pay again. A failed destination transaction was reported. ${summary}`,
-            chainStates: bundleChainStates(last),
+            chainStates,
           });
           notify(last);
           await holdUnprovenSession(activityId);
           throw new Error(`Transaction bundle ${bundleUuid} failed. ${summary}`);
         }
-        if (states.length > 0 && (states.every(relayrStateIsSuccess) || routingComplete)) {
-          await verifyDestinationReceipts(last, expected, (result) => {
-            const index = results.findIndex(
-              (item) => item.transactionUuid === result.transactionUuid,
-            );
-            results[index] = result;
-            publishDestinationResults(bundleUuid, results);
-          });
+        if (results.every((row) => row.status === "confirmed" || row.status === "reverted")) {
           updateTransactionActivity(activityId, {
             status: "success",
             manualVerificationRequired: false,
@@ -1739,8 +1844,8 @@ export async function waitForRelayrBundle(
             relayrExpectedTransactions: expected,
             message: expected.some((item) => item.receiptStatus === "reverted")
               ? `All routing attempts reconciled. Some reverted; refresh pending payments before a new attempt. ${summary}`
-              : `All ${states.length} destination transactions confirmed. ${summary}`,
-            chainStates: bundleChainStates(last),
+              : `All ${results.length} destination transactions confirmed. ${summary}`,
+            chainStates,
           });
           notify(last);
           return last;
@@ -1748,7 +1853,7 @@ export async function waitForRelayrBundle(
         updateTransactionActivity(activityId, {
           status: "pending",
           message: `${reverted ? FUNDED_ELSEWHERE : "Payment confirmed; destination transactions are still executing."} ${summary}`,
-          chainStates: bundleChainStates(last),
+          chainStates,
         });
         notify(last);
       } catch (error) {
@@ -1828,6 +1933,7 @@ export function useGetRelayrTxQuote() {
         onMessage?: (message: string) => void;
         onStatus?: SafeRelayrStatus;
         onProgress?: (progress: SafeRelayrProgress) => void;
+        onSigning?: (progress: RelayrSigningProgress) => void;
         /**
          * A review that already showed every call (`reviewPlan`), and the round of it these calls
          * are: nothing is asked again, and the payment within the round's fee bound pays too.
@@ -2152,7 +2258,12 @@ export function useGetRelayrTxQuote() {
                 await verifyMetadataSource(client, request.metadataSource, address);
               await verifyCallPreconditions(client, request.preconditions);
             }
-            for (const { index, request, client, forwarder, message } of unsigned) {
+            for (const [
+              position,
+              { index, request, client, forwarder, message },
+            ] of unsigned.entries()) {
+              const signing = { index: position, total: unsigned.length, chainId: request.chainId };
+
               // Core signs the exact request on the canonical forwarder's domain, spent from the
               // plan.
               const [signature] = await (
@@ -2173,11 +2284,19 @@ export function useGetRelayrTxQuote() {
                     await verifyCallPreconditions(client, request.preconditions);
                     requireWalletContext();
                     options?.signal?.throwIfAborted();
+                    if (options?.onSigning)
+                      notifyProgress(options.onSigning, { ...signing, phase: "signing" });
+                    options?.onMessage?.(
+                      `Sign the authorization on ${chainDisplayName(request.chainId)} (${position + 1} of ${unsigned.length}).`,
+                    );
                   },
                 },
                 deps,
               );
               requireWalletContext(request.chainId);
+              if (options?.onSigning)
+                notifyProgress(options.onSigning, { ...signing, phase: "signed" });
+              options?.onMessage?.(`Signed ${position + 1} of ${unsigned.length} authorizations.`);
               executionGas[index] = gasWithHeadroom(message.gas + 100_000n).toString();
               signedNonces.push(message.nonce.toString());
               transactions[index] = {
@@ -2364,6 +2483,7 @@ export function useSendRelayrTx() {
     async (
       offeredPayment: ChainPayment,
       options?: {
+        onSubmitted?: (hash: Hex) => void;
         onMessage?: (message: string) => void;
         onStatus?: SafeRelayrStatus;
       },
@@ -2537,8 +2657,11 @@ export function useSendRelayrTx() {
         // Refused for a lapsed lock, core saves the hash once the lock is taken back; the bundle
         // is then followed from that saved hash, as the payment's own work could not prove it.
         const onSent = async (submitted: Hex) => {
+          const firstSubmission = !hash;
           hash ??= submitted;
           fundedBundles.add(remembered.bundleUuid);
+          if (firstSubmission && options?.onSubmitted)
+            notifyProgress(options.onSubmitted, submitted);
           options?.onMessage?.("Checking the submitted network-fee payment.");
           await activity.update(activityId, {
             ...sentAs(submitted),
@@ -2763,11 +2886,13 @@ export function useSendRelayrTx() {
 export function useGetRelayrTxBundle() {
   const [uuid, setUuid] = useState<string>();
   const [response, setResponse] = useState<RelayrGetBundleResponse>();
+  const [results, setResults] = useState<readonly RelayrDestinationProgress[]>([]);
   const [error, setError] = useState<unknown>();
   const [isPolling, setIsPolling] = useState(false);
   const [pollAttempt, setPollAttempt] = useState(0);
   const startPolling = useCallback((bundleUuid: string) => {
     setResponse(undefined);
+    setResults([]);
     setError(undefined);
     setIsPolling(true);
     setUuid(bundleUuid);
@@ -2776,20 +2901,30 @@ export function useGetRelayrTxBundle() {
 
   useEffect(() => {
     if (!uuid) return;
-    let active = true;
+    const controller = new AbortController();
     setIsPolling(true);
-    void waitForRelayrBundle(uuid, (next) => active && setResponse(next))
-      .then((next) => active && setResponse(next))
-      .catch((cause) => active && setError(cause))
-      .finally(() => active && setIsPolling(false));
-    return () => {
-      active = false;
-    };
+    void waitForRelayrBundle(
+      uuid,
+      (next) => !controller.signal.aborted && setResponse(next),
+      (next) => !controller.signal.aborted && setResults(next),
+      controller.signal,
+    )
+      .then((next) => !controller.signal.aborted && setResponse(next))
+      .catch((cause) => !controller.signal.aborted && setError(cause))
+      .finally(() => !controller.signal.aborted && setIsPolling(false));
+    return () => controller.abort();
   }, [uuid, pollAttempt]);
 
   const states = response?.transactions.map((item) => item.status?.state) ?? [];
   const isComplete =
-    !error && !isPolling && states.length > 0 && states.every(relayrStateIsSuccess);
-  const hasFailed = !!error || states.some(relayrStateIsFailed);
-  return { startPolling, isComplete, hasFailed, uuid, response, isPolling, error };
+    !error &&
+    !isPolling &&
+    (results.length
+      ? results.every((item) => item.status === "confirmed")
+      : states.length > 0 && states.every(relayrStateIsSuccess));
+  const hasFailed =
+    !!error ||
+    results.some((item) => item.status === "reverted") ||
+    (!results.length && states.some(relayrStateIsFailed));
+  return { startPolling, isComplete, hasFailed, uuid, response, results, isPolling, error };
 }

@@ -742,7 +742,7 @@ function FundingChainSelectionModal({
   pending: PendingFundingChainSelection;
   onFinish: (chainId: number | null) => void;
 }) {
-  const [selected, setSelected] = useState(String(pending.initialChainId ?? ""));
+  const [selected, setSelected] = useState("");
   const selectedOption = pending.options.find((option) => String(option.chainId) === selected);
   const titleId = `funding-chain-title-${pending.id}`;
   const descriptionId = `funding-chain-description-${pending.id}`;

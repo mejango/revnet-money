@@ -215,7 +215,7 @@ describe("operator Relayr routing", () => {
   );
 
   it.each(RELAYR_NETWORKS)(
-    "waits for explicit funding selection across supported $family and preserves the initial wallet preference",
+    "waits for explicit funding selection across supported $family even if signing switches the wallet chain",
     async ({ chains, preferred }) => {
       mocks.chainId = preferred;
       const payments = PAYMENTS.map((payment, index) => ({ ...payment, chain: chains[index] }));
@@ -228,9 +228,7 @@ describe("operator Relayr routing", () => {
       });
       const { result } = renderHook(useOperatorWrites);
       const pending = run(result.current.runWrites, chains);
-      await vi.waitFor(() =>
-        expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments, preferred),
-      );
+      await vi.waitFor(() => expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments));
       expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
       expect(
         mocks.getRelayrTxQuote.mock.calls[0][0].map((call: { chainId: number }) => call.chainId),
@@ -238,8 +236,15 @@ describe("operator Relayr routing", () => {
 
       selected.resolve(payments[1]);
       await expect(pending).resolves.toMatchObject({ chains: 4, viaRelayr: true });
-      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(payments[1]);
-      expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(QUOTE.bundle_uuid);
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        payments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      );
+      expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(
+        QUOTE.bundle_uuid,
+        undefined,
+        expect.any(Function),
+      );
       expect(mocks.runSequentialWrites).not.toHaveBeenCalled();
     },
   );
@@ -415,7 +420,7 @@ describe("reserved token split routing", () => {
       await act(async () => {
         pending = result.current.submitSplits(splitChains(chains));
       });
-      expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments, preferred);
+      expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments);
       expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
       expect(onSuccess).not.toHaveBeenCalled();
       expect(
@@ -432,8 +437,15 @@ describe("reserved token split routing", () => {
         selected.resolve(payments[1]);
         await expect(pending).resolves.toEqual({ success: true });
       });
-      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(payments[1]);
-      expect(mocks.waitForRelayrBundle).toHaveBeenCalledWith(QUOTE.bundle_uuid);
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        payments[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      );
+      expect(mocks.waitForRelayrBundle).toHaveBeenCalledWith(
+        QUOTE.bundle_uuid,
+        undefined,
+        expect.any(Function),
+      );
       expect(onSuccess).toHaveBeenCalledExactlyOnceWith(LAST_HASH);
       expect(mocks.runSequentialWrites).not.toHaveBeenCalled();
     },

@@ -64,7 +64,7 @@ module.exports = {
     // and more initial requests (cheap over HTTP/2) remove 3.5-15 KiB gzip per route.
     if (!isServer && config.optimization.splitChunks) {
       const chunks = config.optimization.splitChunks;
-      Object.assign(chunks, { minSize: 5000, maxInitialRequests: 60 });
+      Object.assign(chunks, { minSize: 3500, maxInitialRequests: 90, maxAsyncRequests: 60 });
       // Keep one client copy of the split forms' controls and encoders. Otherwise the
       // same select ships in four chunks and the same button in thirteen.
       const sharedModules = new Map([

@@ -17,42 +17,42 @@
     },
     {
       "file": "src/app/[slug]/components/v6/operator/SafeQueueCard.tsx",
-      "line": 984,
+      "line": 983,
       "api": "sendTransaction",
       "boundary": "The reviewed Safe execution's own wallet send, wrapped so the queue rechecks its live transaction, then the reviewed account, the wallet connection and view-as at the wallet, and journals the send under the reviewed account; core reviews, simulates and holds it first.",
       "test": "test/safe-queue-card.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 87,
+      "line": 86,
       "api": "registerReviewHandler",
       "boundary": "The one review dialog answers core's prompts: it returns core's confirmation for the model it showed, or null. It never signs or sends.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 88,
+      "line": 87,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a review; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 100,
+      "line": 99,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a flow choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 110,
+      "line": 109,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a funding chain choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
     },
     {
       "file": "src/components/TransactionReviewProvider.tsx",
-      "line": 125,
+      "line": 123,
       "api": "request",
       "boundary": "Core's review dialog queue (createReviewQueue) shows a Safe nonce choice; it resolves the person's answer and never signs, sends or calls a wallet RPC.",
       "test": "test/transaction-review-provider.test.tsx"
@@ -66,28 +66,28 @@
     },
     {
       "file": "src/hooks/useMultichainBatch.ts",
-      "line": 417,
+      "line": 431,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/multichain-batch.test.tsx"
     },
     {
       "file": "src/hooks/useMultichainBatch.ts",
-      "line": 1131,
+      "line": 1181,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/multichain-batch.test.tsx"
     },
     {
       "file": "src/hooks/useReviewedRelayr.ts",
-      "line": 318,
+      "line": 340,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/reviewed-relayr-hooks.test.tsx"
     },
     {
       "file": "src/hooks/useReviewedRelayr.ts",
-      "line": 2746,
+      "line": 2869,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/reviewed-relayr-hooks.test.tsx"

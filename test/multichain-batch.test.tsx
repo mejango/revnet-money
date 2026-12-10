@@ -1954,6 +1954,70 @@ describe("reviewed selected-call orchestration", () => {
     expect(mocks.pay).toHaveBeenCalledOnce();
     expect(mocks.choose).toHaveBeenCalledOnce();
   });
+  it("reports each signed call, an explicitly chosen fee and its single submitted hash while the wallet and receipts are held", async () => {
+    const chainIds = [1, 10, 8453, 42161];
+    const signatures = chainIds.map(() => Promise.withResolvers<void>());
+    const choose = Promise.withResolvers<void>(),
+      mined = Promise.withResolvers<void>();
+    const updates = vi.fn();
+    const quote = mocks.quote.getMockImplementation()!;
+    mocks.quote.mockImplementationOnce(async (requests, options) => {
+      for (const [index, chainId] of chainIds.entries()) {
+        const request = { index, total: chainIds.length, chainId };
+        options.onSigning({ ...request, phase: "signing" });
+        await signatures[index].promise;
+        options.onSigning({ ...request, phase: "signed" });
+      }
+      return quote(requests);
+    });
+    mocks.choose.mockImplementationOnce(async () => {
+      await choose.promise;
+      return { chain: 10 };
+    });
+    mocks.pay.mockImplementationOnce(async (_payment, options) => {
+      options.onSubmitted(HASH);
+      await mined.promise;
+      return HASH;
+    });
+    const { result } = renderHook(() => useMultichainBatch());
+    await act(async () => {
+      const run = result.current.runBatch({
+        label: "Distribute",
+        scope: "four-signatures",
+        calls: chainIds.map((id) => call(id)),
+        onCallProgress: updates,
+      });
+      for (const [i, signature] of signatures.entries()) {
+        await vi.waitFor(() =>
+          expect(updates.mock.lastCall?.[0].map((row: { status: string }) => row.status)).toEqual(
+            chainIds.map((_, index) =>
+              index < i ? "signed" : index === i ? "signing" : "pending",
+            ),
+          ),
+        );
+        expect(mocks.choose).not.toHaveBeenCalled();
+        signature.resolve();
+      }
+      await vi.waitFor(() => expect(mocks.choose).toHaveBeenCalledOnce());
+      expect(
+        updates.mock.lastCall![0].every((row: { status: string }) => row.status === "signed"),
+      ).toBe(true);
+      expect(mocks.pay).not.toHaveBeenCalled();
+      choose.resolve();
+      await vi.waitFor(() =>
+        expect(updates.mock.lastCall?.[0][0].funding).toEqual({ chainId: 10, hash: HASH }),
+      );
+      expect(mocks.wait).not.toHaveBeenCalled();
+      expect(readMultichainBatches()[0].calls.every((call) => call.state === "ready")).toBe(true);
+      mined.resolve();
+      await expect(run).resolves.toMatchObject({ status: "success" });
+      expect(
+        updates.mock.lastCall![0].every((row: { status: string }) => row.status === "confirmed"),
+      ).toBe(true);
+    });
+    expect(mocks.pay).toHaveBeenCalledTimes(1);
+  });
+
   it("wallet-action:multichain-batch executes all selected allocations, with one chosen funding payment for each explicit round", async () => {
     const { result } = renderHook(() => useMultichainBatch());
     await act(async () => {
@@ -2092,6 +2156,7 @@ describe("reviewed selected-call orchestration", () => {
       let notify!: (results: readonly RelayrDestinationProgress[]) => void;
       const resultFor = (index: number, status: RelayrDestinationProgress["status"]) => ({
         transactionUuid: `pending-${index}`,
+        chainId: 1,
         status,
         ...(status === "pending" ? {} : { hash: toHex(index + 1, { size: 32 }) }),
       });

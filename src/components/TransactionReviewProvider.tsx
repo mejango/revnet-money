@@ -39,7 +39,6 @@ export type PendingFundingChainSelection = {
   kind: "funding";
   id: number;
   options: readonly FundingChainOption[];
-  initialChainId: number | null;
 };
 
 export type PendingSafeNonceSelection = { kind: "nonce"; id: number; request: SafeNonceRequest };
@@ -106,12 +105,11 @@ export function TransactionReviewProvider({ children }: PropsWithChildren) {
   );
   useEffect(
     () =>
-      registerFundingChainSelectionHandler(async (options, initialChainId) => {
+      registerFundingChainSelectionHandler(async (options) => {
         const chosen = await queue.request(
           {
             kind: "funding",
             options: options.map((option) => ({ ...option })),
-            initialChainId,
           },
           { declined: null, approves },
         );

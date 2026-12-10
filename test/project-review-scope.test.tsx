@@ -38,6 +38,8 @@ describe("project-scoped global reviews", () => {
     render(tree(scope));
     const result = requireFundingChainSelection(options, 1);
     await screen.findByRole("dialog", { name: "Choose where to pay" });
+    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ethereum" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await act(async () => undefined);
     expect(scope.verify).toHaveBeenCalledOnce();
@@ -62,6 +64,8 @@ describe("project-scoped global reviews", () => {
     const first = requireFundingChainSelection(options, 1).catch(() => null);
     const queued = requireFundingChainSelection(options, 1).catch(() => null);
     await screen.findByRole("dialog", { name: "Choose where to pay" });
+    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ethereum" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     view.rerender(tree({ identity: "B", verify: async () => true }));
     await expect(first).resolves.toBeNull();
@@ -81,6 +85,8 @@ describe("project-scoped global reviews", () => {
     render(tree({ identity: "A", verify: () => proof.promise }));
     const result = requireFundingChainSelection(options, 1).catch(() => null);
     await screen.findByRole("dialog", { name: "Choose where to pay" });
+    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ethereum" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await act(async () => {

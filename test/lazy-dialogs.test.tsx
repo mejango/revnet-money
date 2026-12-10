@@ -21,7 +21,8 @@ vi.mock("@/app/[slug]/about/components/RichPreview", () => ({
 vi.mock("@/app/[slug]/about/components/EditMetadataDialog", () => {
   loaded.editor();
   return {
-    EditMetadataDialog: () => <button type="button">Edit metadata</button>,
+    EditMetadataDialog: ({ initiallyOpen }: { initiallyOpen: boolean }) =>
+      initiallyOpen ? <div role="dialog" aria-label="Edit metadata" /> : null,
   };
 });
 vi.mock("@/app/[slug]/components/v6/pay/usePayShop", () => ({
@@ -109,11 +110,14 @@ const shop = {
 };
 
 describe("lazily loaded dialogs", () => {
-  it("shows the metadata editor's trigger for an account that can edit, once it loads", async () => {
+  it("shows the metadata editor trigger immediately and opens the editor on request", async () => {
     render(withQueries(<DescriptionSection projects={[]} />));
-    await settle();
-    expect(loaded.editor).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Edit metadata" })).toBeEnabled();
+    const trigger = screen.getByRole("button", { name: "Edit metadata" });
+    expect(trigger).toBeEnabled();
+    expect(loaded.editor).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("dialog", { name: "Edit metadata" })).toBeVisible();
+    expect(loaded.editor).toHaveBeenCalledTimes(1);
   });
 
   it("loads a shop item's details on hover and opens them on click", async () => {

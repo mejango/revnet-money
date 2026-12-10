@@ -240,8 +240,17 @@ describe("token panel Relayr funding", () => {
       fireEvent.click(picker);
       fireEvent.click(screen.getByRole("option", { name: "Base Sepolia (1 ETH)" }));
       fireEvent.click(confirm);
-      await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(payments[1]));
-      expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(QUOTE.bundle_uuid);
+      await waitFor(() =>
+        expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+          payments[1],
+          expect.objectContaining({ onMessage: expect.any(Function) }),
+        ),
+      );
+      expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(
+        QUOTE.bundle_uuid,
+        undefined,
+        expect.any(Function),
+      );
     },
   );
 
@@ -273,12 +282,21 @@ describe("token panel Relayr funding", () => {
     fireEvent.click(picker);
     fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     expect(confirm).not.toBeDisabled();
-    expect(screen.getByText("Pay 1.00000000 ETH to relay")).toBeInTheDocument();
+    expect(screen.getByText("Pay 1.00000000 ETH on Base")).toBeInTheDocument();
     fireEvent.click(confirm);
     // The payment names Base; the Relayr payment switches the wallet to its chain.
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(PAYMENTS[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        PAYMENTS[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
     expect(mocks.sendRelayrTx.mock.calls[0][0].chain).toBe(8453);
-    expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(QUOTE.bundle_uuid);
+    expect(mocks.waitForRelayrBundle).toHaveBeenCalledExactlyOnceWith(
+      QUOTE.bundle_uuid,
+      undefined,
+      expect.any(Function),
+    );
     expect(mocks.refetch).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalled();
 
@@ -289,31 +307,100 @@ describe("token panel Relayr funding", () => {
     );
   });
 
-  it("retains the original funding preference when quote signing switches chains", async () => {
+  it("shows signed chains, reconciles out-of-order receipts, and checks a funded bundle without paying twice", async () => {
+    const ready = deferred<void>();
+    mocks.getRelayrTxQuote.mockImplementation(async (_requests, progress) => {
+      progress.onSigning({ phase: "signed", chainId: 1, index: 0, total: 2 });
+      progress.onSigning({ phase: "signing", chainId: 8453, index: 1, total: 2 });
+      progress.onMessage("Sign the authorization on Base (2 of 2).");
+      await ready.promise;
+      return QUOTE;
+    });
+    const nextPoll = deferred<void>();
+    mocks.sendRelayrTx.mockImplementationOnce(async (_payment, progress) => {
+      progress.onSubmitted(HASHES[0]);
+      return HASHES[0];
+    });
+    mocks.waitForRelayrBundle.mockImplementationOnce(async (_id, _update, onResults) => {
+      onResults([
+        { transactionUuid: "b", chainId: 8453, hash: HASHES[1], status: "confirmed" },
+        { transactionUuid: "a", chainId: 1, status: "pending" },
+      ]);
+      await nextPoll.promise;
+      throw new Error("Destination receipt unavailable");
+    });
+    await openConfirmation([1, 8453]);
+    await waitFor(() =>
+      expect(within(confirmPanel()).getByRole("status")).toHaveTextContent(
+        "Sign the authorization on Base (2 of 2).",
+      ),
+    );
+    expect(screen.getByText("Sign the authorization on Ethereum").closest("li")).toHaveAttribute(
+      "data-state",
+      "complete",
+    );
+    expect(screen.getByText("Sign the authorization on Base").closest("li")).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await act(async () => ready.resolve());
+    fireEvent.click(await screen.findByRole("combobox"));
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pay and submit" }));
+    expect((await screen.findByText("Confirmed")).closest("li")).toHaveTextContent("Base");
+    expect(screen.getByText("Waiting").closest("li")).toHaveTextContent("Ethereum");
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(mocks.refetch).not.toHaveBeenCalled();
+    await act(async () => nextPoll.resolve());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Destination receipt unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Check progress" }));
+    await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
+    expect(mocks.sendRelayrTx).toHaveBeenCalledOnce();
+    expect(mocks.waitForRelayrBundle).toHaveBeenCalledTimes(2);
+  });
+
+  it("requires explicit funding selection when quote signing switches chains", async () => {
     mocks.getRelayrTxQuote.mockImplementation(async () => {
       mocks.chainId = 1;
       return QUOTE;
     });
     await openConfirmation([1, 8453], true);
     const picker = await screen.findByRole("combobox");
-    await waitFor(() => expect(picker).toHaveTextContent("Base (1 ETH)"));
+    expect(picker).toHaveTextContent("Select chain");
+    expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     fireEvent.click(confirm);
     // The payment names Base, the chain connected before signing moved the wallet.
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(PAYMENTS[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        PAYMENTS[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
     expect(mocks.sendRelayrTx.mock.calls[0][0].chain).toBe(8453);
   });
 
-  it("preselects a lone quote when the connected chain is not quoted", async () => {
+  it("requires explicit funding selection even for a single quote", async () => {
     mocks.chainId = 10;
     mocks.getRelayrTxQuote.mockResolvedValue({ ...QUOTE, payment_info: [PAYMENTS[1]] });
     await openConfirmation([1, 8453]);
     const picker = await screen.findByRole("combobox");
-    await waitFor(() => expect(picker).toHaveTextContent("Base (1 ETH)"));
+    expect(picker).toHaveTextContent("Select chain");
+    expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
-    await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(PAYMENTS[1]));
+    await waitFor(() =>
+      expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
+        PAYMENTS[1],
+        expect.objectContaining({ onMessage: expect.any(Function) }),
+      ),
+    );
   });
 
   it("allows returning to the editor without funding the quote", async () => {

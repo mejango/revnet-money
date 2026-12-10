@@ -3,7 +3,7 @@ import type { ProjectItem } from "@/app/[slug]/components/v6/shared";
 import { DistributeReservedTokensButton } from "@/app/[slug]/owners/components/DistributeReservedTokensButton";
 import { OwnerDistributionBatchButton } from "@/app/[slug]/owners/components/OwnerDistributionBatchButton";
 import { TransactionReviewCancelledError } from "@bananapus/nana-sdk-core/review";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmIsOpen, expectEveryWayOutRefused, findConfirm } from "./support/confirm";
@@ -172,6 +172,39 @@ describe("owner distribution batch", () => {
         expect.objectContaining({ calls: [first.call, second.call] }),
       ),
     );
+  });
+
+  it("shows the active signing chain, held funding transaction and independently confirmed distributions", async () => {
+    const finish = Promise.withResolvers<{ status: string; hashes: never[] }>();
+    state.runBatch.mockReturnValueOnce(finish.promise);
+    render(
+      <OwnerDistributionBatchButton
+        label="Distribute"
+        scope="test"
+        targets={[]}
+        group={[]}
+        tokenSymbol="REV"
+        prepare={async () => [snapshot(1, 42n), snapshot(10, 17n)]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Distribute" }));
+    const dialog = await findConfirm();
+    await waitFor(() => expect(state.runBatch).toHaveBeenCalledOnce());
+    const update = state.runBatch.mock.calls[0][0].onCallProgress;
+    const rows = within(dialog).getAllByRole("listitem");
+    act(() => update([{ status: "signed" }, { status: "signing" }]));
+    expect(rows[0]).toHaveTextContent("Authorization signed");
+    expect(rows[1]).toHaveAttribute("aria-current", "step");
+    expect(rows[1]).toHaveTextContent("Waiting for signature");
+    const hash = "0x" + "ab".repeat(32);
+    act(() =>
+      update([{ status: "pending", funding: { chainId: 10, hash } }, { status: "confirmed" }]),
+    );
+    expect(within(dialog).getByRole("link").getAttribute("href")).toContain(hash);
+    expect(rows[0]).toHaveAttribute("data-state", "pending");
+    expect(rows[1]).toHaveTextContent("Confirmed");
+    await act(async () => finish.resolve({ status: "success", hashes: [] }));
+    expect(state.runBatch).toHaveBeenCalledOnce();
   });
 
   it("does not offer confirmation when any selected destination is unreadable", async () => {

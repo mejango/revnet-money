@@ -4,6 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import { CopyButton } from "@/components/CopyButton";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -13,7 +14,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TxError } from "@/components/ui/TxError";
-import { TxProgress } from "@/components/ui/TxProgress";
 import { useToast } from "@/components/ui/use-toast";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
@@ -81,6 +81,7 @@ export function PayerDeployForm({
 }) {
   const { address } = useAccount();
   const { runBatch, getPendingBatch } = useMultichainBatch();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
   const { toast } = useToast();
   const scope = `project-payers:${rows
     .map((row) => `${row.chainId}:${row.projectId}`)
@@ -283,6 +284,7 @@ export function PayerDeployForm({
       return;
     }
     setBusy(true);
+    setCallProgress([]);
     setError(null);
     setDeployed([]);
     const results: DeployedPayer[] = [];
@@ -324,6 +326,7 @@ export function PayerDeployForm({
                 directory: call.directory,
               },
             })),
+        onCallProgress: setCallProgress,
         onProgress: setStatus,
       });
       for (const completed of outcome.hashes ?? []) {
@@ -678,22 +681,18 @@ export function PayerDeployForm({
             </ButtonWithWallet>
           </div>
 
-          {review ? (
-            <TxProgress
+          {review || (busy && pendingBatch) ? (
+            <BatchTxProgress
+              progress={callProgress}
+              saved={pendingBatch}
               open
               onClose={() => setReview(null)}
               title="Confirm payer address"
-              steps={review.calls.map((call) => ({
+              steps={(review?.calls ?? []).map((call) => ({
                 key: String(call.chainId),
                 title: `Deploy on ${chainDisplayName(call.chainId)}`,
               }))}
-              activeIndex={busy ? deployed.length : -1}
-              stepsIntro={
-                review.calls.length > 1
-                  ? "Review the destinations together, then choose a funding chain. Safe and testnet wallets continue in stages with saved progress."
-                  : undefined
-              }
-              start={() => void submitDeploys()}
+              start={review ? () => void submitDeploys() : undefined}
               busy={busy}
               status={status}
               error={error}

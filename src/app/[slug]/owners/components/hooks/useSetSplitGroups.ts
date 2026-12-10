@@ -3,6 +3,7 @@
 import { runSequentialWrites } from "@/app/[slug]/components/v6/operator/operatorLib";
 import { RESERVED_TOKEN_SPLIT_GROUP_ID } from "@/app/constants";
 import { useToast } from "@/components/ui/use-toast";
+import { relayrDestinationLine } from "@/hooks/useRelayrWriteProgress";
 import {
   isSafeProposalPendingError,
   reviewClosed,
@@ -44,8 +45,9 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
   const { onSuccess } = props;
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [relayrMessage, setRelayrMessage] = useState<string | null>(null);
   const { contractAddress } = useJBContractContext();
-  const { address: userAddress, chainId: connectedChainId } = useAccount();
+  const { address: userAddress } = useAccount();
   const config = useConfig();
   const viaSafe = useSafeConnection(config);
   const { getRelayrTxQuote, reset: resetRelayr } = useGetRelayrTxQuote();
@@ -57,6 +59,7 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
       if (!userAddress) return;
 
       setIsSubmitting(true);
+      setRelayrMessage(null);
 
       try {
         if (selectedChains.length === 0) throw new Error("Please select at least one chain");
@@ -133,11 +136,12 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
           });
         }
 
-        const quote = await getRelayrTxQuote(relayrTransactions);
+        const quote = await getRelayrTxQuote(relayrTransactions, { onMessage: setRelayrMessage });
         if (!quote) throw new Error("Failed to get relayr tx quote");
 
-        const payment = await chooseRelayrPayment(quote.payment_info, connectedChainId);
-        const hash = await sendRelayrTx?.(payment);
+        setRelayrMessage("Choose a funding chain.");
+        const payment = await chooseRelayrPayment(quote.payment_info);
+        const hash = await sendRelayrTx?.(payment, { onMessage: setRelayrMessage });
         if (!hash) throw new Error("Payment was not submitted.");
         if (submittedViaSafe(hash)) {
           toast({
@@ -147,7 +151,9 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
           });
           return { success: true };
         }
-        await waitForRelayrBundle(quote.bundle_uuid);
+        await waitForRelayrBundle(quote.bundle_uuid, undefined, (results) =>
+          setRelayrMessage(relayrDestinationLine(results)),
+        );
         onSuccess(hash);
         resetRelayr();
         return { success: true };
@@ -168,7 +174,6 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
     },
     [
       userAddress,
-      connectedChainId,
       config,
       contractAddress,
       run,
@@ -182,6 +187,7 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
 
   return {
     submitSplits,
+    relayrMessage,
     isSubmitting,
     isPending: busy && status !== "receipt",
     isTxLoading: status === "receipt",

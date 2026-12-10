@@ -1,6 +1,6 @@
 "use client";
 
-import { EditMetadataDialog } from "@/app/[slug]/about/components/EditMetadataDialog";
+import { EditMetadataTrigger } from "@/app/[slug]/about/components/EditMetadataTrigger";
 import { ChangeSplitRecipientsDialog } from "@/app/[slug]/owners/components/ChangeSplitRecipientsDialog";
 import { currentStageIndex } from "@/app/[slug]/owners/components/splitsLib";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,7 +48,7 @@ export function OperatorEditsCard({
             Update the project&apos;s name, logo, description, links, and tags. Requires the project
             operator&apos;s SET_PROJECT_URI permission.
           </p>
-          <EditMetadataDialog projects={projects} triggerVariant="secondary" />
+          <EditMetadataTrigger projects={projects} triggerVariant="secondary" />
         </div>
         <ProjectHandleEditor project={handleProject} fallbackOperator={fallbackOperator} />
         <div className="bg-melon-50 p-4">

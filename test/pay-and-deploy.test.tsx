@@ -1,3 +1,4 @@
+import type { RelayrDestinationProgress } from "@/hooks/useReviewedRelayr";
 import type {
   ChainPayment,
   RelayrGetBundleResponse,
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   /** Whether a wallet is connected. ButtonWithWallet's own test pins what it shows without one. */
   connected: true,
   bundle: {
+    results: [] as RelayrDestinationProgress[],
     response: undefined as RelayrGetBundleResponse | undefined,
     error: undefined as unknown,
     isPolling: false,
@@ -95,6 +97,7 @@ beforeEach(() => {
   mocks.safe = false;
   mocks.connected = true;
   mocks.bundle = {
+    results: [],
     response: undefined,
     error: undefined,
     isPolling: false,
@@ -110,29 +113,39 @@ beforeEach(() => {
 describe("PayAndDeploy settlement", () => {
   const BASE_PAYMENT: ChainPayment = { ...PAYMENT, chain: 8453, amount: "0x38d7ea4c68000" };
 
-  it.each([
-    { preferred: 8453, payments: [PAYMENT, BASE_PAYMENT], shown: "Base (0.001 ETH)" },
-    { preferred: 10, payments: [PAYMENT], shown: "Ethereum (1 ETH)" },
-    { preferred: 10, payments: [PAYMENT, BASE_PAYMENT], shown: "Select chain" },
-    { preferred: undefined, payments: [PAYMENT, BASE_PAYMENT], shown: "Select chain" },
-  ])(
-    "preselects $shown for chain $preferred and $payments.length quotes",
-    ({ preferred, payments, shown }) => {
+  it.each([[PAYMENT], [PAYMENT, BASE_PAYMENT]].map((payments) => ({ payments })))(
+    "requires a funding choice with $payments.length options",
+    ({ payments }) => {
       render(
         <PayAndDeploy
           relayrResponse={{ ...QUOTE, payment_info: payments }}
-          preferredPaymentChainId={preferred}
           revnetTokenSymbol="REV"
         />,
       );
-
-      expect(screen.getByRole("combobox")).toHaveTextContent(shown);
-      expect(screen.getByRole("button", { name: "Pay and launch" })).toHaveProperty(
-        "disabled",
-        shown === "Select chain",
-      );
+      expect(screen.getByRole("combobox")).toHaveTextContent("Select chain");
+      expect(screen.getByRole("button", { name: "Pay and launch" })).toBeDisabled();
     },
   );
+
+  it("asks for another funding choice after a stale quote is rebuilt", async () => {
+    const rebuild = vi.fn().mockResolvedValue({ ...QUOTE, bundle_uuid: "fresh" });
+    render(
+      <PayAndDeploy
+        relayrResponse={QUOTE}
+        revnetTokenSymbol="REV"
+        quotedStageStart={{ timestamp: 1, explicit: false }}
+        rebuildStaleQuote={rebuild}
+      />,
+    );
+    fireEvent.click(screen.getByRole("combobox"));
+    fireEvent.click(screen.getByRole("option", { name: "Ethereum (1 ETH)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pay and launch" }));
+    await waitFor(() => expect(rebuild).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Pay and launch" })).toBeDisabled(),
+    );
+    expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
+  });
 
   it("shows a verification failure without a bundle response and keeps funding locked", async () => {
     const view = render(component());
@@ -165,6 +178,10 @@ describe("PayAndDeploy settlement", () => {
       mocks.bundle = {
         ...mocks.bundle,
         isComplete: true,
+        results: [
+          { transactionUuid: "ethereum-deploy", chainId: 1, status: "confirmed", hash: HASH },
+          { transactionUuid: "base-deploy", chainId: 8453, status: "confirmed", hash: BASE_HASH },
+        ],
         response: {
           bundle_uuid: QUOTE.bundle_uuid,
           transactions: [
@@ -205,6 +222,50 @@ describe("PayAndDeploy settlement", () => {
       expect(screen.getByRole("button", { name: "Pay and launch" })).toBeDisabled();
     },
   );
+
+  it("opens the confirmed chain while its sibling remains pending, even when Relayr claims success for both", () => {
+    mocks.bundle.response = {
+      bundle_uuid: QUOTE.bundle_uuid,
+      transactions: [
+        {
+          tx_uuid: "first",
+          request: { chain: 1 },
+          status: { state: "Success", data: { hash: HASH } },
+        },
+        {
+          tx_uuid: "second",
+          request: { chain: 8453 },
+          status: { state: "Success", data: { hash: BASE_HASH } },
+        },
+      ],
+    } as RelayrGetBundleResponse;
+    mocks.bundle.results = [
+      { transactionUuid: "second", chainId: 8453, status: "confirmed", hash: BASE_HASH },
+    ];
+    render(component());
+    expect(screen.getByText("pending")).toBeVisible();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Go to your revnet" })).toHaveAttribute(
+      "data-chain",
+      "8453",
+    );
+  });
+
+  it("can close after broadcast and keeps the exact funding transaction linked during receipt polling", async () => {
+    let finish!: (hash: string) => void;
+    mocks.sendRelayrTx.mockImplementation((_payment, options) => {
+      options.onSubmitted(HASH);
+      return new Promise((resolve) => (finish = resolve));
+    });
+    render(component());
+    await confirmPayment();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("link")).toHaveAttribute("href", `https://etherscan.io/tx/${HASH}`);
+    expect(screen.getByRole("button", { name: "Pay and launch" })).toBeDisabled();
+    finish(HASH);
+    await waitFor(() => expect(mocks.startPolling).toHaveBeenCalledOnce());
+  });
 
   it("keeps a submitted Safe proposal locked and explains the remaining action", async () => {
     mocks.safe = true;

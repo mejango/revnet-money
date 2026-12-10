@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { TxProgress } from "@/components/ui/TxProgress";
 import { useToast } from "@/components/ui/use-toast";
+import { useRelayrWriteProgress } from "@/hooks/useRelayrWriteProgress";
 import {
   isSafeProposalPendingError,
   reviewClosed,
@@ -53,7 +54,7 @@ import {
 } from "@/lib/project-metadata-write";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { useSafeConnection } from "@/lib/safe-connector";
-import { preselectedRelayrPayment, relayrPaymentOptions } from "@/lib/transaction-review";
+import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatHexEther, formatWalletError } from "@/lib/utils";
 import { wagmiConfig } from "@/lib/wagmiConfig";
 import { JBChainId, jbControllerAbi, JBCoreContracts } from "@bananapus/nana-sdk-core";
@@ -136,10 +137,15 @@ interface Props {
     Pick<Project, "projectId" | "token" | "chainId"> & Partial<Pick<Project, "suckerGroupId">>
   >;
   triggerVariant?: "default" | "outline" | "secondary";
+  initiallyOpen?: boolean;
 }
 
-export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Props) {
-  const [open, setOpen] = useState(false);
+export function EditMetadataDialog({
+  projects,
+  triggerVariant = "outline",
+  initiallyOpen = false,
+}: Props) {
+  const [open, setOpen] = useState(initiallyOpen);
   const { metadata } = useJBProjectMetadataContext();
   const { contractAddress } = useJBContractContext();
   const displayedChainId = useJBChainId();
@@ -154,6 +160,8 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
     !viaSafe &&
     areRelayrChainsCompatible(projects.map((project) => project.chainId));
 
+  const progress = useRelayrWriteProgress();
+  const resetProgress = progress.reset;
   const { getRelayrTxQuote, reset: resetRelayr } = useGetRelayrTxQuote();
   const { sendRelayrTx } = useSendRelayrTx();
   const [relayrQuote, setRelayrQuote] = useState<RelayrPostBundleResponse | null>(null);
@@ -251,8 +259,9 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
   const resetQuote = useCallback(() => {
     setRelayrQuote(null);
     selectPayment(null);
+    resetProgress();
     resetRelayr();
-  }, [resetRelayr, selectPayment, setRelayrQuote]);
+  }, [resetProgress, resetRelayr, selectPayment, setRelayrQuote]);
 
   const closeReview = useCallback(() => {
     setReviewed(null);
@@ -454,12 +463,15 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
         });
       }
 
-      const quote = await getRelayrTxQuote(relayrTransactions);
+      const quote = await getRelayrTxQuote(relayrTransactions, {
+        onSigning: progress.onSigning,
+        onMessage: progress.onMessage,
+      });
       if (!quote) throw new Error("Failed to get relayr tx quote");
 
       setRelayrQuote(quote);
-      // Signing may switch the wallet; prefer the chain captured before this submission.
-      selectPayment(preselectedRelayrPayment(quote.payment_info, connectedChainId));
+      selectPayment(null);
+      progress.onMessage("Choose a funding chain.");
       return true;
     } catch (e: unknown) {
       if (reviewClosed(e)) {
@@ -502,18 +514,22 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
     setBusy(true);
     setError(null);
     try {
-      gate.assertVerified(projects);
-      const hash = await sendRelayrTx(selectedPayment);
-      if (submittedViaSafe(hash)) {
-        setProposed("Payment proposed to Safe. Approve and execute it there.");
-        toast({
-          title: "Safe payment proposal submitted",
-          description:
-            "The bundle is not paid yet. Approve and execute this proposal in Safe; do not submit another payment.",
+      if (progress.fundingBundle !== relayrQuote.bundle_uuid) {
+        gate.assertVerified(projects);
+        const hash = await sendRelayrTx(selectedPayment, {
+          onMessage: progress.onMessage,
+          onSubmitted: () => progress.setFundingBundle(relayrQuote.bundle_uuid),
         });
-        return;
+        if (submittedViaSafe(hash)) {
+          const message = "Payment proposed to Safe. Approve and execute it there.";
+          setProposed(message);
+          toast({ title: "Safe payment proposal submitted", description: message });
+          return;
+        }
+        progress.setFundingBundle(relayrQuote.bundle_uuid);
       }
-      await waitForRelayrBundle(relayrQuote.bundle_uuid);
+      progress.onMessage("Checking destination transactions…");
+      await waitForRelayrBundle(relayrQuote.bundle_uuid, undefined, progress.onResults);
 
       toast({
         title: "Metadata updated on every chain",
@@ -725,15 +741,21 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
             open
             onClose={() => closeReview()}
             title="Confirm metadata"
-            preparing={!reviewed || (relayed && !relayrQuote)}
+            preparing={!reviewed}
+            stepsIntro={
+              relayed
+                ? "Sign the authorizations, then choose a chain to fund the relay."
+                : undefined
+            }
             steps={
               relayed
-                ? [
-                    ...projects.map((project) => ({
-                      title: `Sign the authorization on ${chainDisplayName(project.chainId)}`,
-                    })),
-                    { title: relayFee ? `Pay ${relayFee} to relay` : "Pay to relay" },
-                  ]
+                ? progress.steps(
+                    projects.map((project) => project.chainId),
+                    selectedPayment && relayFee
+                      ? `Pay ${relayFee} on ${chainDisplayName(selectedPayment.chain)}`
+                      : "Pay the relay fee",
+                    !!relayrQuote,
+                  )
                 : projects.map((project) => ({
                     title: `Save changes on ${chainDisplayName(project.chainId)}`,
                   }))
@@ -744,7 +766,7 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
             start={relayed ? undefined : () => void handleSubmit()}
             busy={Boolean(preparing) || busy || isPending}
             complete={proposed !== null}
-            status={proposed ?? preparing ?? submissionStatus}
+            status={proposed ?? progress.message ?? preparing ?? submissionStatus}
             error={error}
             rows={reviewed ? metadataContext(reviewed.destinations) : []}
             footerContent={
@@ -759,14 +781,14 @@ export function EditMetadataDialog({ projects, triggerVariant = "outline" }: Pro
                           null,
                       )
                     }
-                    disabled={busy}
+                    disabled={busy || !!progress.fundingBundle || !!proposed}
                   />
                   <Button
                     className="mt-3 w-full"
-                    disabled={busy || !selectedPayment}
+                    disabled={busy || !selectedPayment || !!proposed}
                     onClick={() => void handlePayAndSubmit()}
                   >
-                    Pay and submit
+                    {progress.fundingBundle ? "Check progress" : "Pay and submit"}
                   </Button>
                 </>
               ) : undefined

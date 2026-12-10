@@ -1,3 +1,4 @@
+import type { RelayrSigningProgress } from "@/hooks/useReviewedRelayr";
 import { formatShortDateTime } from "@/lib/date";
 import { useFormContext } from "@/lib/forms";
 import type { JBChainId, RelayrPostBundleResponse } from "@/lib/nana/types";
@@ -28,15 +29,14 @@ export type DirectDeployment = { chainId: JBChainId; hash: string };
 export function DeployRevnetForm({
   relayrResponse,
   resetRelayrResponse,
-  preferredPaymentChainId,
+  signing,
   directDeployment,
   quotedStageStart,
   rebuildStaleQuote,
 }: {
   relayrResponse?: RelayrPostBundleResponse;
   resetRelayrResponse: () => void;
-  /** The chain the wallet was on when the launch started, before signing switched it. */
-  preferredPaymentChainId?: number;
+  signing?: RelayrSigningProgress;
   /** The submitted transaction when a single-chain deploy went straight to the wallet. */
   directDeployment?: DirectDeployment | null;
   /** The stage 1 start time encoded in the current quote. */
@@ -53,7 +53,7 @@ export function DeployRevnetForm({
   useTestData(reopenSections);
 
   const validBundle = !!relayrResponse?.bundle_uuid;
-  const disabled = validBundle;
+  const disabled = validBundle || !!directDeployment;
 
   return (
     <div className="mx-auto my-20 max-w-6xl gap-x-6 gap-y-6 px-4 sm:px-8 md:grid md:grid-cols-3 xl:gap-y-0 xl:px-0">
@@ -94,13 +94,17 @@ export function DeployRevnetForm({
         <Divider />
         <OperatorSection disabled={disabled} />
         <Divider />
-        <DeploySection validBundle={validBundle} disabled={disabled} />
+        <DeploySection
+          validBundle={validBundle}
+          disabled={disabled}
+          signing={signing}
+          submitted={!!directDeployment}
+        />
       </Fragment>
       {relayrResponse && (
         <QuoteResponse
           relayrResponse={relayrResponse}
           reset={resetRelayrResponse}
-          preferredPaymentChainId={preferredPaymentChainId}
           quotedStageStart={quotedStageStart}
           rebuildStaleQuote={rebuildStaleQuote}
         />

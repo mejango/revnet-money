@@ -11,6 +11,7 @@ import {
   type DraftItem,
 } from "@/components/shop/itemDraft";
 import { ItemDraftFields } from "@/components/shop/ItemDraftFields";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +23,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TxError } from "@/components/ui/TxError";
-import { TxProgress } from "@/components/ui/TxProgress";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { reviewClosed } from "@/lib/review-refusal";
@@ -59,6 +59,7 @@ export function AddItemsModal({
   const queryClient = useQueryClient();
   const { address } = useAccount();
   const { runBatch, getPendingBatch } = useMultichainBatch();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
   const scope = `shop-add:${chainId}:${projectId}`;
   const saved = getPendingBatch(scope);
   const peers = useShopDestinations(projects, chainId, projectId);
@@ -159,6 +160,7 @@ export function AddItemsModal({
 
   const review = async () => {
     if (!address || busy || !destinations.length) return;
+    setCallProgress([]);
     setError(null);
     setPhase("checking");
     try {
@@ -218,6 +220,7 @@ export function AddItemsModal({
 
   const submit = async (resume = false) => {
     if (!address || busy || (resume && gate.blocked)) return;
+    setCallProgress([]);
     setError(null);
     setProgress(null);
     try {
@@ -250,6 +253,7 @@ export function AddItemsModal({
         label: "Add shop items",
         context: resume ? undefined : context,
         scope,
+        onCallProgress: setCallProgress,
         onProgress: setProgress,
         calls: resume
           ? []
@@ -302,7 +306,7 @@ export function AddItemsModal({
         : phase === "simulating"
           ? "Simulating…"
           : phase === "sending"
-            ? "Confirm in wallet…"
+            ? "Preparing shop transactions…"
             : phase === "confirming"
               ? "Confirming…"
               : null);
@@ -491,24 +495,27 @@ export function AddItemsModal({
           </>
         )}
       </DialogContent>
-      {reviewing ? (
-        <TxProgress
+      {reviewing || (busy && saved) ? (
+        <BatchTxProgress
+          progress={callProgress}
+          saved={saved}
           open
           onClose={() => setReviewing(false)}
           title="Confirm items"
           preparing={phase === "checking"}
-          steps={[
-            {
-              title: `Add ${items.length} item${items.length === 1 ? "" : "s"}`,
-              detail: `One call per selected collection across ${destinations.length} chain${destinations.length === 1 ? "" : "s"}.`,
-            },
-          ]}
-          activeIndex={busy ? 0 : -1}
-          start={() => void submit()}
+          steps={
+            reviewing
+              ? (prepared?.map((row) => row.destination) ?? destinations).map((destination) => ({
+                  key: `${destination.chainId}:${destination.projectId}`,
+                  title: `Add items to project #${destination.projectId} on ${chainDisplayName(destination.chainId)}`,
+                }))
+              : []
+          }
+          start={reviewing ? () => void submit() : undefined}
           busy={busy}
           status={status}
           error={error}
-          rows={context}
+          rows={reviewing ? context : undefined}
         />
       ) : null}
     </Dialog>

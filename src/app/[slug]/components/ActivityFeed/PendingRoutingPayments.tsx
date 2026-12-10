@@ -2,9 +2,10 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { BatchTxProgress } from "@/components/ui/BatchTxProgress";
 import { LoadingText } from "@/components/ui/LoadingText";
 import { TxError } from "@/components/ui/TxError";
-import { SummaryRow, TxProgress } from "@/components/ui/TxProgress";
+import { SummaryRow } from "@/components/ui/TxProgress";
 import { useHydrated } from "@/hooks/useHydrated";
 import {
   useMultichainBatch,
@@ -32,14 +33,6 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 
 type Prepared = Awaited<ReturnType<typeof preparePendingRouterPayment>>;
-
-const routingCallSteps = {
-  pending: { status: "Waiting", state: "pending" },
-  submitted: { status: "Checking result", state: "active" },
-  confirmed: { status: "Confirmed", state: "complete" },
-  reverted: { status: "Reverted", state: "failed" },
-  skipped: { status: "Already handled", state: "complete" },
-} as const;
 
 /** Gateway constants and token labels, kept across display passes for the life of the page. */
 const fixedPendingReads: PendingReadCache["fixed"] = new Map();
@@ -531,24 +524,23 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
         </div>
       </details>
       <TxError error={open ? null : error} />
-      <TxProgress
+      <BatchTxProgress
+        progress={callProgress}
+        saved={savedSelection ?? undefined}
         open={open}
         onClose={closeReview}
         title="Retry payments"
-        steps={(savedSelection
-          ? savedDetails.map((payment) => ({
-              key: payment.id,
-              title: `${payment.amountLabel} to ${projectName(payment.chainId, payment.projectId)}`,
-            }))
-          : (reviewed ?? []).map(({ payment }) => ({
-              key: payment.id,
-              title: `${payment.amountLabel} to ${projectName(payment.indexed.chainId, payment.indexed.projectId)}`,
-            }))
-        ).map((step, index) => ({
-          ...step,
-          ...(callProgress?.[index] ? routingCallSteps[callProgress[index].status] : {}),
-        }))}
-        activeIndex={busy ? 0 : -1}
+        steps={
+          savedSelection
+            ? savedDetails.map((payment) => ({
+                key: payment.id,
+                title: `${payment.amountLabel} to ${projectName(payment.chainId, payment.projectId)}`,
+              }))
+            : (reviewed ?? []).map(({ payment }) => ({
+                key: payment.id,
+                title: `${payment.amountLabel} to ${projectName(payment.indexed.chainId, payment.indexed.projectId)}`,
+              }))
+        }
         stepsIntro="Pay network fees only. Each payment has its own result."
         start={needsReview ? undefined : () => void submit()}
         preparing={!savedSelection && !reviewed}
@@ -657,7 +649,7 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
             </div>
           ))}
         </div>
-      </TxProgress>
+      </BatchTxProgress>
     </section>
   );
 }

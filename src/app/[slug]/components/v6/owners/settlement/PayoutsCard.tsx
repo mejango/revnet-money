@@ -2,10 +2,10 @@
 
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TxError } from "@/components/ui/TxError";
-import { TxProgress } from "@/components/ui/TxProgress";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { reviewClosed } from "@/lib/review-refusal";
@@ -64,6 +64,7 @@ function defaultMinimum(option: PayoutOption, amount: string): string {
 export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
   const { address } = useAccount();
   const { runBatch, getPendingBatch } = useMultichainBatch();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
   const scope = `payouts:${chainProjectsKey(chains)}`;
   const pending = getPendingBatch(scope);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -101,6 +102,7 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
   const buildReview = async () => {
     if (!address || busy) return;
     setBusy(true);
+    setCallProgress([]);
     setError(null);
     try {
       const selectedRows = data.filter((row) => selected.has(row.chainId));
@@ -142,6 +144,7 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
       return;
     }
     setBusy(true);
+    setCallProgress([]);
     setError(null);
     try {
       if (!resume) gate.assertVerified(review!.destinations.map(({ option }) => option));
@@ -150,6 +153,7 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
         context: resume ? undefined : payoutContext(review!),
         scope,
         calls: resume ? [] : review!.destinations.map(({ call }) => call),
+        onCallProgress: setCallProgress,
         onProgress: setStatus,
       });
       setStatus(
@@ -348,23 +352,24 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
         </p>
       ) : null}
       <TxError error={review ? null : error} />
-      {review ? (
-        <TxProgress
+      {review || (busy && pending) ? (
+        <BatchTxProgress
+          progress={callProgress}
+          saved={pending}
           open
           onClose={() => {
             if (!busy) setReview(null);
           }}
           title="Review project payouts"
-          steps={review.destinations.map(({ option }) => ({
+          steps={(review?.destinations ?? []).map(({ option }) => ({
             key: option.key,
             title: `Send payouts on ${chainName(option.chainId)}`,
           }))}
-          activeIndex={busy ? 0 : -1}
-          start={() => void submit()}
+          start={review ? () => void submit() : undefined}
           busy={busy}
           status={status}
           error={error}
-          rows={payoutContext(review)}
+          rows={review ? payoutContext(review) : undefined}
         />
       ) : null}
     </section>

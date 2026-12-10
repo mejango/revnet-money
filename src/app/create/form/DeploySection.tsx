@@ -3,6 +3,7 @@ import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { itemSplitHooks } from "@/components/shop/itemDraft";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { TxProgress } from "@/components/ui/TxProgress";
+import type { RelayrSigningProgress } from "@/hooks/useReviewedRelayr";
 import { hasErrors } from "@/lib/forms";
 import type { JBChainId } from "@/lib/nana/types";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
@@ -27,9 +28,13 @@ import { useCreateForm } from "./useCreateForm";
 export function DeploySection({
   disabled = false,
   validBundle = false,
+  signing,
+  submitted = false,
 }: {
   disabled?: boolean;
   validBundle?: boolean;
+  signing?: RelayrSigningProgress;
+  submitted?: boolean;
 }) {
   const {
     revnetTokenSymbol,
@@ -169,7 +174,7 @@ export function DeploySection({
             {stickyProblem}
           </p>
         ) : null}
-        {review && values.chainIds[0] ? (
+        {review && !submitted && values.chainIds[0] ? (
           <TxProgress
             open
             onClose={() => setReview(false)}
@@ -182,7 +187,13 @@ export function DeploySection({
                       detail: "Creates the revnet with the terms you chose.",
                     },
                   ]
-                : values.chainIds.map((chainId) => ({
+                : values.chainIds.map((chainId, index) => ({
+                    state:
+                      !signing || index > signing.index
+                        ? "pending"
+                        : index < signing.index || signing.phase === "signed"
+                          ? "complete"
+                          : "active",
                     key: String(chainId),
                     title: `Sign the authorization for ${chainDisplayName(chainId)}`,
                   }))
@@ -192,7 +203,7 @@ export function DeploySection({
                 ? undefined
                 : `Your wallet will ask for ${values.chainIds.length} signatures. The relay payment comes after the quote.`
             }
-            activeIndex={isSubmitting ? 0 : -1}
+            activeIndex={singleChain && isSubmitting ? 0 : -1}
             start={() => {
               void submitForm().finally(() => setReview(false));
             }}

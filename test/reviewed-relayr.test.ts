@@ -189,12 +189,24 @@ describe("Relayr destination transaction tracking", () => {
       response.transactions[0].tx_uuid = TX_UUIDS[0];
       response.transactions[0].request.data = exec;
       respond(response);
-      const result = modules.relayr.waitForRelayrBundle(BUNDLE_UUID);
+      const observer = vi.fn<(rows: readonly RelayrDestinationProgress[]) => void>();
+      const result = modules.relayr.waitForRelayrBundle(BUNDLE_UUID, undefined, observer);
       if (reject) {
         await expect(result).rejects.toThrow(/incomplete recipient/);
         expect(modules.activity.transactionActivitySnapshot()[0].status).not.toBe("success");
       } else if (logs.length) await expect(result).resolves.toBeTruthy();
       else await expect(result).rejects.toThrow(/ExecutionSuccess/);
+      const confirmed = observer.mock.calls.flatMap(([rows]) =>
+        rows.filter((row) => row.status === "confirmed"),
+      );
+      if (logs.length && !reject)
+        expect(confirmed).toContainEqual({
+          chainId: 1,
+          transactionUuid: TX_UUIDS[0],
+          status: "confirmed",
+          hash: HASH,
+        });
+      else expect(confirmed).toEqual([]);
     }
   });
 
@@ -209,8 +221,8 @@ describe("Relayr destination transaction tracking", () => {
     );
     expect(onUpdate).toHaveBeenCalledWith(response);
     expect(onResults.mock.calls).toEqual([
-      [[{ transactionUuid: "transaction", hash: HASH, status: "submitted" }]],
-      [[{ transactionUuid: "transaction", hash: HASH, status: "confirmed" }]],
+      [[{ transactionUuid: "transaction", chainId: 1, hash: HASH, status: "submitted" }]],
+      [[{ transactionUuid: "transaction", chainId: 1, hash: HASH, status: "confirmed" }]],
     ]);
     expect(activity.transactionActivitySnapshot()[0]).toMatchObject({
       status: "success",
@@ -270,7 +282,7 @@ describe("Relayr destination transaction tracking", () => {
     mocks.getTransactionReceipt.mockImplementation(async ({ hash }: { hash: typeof HASH }) =>
       hash === HASH
         ? onchain(PAYMENT_TARGET, payment().calldata)
-        : hash === hashes[0]
+        : hash === hashes[13]
           ? lastReceipt.promise
           : { ...onchain(TARGET, "0x1234", 0n), transactionHash: hash },
     );
@@ -289,33 +301,118 @@ describe("Relayr destination transaction tracking", () => {
     const second = relayr.waitForRelayrBundle(BUNDLE_UUID, undefined, observer);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(observer).toHaveBeenCalledTimes(1);
-    expect(observer.mock.lastCall![0].filter((row) => row.status === "submitted")).toHaveLength(12);
+    expect(observer.mock.lastCall![0].filter((row) => row.status === "confirmed")).toHaveLength(11);
+    expect(observer.mock.lastCall![0].filter((row) => row.status === "submitted")).toHaveLength(1);
     expect(observer.mock.lastCall![0].slice(0, 2)).toEqual([
-      { transactionUuid: "transaction-13", status: "pending" },
-      { transactionUuid: "transaction-12", status: "pending" },
+      { transactionUuid: "transaction-13", chainId: 1, status: "pending" },
+      { transactionUuid: "transaction-12", chainId: 1, status: "pending" },
     ]);
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(observer.mock.lastCall![0].every((row) => row.status === "submitted")).toBe(true);
     // An API success and receipt do not confirm a row before canonical block proof.
     firstCanonical.resolve({ hash: BLOCK_HASH });
     await vi.advanceTimersByTimeAsync(0);
+    expect(observer.mock.lastCall![0].filter((row) => row.status === "confirmed")).toHaveLength(12);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(observer.mock.lastCall![0].filter((row) => row.status === "confirmed")).toHaveLength(13);
-    expect(observer.mock.lastCall![0].at(-1)).toEqual({
-      transactionUuid: "transaction-0",
-      hash: hashes[0],
+    expect(observer.mock.lastCall![0][0]).toEqual({
+      transactionUuid: "transaction-13",
+      chainId: 1,
+      hash: hashes[13],
       status: "submitted",
     });
-    lastReceipt.resolve({ ...onchain(TARGET, "0x1234", 0n), transactionHash: hashes[0] });
+    lastReceipt.resolve({ ...onchain(TARGET, "0x1234", 0n), transactionHash: hashes[13] });
     await expect(Promise.all([first, second])).resolves.toEqual([final, final]);
     expect(observer.mock.lastCall![0].every((row) => row.status === "confirmed")).toBe(true);
     expect(mocks.getTransactionReceipt).toHaveBeenCalledTimes(16);
-    expect(mocks.getBlock).toHaveBeenCalledTimes(16);
+    expect(mocks.getBlock).toHaveBeenCalledTimes(28);
     expect(activity.transactionActivitySnapshot()[0].status).toBe("success");
     const previousCalls = observer.mock.calls.length;
     // Completed callers are unsubscribed before another watcher for the same bundle begins.
     await relayr.waitForRelayrBundle(BUNDLE_UUID);
     expect(observer).toHaveBeenCalledTimes(previousCalls);
+  });
+
+  it("rechecks an already-paid saved bundle after an API outage and withdraws proof on a reorg", async () => {
+    vi.useFakeTimers();
+    const { relayr, activity } = await freshModules();
+    const saved = activity.transactionActivitySnapshot()[0];
+    const original = saved.relayrExpectedTransactions![0];
+    activity.updateTransactionActivity(saved.id, {
+      relayrExpectedTransactions: [
+        original,
+        { ...original, transactionUuid: "later", chainId: 10 },
+      ],
+    });
+    const [firstHash, otherHash] = ["11", "22"].map((fill) => `0x${fill.repeat(32)}` as const);
+    let reorg = false;
+    let final = false;
+    let offline = false;
+    const get = vi.fn(async () => {
+      if (offline) throw new Error("Relayr status temporarily unavailable");
+      const first = bundle().transactions[0];
+      return Response.json({
+        ...bundle(),
+        transactions: [
+          { ...first, status: { state: "Pending", data: { hash: firstHash } } },
+          {
+            ...first,
+            tx_uuid: "later",
+            request: { ...first.request, chain: 10 },
+            status: final ? { state: "Pending", data: { hash: otherHash } } : { state: "Pending" },
+          },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    const chainReceipt = ({ hash }: { hash: typeof HASH }) =>
+      hash === HASH
+        ? onchain(PAYMENT_TARGET, payment().calldata)
+        : {
+            ...onchain(TARGET, "0x1234", 0n),
+            hash,
+            transactionHash: hash,
+            blockNumber: 200n,
+            blockHash: final ? otherHash : firstHash,
+          };
+    mocks.getTransaction.mockImplementation(async (args) => chainReceipt(args));
+    mocks.getTransactionReceipt.mockImplementation(async (args) => chainReceipt(args));
+    mocks.getBlock.mockImplementation(async ({ blockNumber }) => ({
+      hash: blockNumber === 200n ? (reorg ? otherHash : firstHash) : BLOCK_HASH,
+    }));
+    relayr.resumePendingRelayrBundles();
+    const observer = vi.fn<(rows: readonly RelayrDestinationProgress[]) => void>();
+    const watching = relayr.waitForRelayrBundle(BUNDLE_UUID, undefined, observer);
+    const controller = new AbortController();
+    const closed = vi.fn();
+    const dismissed = relayr.waitForRelayrBundle(BUNDLE_UUID, undefined, closed, controller.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(observer.mock.lastCall![0]).toMatchObject([
+      { chainId: 1, status: "confirmed", hash: firstHash },
+      { chainId: 10, status: "pending" },
+    ]);
+    controller.abort();
+    const updatesBeforeDismissal = closed.mock.calls.length;
+    offline = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(activity.transactionActivitySnapshot()[0]).toMatchObject({
+      status: "pending",
+      hash: HASH,
+    });
+    offline = false;
+    reorg = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(observer.mock.lastCall![0][0]).toMatchObject({ status: "submitted", hash: firstHash });
+    expect(activity.transactionActivitySnapshot()[0].status).toBe("pending");
+    final = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    await Promise.all([watching, dismissed]);
+    expect(closed).toHaveBeenCalledTimes(updatesBeforeDismissal);
+    expect(observer.mock.lastCall![0].map((row) => row.status)).toEqual(["confirmed", "confirmed"]);
+    expect(activity.transactionActivitySnapshot()[0]).toMatchObject({
+      status: "success",
+      hash: HASH,
+    });
+    expect(get).toHaveBeenCalledTimes(4);
   });
 
   it("never publishes confirmation or records success when destination action proof fails", async () => {
@@ -340,7 +437,7 @@ describe("Relayr destination transaction tracking", () => {
       /incomplete recipient/,
     );
     expect(observer.mock.calls).toEqual([
-      [[{ transactionUuid: "transaction", hash: HASH, status: "submitted" }]],
+      [[{ transactionUuid: "transaction", chainId: 1, hash: HASH, status: "submitted" }]],
     ]);
     expect(
       activity.transactionActivitySnapshot()[0].relayrExpectedTransactions![0].receiptStatus,

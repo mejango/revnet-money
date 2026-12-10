@@ -2697,3 +2697,24 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 - **Resource budget:** Reuse the existing hold regression, shared dependencies and CI. No wallet transactions.
 
 - [ ] Verify and release the explicit repeat-payment choice.
+
+## Responsive transaction and Relayr progress
+
+## Plan refinement
+
+- **Objective:** Keep Revnet responsive during a submitted payment. Show the current wallet signature, deliberate funding choice and amount, one funding attempt, and individual destination outcomes as chain evidence arrives. Resume a paid bundle without another send.
+- **System fit:** The reviewed Relayr hook owns signatures, authenticated quotes, funding and shared bundle polling. Operator/editor, batch and create views consume this evidence. Direct payments remain with the reviewed wallet send and receipt owners.
+- **Reuse and simplicity:** Extend the shared hook and existing step rows at their normal entry points. Keep the existing recovery journal, onchain verification and native Revnet branding.
+- **Evidence and unknowns:** Forwarded requests currently sign inside a loop with no per-signature updates. A preferred or sole network is preselected. The poller waits for every service status before verifying individual receipts. Check the direct payment UI and supported raw/forwarded/Safe surfaces independently.
+- **Verification:** Drive four separate wallet requests and check the current chain and count, with no signing steps for raw calls. Check explicit funding selection, repeated clicks, partial destinations, settled/reverted outcomes and paid recovery. Exercise real React UI or a browser fixture with only simulated wallets, checks, typecheck and existing bundle limits.
+- **Resource budget:** Share fixtures and the existing request engine. Keep browser and test workers bounded. Push one scoped PR, verify its CI and independently check the live release.
+
+- [x] Verify direct and relay entry points and their existing progress ownership.
+- [x] Wire explicit signature, funding and independent destination receipt evidence to shared progress and active views.
+- [x] Test checkout UI and recovery and verify the build gates.
+
+### Review
+
+- All 3,428 unit tests passed locally. The targeted metadata suite passed all 24 cases through the operator’s lazy-loaded editor trigger. Both wallet inventories passed, including 19 reviewed signing or submission sites.
+- Chromium exercised the submitted payment and four separate launch signatures at five widths from 320 to 1280 px. Every signature had a distinct current step, and the fourth prompt remained responsive.
+- The production browser build met the existing bundle limits at 684.6 KiB for operator, 641.8 KiB for owners, and 1,973.0 KiB for all client JavaScript. Release tracking and hosted checks are on [PR 200](https://github.com/mejango/revnet-money/pull/200).

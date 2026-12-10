@@ -4,6 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { MAX_MEDIA_BYTES } from "@/components/shop/itemDraft";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { TxError } from "@/components/ui/TxError";
-import { TxProgress } from "@/components/ui/TxProgress";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { reviewClosed } from "@/lib/review-refusal";
@@ -143,6 +143,7 @@ export function EditItemMediaModal({
   const peers = useShopDestinations(projects, chainId, projectId);
   const queryClient = useQueryClient();
   const { runBatch, getPendingBatch } = useMultichainBatch();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
   const copy = COPY[mode];
   const scope = `shop-${mode}:${chainId}:${projectId}:${tier.id}`;
   const pending = getPendingBatch(scope);
@@ -173,6 +174,7 @@ export function EditItemMediaModal({
 
   const prepare = async () => {
     if (!address || busy) return;
+    setCallProgress([]);
     setError(null);
     setPhase("preparing");
     try {
@@ -254,6 +256,7 @@ export function EditItemMediaModal({
 
   const submit = async (resume = false) => {
     if (!address || busy || (!prepared && !resume) || (resume && gate.blocked)) return;
+    setCallProgress([]);
     setError(null);
     setPhase("sending");
     setProgress(null);
@@ -263,6 +266,7 @@ export function EditItemMediaModal({
         label: copy.label,
         context: resume ? undefined : context,
         scope,
+        onCallProgress: setCallProgress,
         onProgress: setProgress,
         calls: resume
           ? []
@@ -474,23 +478,27 @@ export function EditItemMediaModal({
           Close
         </Button>
       </DialogContent>
-      {reviewing && prepared ? (
-        <TxProgress
+      {(reviewing && prepared) || (busy && pending) ? (
+        <BatchTxProgress
+          progress={callProgress}
+          saved={pending}
           open
           onClose={() => setReviewing(false)}
           title={copy.confirm}
-          activeIndex={busy ? 0 : -1}
-          start={() => void submit()}
+          start={reviewing ? () => void submit() : undefined}
           busy={busy}
           error={error}
           status={progress}
-          rows={context}
-          steps={[
-            {
-              title: copy.step,
-              detail: "One transaction per selected chain.",
-            },
-          ]}
+          rows={reviewing ? context : undefined}
+          steps={
+            reviewing
+              ? (prepared ?? []).map(({ destination, tierId }) => ({
+                  key: `${destination.chainId}:${destination.projectId}:${tierId}`,
+                  title: `${copy.step} on ${chainDisplayName(destination.chainId)}`,
+                  detail: `Project #${destination.projectId}, item #${tierId}`,
+                }))
+              : []
+          }
         />
       ) : null}
     </Dialog>
