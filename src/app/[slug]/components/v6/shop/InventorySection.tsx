@@ -1,5 +1,6 @@
 "use client";
 
+import { parseShopItemHook, parseShopItemId, shopItemPath } from "@/lib/shop-item-link";
 import dynamic from "next/dynamic";
 
 import EtherscanLink from "@/components/EtherscanLink";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { JBChainId } from "@bananapus/nana-sdk-core";
 import { effectiveTierPrice } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import { usePayShopCredits } from "../pay/usePayShop";
@@ -68,11 +69,15 @@ export function InventorySection({
   projectId,
   projects,
   mediaById,
+  selectedItem,
+  selectedHook,
 }: {
   shop: ShopInventory;
   chainId: JBChainId;
   projectId: bigint;
   projects: ProjectItem[];
+  selectedItem: string | null;
+  selectedHook: string | null;
   mediaById: Record<number, TierMedia> | undefined;
 }) {
   const { address } = useViewedAccount();
@@ -82,12 +87,12 @@ export function InventorySection({
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   /** The one inventory modal open: an item's detail, mint or media, or adding items. */
   const [modal, setModal] = useState<
-    | { kind: "detail" | "mint"; tierId: number }
+    | { kind: "mint"; tierId: number }
     | { kind: "change"; change: ItemChange; tierId: number }
     | { kind: "add" }
     | null
   >(null);
-  const tierOf = (kind: "detail" | "mint" | "change") =>
+  const tierOf = (kind: "mint" | "change") =>
     modal?.kind === kind ? (shop.tiers.find((tier) => tier.id === modal.tierId) ?? null) : null;
 
   // Add items and free mint are shown to everyone; the modals refuse a wallet without the permission.
@@ -121,7 +126,18 @@ export function InventorySection({
     [categories, selectedCategory, shop.tiers],
   );
 
-  const detailTier = tierOf("detail");
+  const selectedId = parseShopItemId(selectedItem);
+  const selectedTier =
+    parseShopItemHook(selectedHook)?.toLowerCase() === shop.hook.toLowerCase()
+      ? shop.tiers.find((tier) => tier.id === selectedId)
+      : undefined;
+  const detailTier = modal ? null : selectedTier;
+  const closeItem = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("item");
+    url.searchParams.delete("hook");
+    window.history.replaceState(null, "", url);
+  };
   const mediaTier = tierOf("change");
   const mintTier = tierOf("mint");
   // An open item's Mint and Edit media actions open their modals from inside it.
@@ -134,6 +150,14 @@ export function InventorySection({
 
   return (
     <div className="space-y-5">
+      {selectedItem !== null && !selectedTier ? (
+        <p role="status" className="text-sm text-zinc-600">
+          This item is unavailable.{" "}
+          <button type="button" onClick={closeItem} className="underline">
+            View inventory
+          </button>
+        </p>
+      ) : null}
       <section className="bg-melon-50 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Items</h2>
@@ -210,7 +234,13 @@ export function InventorySection({
                         chainId={chainId}
                         tier={tier}
                         media={mediaById?.[tier.id]}
-                        onOpen={() => setModal({ kind: "detail", tierId: tier.id })}
+                        href={shopItemPath(chainId, projectId, tier.id, shop.hook)}
+                        onOpen={() => {
+                          const url = new URL(window.location.href);
+                          url.searchParams.set("item", String(tier.id));
+                          url.searchParams.set("hook", shop.hook.toLowerCase());
+                          window.history.pushState(null, "", url);
+                        }}
                       />
                     ))}
                   </div>
@@ -263,6 +293,7 @@ export function InventorySection({
           shop={shop}
           chainId={chainId}
           projects={projects}
+          sharePath={shopItemPath(chainId, projectId, detailTier.id, shop.hook)}
           tier={detailTier}
           media={mediaById?.[detailTier.id]}
           onMint={
@@ -276,7 +307,7 @@ export function InventorySection({
               ? (change) => setModal({ kind: "change", change, tierId: detailTier.id })
               : undefined
           }
-          onClose={() => setModal(null)}
+          onClose={closeItem}
         />
       ) : null}
 
@@ -354,15 +385,24 @@ function TierCard({
   chainId,
   tier,
   media,
+  href,
   onOpen,
 }: {
   shop: ShopInventory;
   chainId: JBChainId;
   tier: ShopTier;
   media: TierMedia | undefined;
+  href: string;
   onOpen: () => void;
 }) {
   const { quantityOf, setTierQuantity } = useTierCart(shop, chainId);
+
+  const openDetail = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    onOpen();
+  };
 
   const name = tierDisplayName(media, tier.id);
   const quantity = quantityOf(tier.id);
@@ -408,22 +448,22 @@ function TierCard({
             {quantity}
           </span>
         ) : null}
-        <button
-          type="button"
-          onClick={onOpen}
+        <a
+          href={href}
+          onClick={openDetail}
           aria-label={`View details for ${name}`}
           className="absolute inset-0 w-full"
         />
       </div>
 
       <div className="border-t border-zinc-200 bg-melon-50 p-3">
-        <button
-          type="button"
-          onClick={onOpen}
+        <a
+          href={href}
+          onClick={openDetail}
           className="block w-full truncate text-left text-sm font-medium text-zinc-900 hover:underline"
         >
           {name}
-        </button>
+        </a>
 
         <p className="mt-1 text-sm text-zinc-900">
           <span className="font-medium">

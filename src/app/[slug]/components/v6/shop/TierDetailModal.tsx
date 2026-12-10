@@ -3,6 +3,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
 import { EthereumAddress } from "@/components/EthereumAddress";
+import { ShareSheet } from "@/components/ShareSheet";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SkeletonLines } from "@/components/ui/skeleton";
@@ -17,6 +18,7 @@ import {
 } from "@bananapus/nana-sdk-core";
 import { effectiveTierPrice, getProject721Shop } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Address, PublicClient, zeroAddress } from "viem";
 import { useConfig, useReadContract } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
@@ -70,6 +72,7 @@ export function TierDetailModal({
   projects,
   tier,
   media,
+  sharePath,
   onMint,
   onChangeItem,
   onClose,
@@ -79,11 +82,13 @@ export function TierDetailModal({
   projects: ProjectItem[];
   tier: ShopTier;
   media: TierMedia | undefined;
+  sharePath: string;
   onMint?: () => void;
   /** Present for a wallet that can manage the item; each dialog refuses a missing permission. */
   onChangeItem?: (change: ItemChange) => void;
   onClose: () => void;
 }) {
+  const [sharing, setSharing] = useState(false);
   const config = useConfig();
   const { quantityOf, setTierQuantity } = useTierCart(shop, chainId);
 
@@ -171,6 +176,28 @@ export function TierDetailModal({
 
           <div className="bg-melon-50 p-5">
             <DialogTitle className="pr-8 text-xl font-medium text-zinc-900">{name}</DialogTitle>
+            <button
+              type="button"
+              className="mt-2 text-sm text-teal-700 underline underline-offset-4"
+              onClick={() => setSharing(true)}
+            >
+              Share item
+            </button>
+            {sharing ? (
+              <ShareSheet
+                heading="Share item"
+                content={{
+                  kind: "item",
+                  title: name,
+                  detail: `${formatShopAmount(effective, shop.pricing.decimals)} ${shop.pricing.symbol}${shop.collection.name ? ` • ${shop.collection.name}` : ""}`,
+                  image: media?.image,
+                  fallback: `#${tier.id}`,
+                }}
+                path={sharePath}
+                text={`${name}${shop.collection.name ? ` from ${shop.collection.name}` : ""}`}
+                onClose={() => setSharing(false)}
+              />
+            ) : null}
             {media?.description ? (
               <p className="mt-2 text-sm leading-relaxed text-zinc-600">{media.description}</p>
             ) : null}

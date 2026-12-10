@@ -2531,3 +2531,92 @@ After the confirmed payment receipt merged, all 134 integrated receipt, pay-card
 - The project renderer now uses the same Simplon Mono Light and Bold faces as the website. Using actual indexed records, the full names Banny Network, Revnet Network, Defifa Game Network and Juicebox Protocol V6 fit one visible line at 74px, 73px, 55px and 52px respectively. Longer names wrap at a readable minimum size. All four illustrations and taglines were rendered from real project metadata.
 - [x] Use the same site's Simplon Mono Regular at 500 for the project tagline only; verify it reads at feed size on all four actual project cards.
 - The final gallery renders use Simplon Mono Regular (500) for the tagline, Bold (700) for names and values, and Light (400) for metric captions. All four verified names still fit on one line.
+
+## Shop item links and payment sharing
+
+## Plan refinement
+
+- **Objective:** Give each shop item a chain, project, collection and tier-bound address, a branded share preview and public unfurl. Preserve Revnet’s existing payment artwork and offer to share a settled payment and its confirmed mints.
+- **System fit:** The inventory reads the selected tier from the project shop URL. The modal and public preview use the tier and project identity. The existing payment monitor and execution-scoped receipt determine which facts can be shared.
+- **Reuse and simplicity:** Reuse the numeric project slug, tier media, dialog and theme, project OG rendering and activity share destinations. Keep cart state and transaction review with their original owners.
+- **Evidence and unknowns:** Revnet currently shows text while pending and a checkmark after confirmation. The user scoped the archived orange to Juicebox Money. The receipt already distinguishes settled sends, matched executions and proven item mints.
+- **Verification:** Test direct links, malformed or replaced collections and unavailable items, artwork and share actions, pending and settled phases, and receipt-only purchase copy. Render the actual item sheet in a browser and run focused unit, types and bundle checks.
+- **Resource budget:** Use a fresh worktree at 356fd49a, reuse dependencies with the same lockfile, and split the independent public metadata route from the inventory and receipt changes. Replan on incompatible routing or unavailable tier metadata.
+
+- [x] Wire inventory links and share sheet.
+- [x] Render item-specific social metadata and image.
+- [x] Add confirmed payment sharing.
+- [x] Verify checks and capture the preview.
+
+### Review
+
+In Chromium, the inventory opened Work Station at its bound Base project 4 / tier 5 URL, reopened the detail after reload, copied the same link and returned to the inventory via Escape and Back. The sheet fits at 390px. The share sheet and public social image previews are in the workspace's tasks/shop-sharing-preview directory. The receipt uses proven mint names and quantities and links to the individual item when one tier minted.
+
+The production build passed. Reusing the existing shared-chunk rule for shop inventory and media brought all client JavaScript to 2026.2 KiB gzip and route-referenced JavaScript to 935.5 KiB, within every existing budget. Typechecking, changed-file lint, format ratchet, dead-code, source, wallet-write and standalone checks passed. The full unit run passed 3387 cases in the sandbox. All 19 cases requiring a public schema or local socket passed in focused retries, covering all 3406 cases. This worktree has no deployment or external post.
+
+## Confirmed receipt presentation
+
+## Plan refinement
+
+- **Objective:** Give confirmed Revnet receipts the actual Revnet mark, upper-left payment metadata, centered naturally sized minted artwork and caption, and right-aligned actions. Make the share text read like the requested payment announcement. Right-align Copy link, Post on X and More options on the item share sheet.
+- **System fit:** The confirmed receipt already owns the execution-derived project, amount, beneficiary and mint rows. Keep transaction confirmation, evidence checks, share destinations and cart ownership with their existing owners.
+- **Reuse and simplicity:** Use the existing Revnet double-chevron asset, image fallback, receipt renderer, Button and share-text formatter. Keep Farcaster available as a browser fallback for More options. Use CSS bounds to preserve each image's natural size and aspect ratio.
+- **Evidence and unknowns:** Both the product and the gallery had a generic check and a full-width image frame. Exact amount and mints still require evidence from the payment receipt. The gallery owner will update the fixture independently.
+- **Verification:** Test correct share text for proven amounts, sent-only receipts, gifted mints and multiple quantities. Inspect the actual production receipt at desktop and narrow widths, and run type, style, build and bundle checks.
+- **Resource budget:** Change the existing receipt and its dialog footer in one local commit. Reuse the verified worktree and existing deterministic fixture infrastructure.
+- [x] Update receipt presentation and share wording.
+- [x] Verify and record results.
+
+### Review
+
+The product and its gallery both previously used the generic check and stretched the art plate. The product now uses the Revnet favicon, centers borderless artwork and its caption, and pairs the transaction link with the upper-left payment metadata. The share sheet has three right-aligned initial actions, with native sharing or Farcaster and email under More options. Gifted items use recipient-aware wording.
+
+Fifty focused tests passed, including amount provenance, item labels, recipient wording, all three initial item sharing actions and desktop fallback destinations. The actual receipt DOM with production CSS measured centered, borderless 176px square artwork at 320px and 1000px viewports. The rightmost button ended at the panel's 24px inset on mobile and 25px including its border on desktop. Production build and typecheck, formatting, changed-file lint, and all bundle ceilings passed (2026.0 KiB aggregate and 935.2 KiB route-referenced). No wallet interaction or network post occurred.
+
+## Payment share preview content
+
+## Plan refinement
+
+- **Objective:** Show the complete payment post first in its share sheet, followed by each confirmed purchase's borderless artwork and caption. Preserve the shop item's branded preview.
+- **System fit:** Keep the post text and URLs with the receipt formatter and share sheet, and render exactly the receipt's proven mint list beside the text.
+- **Reuse and simplicity:** Extract the existing receipt item list for both views. Keep the actions in one share sheet and use its existing item card only in the shop.
+- **Evidence and unknowns:** The product still supplied the purchase to the item social card as if it were merchandise, although the gallery shows the actual payment post and centered artwork. Plain payments need only the message.
+- **Verification:** Exercise item card, multiple purchases, no purchases, copied post text and fallback actions. Render the actual payment-share DOM with compiled production styles at narrow and wide widths.
+- **Resource budget:** Touch only the shop share caller, receipt list and shared sheet composition, plus targeted tests and notes. Reuse the existing local worktree, dependencies and rendering checks.
+- [x] Align the product share view and verify its conditional content.
+
+### Review
+
+The share sheet displays the exact string given to copy and social destinations, with the receipt’s minted-item component directly below it. Payments proving no items have no artwork slot. Merchandise links retain their original artwork, price and wordmark. Fifty receipt, evidence and item-sheet tests passed. Browser geometry checks with the built CSS verified the message, centered 176px borderless artwork, caption and rightmost button at both 320px and 1000px. The production build, typecheck, changed-file lint, formatting and bundle budgets passed (2026.1 KiB aggregate, 935.2 KiB route-referenced).
+
+## Purchased artwork strip
+
+## Plan refinement
+
+- **Objective:** In both Revnet’s receipt and payment share, show every purchased tier in one horizontally scrollable row, retaining centered captions and indicating the alpha silhouette of the actual artwork.
+- **System fit:** ReceiptItems owns both product views and receives the confirmed mint rows. The private gallery mirrors them with its shared sample. Buttons, payment evidence and social text use their existing owners.
+- **Reuse and simplicity:** Keep one list for every item. Native horizontal overflow supplies touch and keyboard scrolling. Apply a crisp one-pixel drop-shadow to each image and leave clearance around it.
+- **Evidence and unknowns:** The prior scrollable list was vertical. The six-item sample includes opaque backgrounds and transparent garments and accessories.
+- **Verification:** Check that all six captions share a row, ArrowRight reaches the last purchase in each view, filters follow transparent and opaque artwork without cropping and one item remains centered. Run the receipt suites, browser checks, production build and bundle gate.
+- **Resource budget:** Limit the change to the shared purchased-item renderer, its styles and tests, and the corresponding gallery styles. Reuse the approved six real items for testing.
+- [x] Implement and verify the receipt and purchase-share strip.
+
+### Review
+
+The shared receipt renderer and preview show every purchased tier in one row. Chromium tested the receipt and payment share in production markup and the gallery at 320px and 1000px. A single artwork stayed centered. ArrowRight reached the sixth purchase with four pixels of outline clearance. A pixel comparison of the transparent Astronaut Suit showed changes along its silhouette and none at the image corners. The narrow production confirmation header now allows its row to shrink within the dialog. Fifty focused tests, changed-file lint, formatting, source checks, the production build and bundle budgets passed. All client JavaScript measured 2026.2 KiB gzip and route-referenced JavaScript measured 935.2 KiB.
+
+## Compact purchased image frames
+
+## Plan refinement
+
+- **Objective:** Show a compact rectangular one-pixel frame around each purchased image on Revnet receipts and payment shares, including transparent clothing and opaque backgrounds.
+- **System fit:** The shared receipt image class owns both presentations. The private gallery has one corresponding image rule. Existing mint evidence, share text and horizontal keyboard navigation stay with their owners.
+- **Reuse and simplicity:** Replace each existing image filter with a native CSS border, flush to the full image rectangle.
+- **Evidence and unknowns:** The user clarified that the image rectangle should be visible. The six-item fixture includes the Astronaut Suit, Doc Coat and Hay Field for comparing the frame across asset types.
+- **Verification:** Measure solid edges and corners around all three images in Chromium, check zero padding and natural proportions, and reach the last purchase with ArrowRight in both views at 320px and desktop.
+- **Resource budget:** Reuse the prior rendered React fixtures, real art, browser checks and focused tests. Limit the product change to the owning style and its documentation.
+- [x] Apply the compact frame and verify the client and private gallery.
+
+### Review
+
+The shared receipt image has a one-pixel #abbab0 border on all four sides with zero padding. Chromium verified every perimeter pixel on the Astronaut Suit, Doc Coat and Hay Field in the app and gallery receipt and share views at 320px and 1000px. Single-item artwork remained centered, aspect ratios held and keyboard scrolling reached the sixth purchase. All 50 focused tests, formatting, source checks, production build and bundle budgets passed.

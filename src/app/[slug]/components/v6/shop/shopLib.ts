@@ -1,16 +1,10 @@
 "use client";
 
-import { chainRevert } from "@/lib/contract-revert";
-import { cidFromIpfsUri, ipfsUriToAppUrl } from "@/lib/ipfs";
+import { cidFromIpfsUri } from "@/lib/ipfs";
 import { readAllProjectRulesets } from "@/lib/nana/rulesets";
+import { resolveTierMedia, type TierMediaSource } from "@/lib/tier-media";
 import { decodeRulesetMetadata } from "@/lib/utils";
-import {
-  formatPayAmount,
-  parseTierMetadataJson,
-  TIER_UNLIMITED_SUPPLY,
-  tierDisplayMetadata,
-  TierDisplayMetadata,
-} from "@/lib/v6/pay";
+import { formatPayAmount, TIER_UNLIMITED_SUPPLY, TierDisplayMetadata } from "@/lib/v6/pay";
 import {
   decodeEncodedIpfsUriCandidates,
   encodeIpfsUri,
@@ -37,6 +31,8 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Address, erc20Abi, formatUnits, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import { ShopCartItem, useShopCart } from "../ShopCartContext";
+export { resolveTierMedia } from "@/lib/tier-media";
+export type { TierMediaSource } from "@/lib/tier-media";
 
 export { TIER_UNLIMITED_SUPPLY };
 
@@ -454,13 +450,6 @@ async function resolveShopPricingSymbol(
 
 export type TierMedia = TierDisplayMetadata;
 
-/** The tier fields the media resolution chain needs (shop tab AND pay strip). */
-export interface TierMediaSource {
-  id: number;
-  resolvedUri: string;
-  encodedIpfsUri: `0x${string}`;
-}
-
 /**
  * Tier display metadata (name/image/category name), from the onchain
  * resolver's data URI first, then the tier's IPFS JSON. Best-effort — cards
@@ -529,68 +518,6 @@ export function useTierMedia(
       error: results.find((result) => result.error)?.error ?? null,
     }),
   });
-}
-
-/** Missing metadata stays empty; failed reads remain retryable without blocking inventory. */
-export async function resolveTierMedia(
-  tier: TierMediaSource,
-  readResolvedUri?: () => Promise<string>,
-): Promise<TierMedia> {
-  const resolved = tier.resolvedUri ? parseTierMetadataJson(tier.resolvedUri) : null;
-  if (resolved && Object.keys(resolved).length > 0) return tierDisplayMetadata(resolved);
-
-  // A digest can address bare artwork with no name, so a shop's resolver answers first. Only a
-  // revert means it has nothing for this tier; a failed read stays retryable.
-  if (readResolvedUri) {
-    const uri = await readResolvedUri().catch((error: unknown) => {
-      if (chainRevert(error)) return "";
-      throw new Error("Item details could not be loaded. Try again.");
-    });
-    const read = uri ? parseTierMetadataJson(uri) : null;
-    if (read && Object.keys(read).length > 0) return tierDisplayMetadata(read);
-  }
-
-  if (!tier.encodedIpfsUri || tier.encodedIpfsUri === ZERO_BYTES32) return {};
-  const candidates = decodeEncodedIpfsUriCandidates(tier.encodedIpfsUri);
-  if (!candidates) return {};
-  // Metadata JSON must cross the same-origin boundary: public gateways and the
-  // CID cache do not consistently send browser CORS headers. The bounded app
-  // route owns the cache/path-gateway fallbacks for each immutable candidate.
-  for (const url of candidates
-    .map(ipfsUriToAppUrl)
-    .filter((candidate): candidate is string => Boolean(candidate))) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8_000);
-      const res = await fetch(url, { signal: controller.signal }).finally(() =>
-        clearTimeout(timer),
-      );
-      if (!res.ok) continue;
-      const contentType = res.headers?.get("content-type")?.toLowerCase() ?? "";
-      if (/^(?:image|audio|video)\//u.test(contentType)) {
-        return tierDisplayMetadata({
-          image: url,
-          mediaType: contentType.split(";", 1)[0],
-        });
-      }
-      try {
-        const json = (await res.json()) as unknown;
-        return json && typeof json === "object"
-          ? tierDisplayMetadata(json as Record<string, unknown>)
-          : {};
-      } catch {
-        // Some gateways serve extension-less media as an octet stream. Once
-        // JSON parsing rules it out, let the preview treat the immutable URL
-        // as the tier's direct artwork.
-        if (contentType === "application/octet-stream") {
-          return tierDisplayMetadata({ image: url });
-        }
-      }
-    } catch {
-      // Try the next gateway.
-    }
-  }
-  throw new Error("Item details could not be loaded. Try again.");
 }
 
 /** Shopper-facing "X% off" — discountPercent is out of 200. */

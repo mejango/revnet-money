@@ -6,6 +6,7 @@ import { DateRelative } from "@/components/DateRelative";
 import EtherscanLink from "@/components/EtherscanLink";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
+import { farcasterComposeUrl } from "@/lib/farcaster-compose";
 import { useJBTokenContext } from "@/lib/nana/project";
 import type { JBChainId } from "@/lib/nana/types";
 import { stickyRecipientLabel } from "@/lib/sticky";
@@ -455,10 +456,7 @@ export function ActivityItemRow({
       }
     }
 
-    const composer = new URL("https://farcaster.xyz/~/compose");
-    composer.searchParams.set("text", shareText);
-    composer.searchParams.append("embeds[]", embedUrl);
-    window.open(composer, "_blank", "noopener,noreferrer");
+    window.open(farcasterComposeUrl(shareText, embedUrl), "_blank", "noopener,noreferrer");
   };
 
   return (

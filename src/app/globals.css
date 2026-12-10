@@ -679,3 +679,7 @@ input[type="range"]::-moz-range-thumb {
     animation: none;
   }
 }
+
+.receipt-item-art {
+  border: 1px solid #abbab0;
+}

@@ -117,18 +117,21 @@ describe("lazily loaded dialogs", () => {
   });
 
   it("loads a shop item's details on hover and opens them on click", async () => {
-    render(
+    const inventory = (selectedItem: string | null, selectedHook: string | null = shop.hook) =>
       withQueries(
         <InventorySection
+          selectedItem={selectedItem}
+          selectedHook={selectedHook}
           shop={shop}
           chainId={1}
           projectId={1n}
           projects={[]}
           mediaById={undefined}
         />,
-      ),
-    );
-    const card = screen.getByRole("button", { name: /View details for/u });
+      );
+    const { rerender } = render(inventory(null));
+    const card = screen.getByRole("link", { name: /View details for/u });
+    expect(card).toHaveAttribute("href", `/eth:1/shop?item=1&hook=${shop.hook}`);
     expect(loaded.detail).not.toHaveBeenCalled();
     fireEvent.pointerEnter(card.parentElement!.parentElement!);
     await settle();
@@ -136,9 +139,18 @@ describe("lazily loaded dialogs", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(card);
+    expect(location.search).toBe(`?item=1&hook=${shop.hook}`);
+    rerender(inventory(new URLSearchParams(location.search).get("item")));
     expect(await screen.findByRole("dialog", { name: "Item details" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(location.search).toBe("");
+    rerender(inventory(null));
     expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(inventory("1", "0x0000000000000000000000000000000000000722"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("This item is unavailable");
+    rerender(inventory("8"));
+    expect(screen.getByRole("status")).toHaveTextContent("This item is unavailable");
   });
 
   it("puts a selected tile in the shared cart without a checkout banner", () => {
@@ -146,6 +158,8 @@ describe("lazily loaded dialogs", () => {
       withQueries(
         <>
           <InventorySection
+            selectedItem={null}
+            selectedHook={null}
             shop={shop}
             chainId={1}
             projectId={1n}

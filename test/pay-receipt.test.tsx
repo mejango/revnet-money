@@ -1,5 +1,5 @@
 import { PAY_FLOW_START, payFlow, payFlowView } from "@/app/[slug]/components/v6/pay/payFlow";
-import { payReceiptView } from "@/app/[slug]/components/v6/pay/PayReceipt";
+import { paymentShareText, payReceiptView } from "@/app/[slug]/components/v6/pay/PayReceipt";
 import {
   confirmedPay,
   executedReceipt,
@@ -287,7 +287,7 @@ describe("the confirm dialog once the payment is confirmed", () => {
     return onDone;
   };
 
-  it("renders the receipt with a scrollable item list, Done and the execution's explorer link", () => {
+  it("renders the receipt with a horizontal item strip, Done and the execution's explorer link", () => {
     mocks.outcomes.mockReturnValue({
       ...OUTCOME,
       mints: Array.from({ length: 12 }, (_, index) => ({
@@ -311,8 +311,9 @@ describe("the confirm dialog once the payment is confirmed", () => {
 
     const items = within(confirmed).getByRole("list", { name: "Minted items" });
     expect(within(items).getAllByRole("listitem")).toHaveLength(12);
-    // Many items scroll inside the receipt, from the keyboard too.
-    expect(items).toHaveClass("overflow-y-auto", "max-h-56");
+    // Every purchased item is in a single keyboard-scrollable row.
+    expect(items).toHaveClass("flex-nowrap", "overflow-x-auto");
+    expect(items.querySelector("img")).toHaveClass("receipt-item-art");
     expect(items).toHaveAttribute("tabindex", "0");
     expect(within(items).getAllByRole("listitem")[0]).toHaveTextContent("2 × Hat");
     // Artwork only where the frozen cart had it; the rest show their tier number.
@@ -325,6 +326,65 @@ describe("the confirm dialog once the payment is confirmed", () => {
     );
     fireEvent.click(within(confirmed).getByRole("button", { name: "Done" }));
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares the executed amount and minted items, linking a single tier directly", () => {
+    mocks.outcomes.mockReturnValue({ ...OUTCOME, mints: [{ tierId: 1n, quantity: 2 }] });
+    dialog();
+    fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
+    const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    const items = within(sheet).getByRole("list", { name: "Minted items" });
+    expect(within(items).getByText("2 × Hat").tagName).toBe("FIGCAPTION");
+    expect(items.querySelector("img")).toHaveAttribute("src", "https://example.test/hat.png");
+    expect(
+      within(sheet)
+        .getByText("Just paid Bananapus 0.98 ETH and got 2 × Hat on Revnet.")
+        .compareDocumentPosition(items) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(sheet).queryByAltText("Revnet")).toBeNull();
+    const post = new URL(
+      within(sheet).getByRole("link", { name: "Post on X" }).getAttribute("href")!,
+    );
+    expect(post.searchParams.get("text")).toBe(
+      "Just paid Bananapus 0.98 ETH and got 2 × Hat on Revnet.",
+    );
+    expect(new URL(post.searchParams.get("url")!).pathname).toBe("/eth:7/shop");
+    expect(new URL(post.searchParams.get("url")!).search).toBe(`?item=1&hook=${HOOK}`);
+  });
+
+  it("keeps share text scoped to the confirmed payment and its beneficiary", () => {
+    const view = payReceiptView(prepared(), OWN)!;
+    expect(paymentShareText(view)).toBe("Just supported Bananapus on Revnet.");
+    const paid = {
+      ...view,
+      project: "Banny Network",
+      amount: { label: "Paid" as const, value: "0.01 ETH" },
+      items: [{ tierId: "5", name: "Work Station", quantity: 1 }],
+    };
+    expect(paymentShareText(paid)).toBe(
+      "Just paid Banny Network 0.01 ETH and got a Work Station on Revnet.",
+    );
+    expect(paymentShareText({ ...paid, beneficiary: OTHER })).toBe(
+      "Just paid Banny Network 0.01 ETH and sent a Work Station to another wallet on Revnet.",
+    );
+  });
+
+  it("keeps more share destinations available without native sharing", () => {
+    dialog();
+    fireEvent.click(screen.getByRole("button", { name: "Share payment" }));
+    const sheet = screen.getByRole("dialog", { name: "Share payment" });
+    expect(within(sheet).queryByRole("list")).toBeNull();
+    expect(sheet.querySelector("img")).toBeNull();
+    expect(within(sheet).queryByRole("link", { name: "Farcaster" })).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "More options" }));
+    expect(within(sheet).getByRole("link", { name: "Farcaster" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("farcaster.xyz/~/compose"),
+    );
+    expect(within(sheet).getByRole("link", { name: "Email" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("mailto:"),
+    );
   });
 
   it("links no transaction when only a Safe proposal's hash was ever known", () => {
@@ -343,6 +403,7 @@ describe("the confirm dialog once the payment is confirmed", () => {
     within(confirmed).getByText("Your payment went through.");
     expect(within(confirmed).queryByText("Bananapus")).toBeNull();
     expect(within(confirmed).queryByText("Tokens received")).toBeNull();
+    expect(within(confirmed).queryByRole("button", { name: "Share payment" })).toBeNull();
   });
 
   it("keeps add to balance's confirmation as it was", () => {

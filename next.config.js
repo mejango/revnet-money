@@ -67,15 +67,17 @@ module.exports = {
       Object.assign(chunks, { minSize: 5000, maxInitialRequests: 60 });
       // Keep one client copy of the split forms' controls and encoders. Otherwise the
       // same select ships in four chunks and the same button in thirteen.
-      const sharedFormModules = new Map([
+      const sharedModules = new Map([
+        // The project layout and lazy shop dialogs otherwise carry three copies of the same inventory and media reads.
+        [require.resolve("./src/app/[slug]/components/v6/shop/shopLib.ts"), "shop-inventory"],
         [require.resolve("./src/components/ui/button.tsx"), "form-button"],
         [require.resolve("./src/components/ui/select.tsx"), "form-select"],
         [require.resolve("./src/components/shop/itemDraft.ts"), "form-itemDraft"],
         [require.resolve("./src/lib/split-recipient.ts"), "form-split-recipient"],
       ]);
       chunks.cacheGroups.sharedFormModule = {
-        test: (module) => sharedFormModules.has(module.resource),
-        name: (module) => sharedFormModules.get(module.resource),
+        test: (module) => sharedModules.has(module.resource),
+        name: (module) => sharedModules.get(module.resource),
         chunks: "all",
         enforce: true,
         priority: 50,

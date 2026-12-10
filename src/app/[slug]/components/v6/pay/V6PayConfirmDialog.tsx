@@ -1,6 +1,7 @@
 "use client";
 
 import { AllowedDecreaseField } from "@/components/AllowedDecreaseField";
+import { ShareSheet } from "@/components/ShareSheet";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,19 +13,21 @@ import {
 import { useAwaitingReview } from "@/components/ui/reviewOpen";
 import { SummaryRow } from "@/components/ui/TxProgress";
 import { TxSteps } from "@/components/ui/TxSteps";
+import { shopItemPath } from "@/lib/shop-item-link";
+import { slugFor } from "@/lib/slug";
 import { etherscanLink } from "@/lib/utils";
 import { V6PayMode, V6PayTokenOption } from "@/lib/v6/pay";
 import { JBChainId } from "@bananapus/nana-sdk-core";
 import { useStartOnce } from "@bananapus/nana-sdk-core/review/react";
 import type { Permit2SignatureAuthorization } from "@bananapus/nana-sdk-core/v6";
 import { PAY_MAX_SLIPPAGE_BPS, PAY_QUOTE_FAILED_MESSAGE } from "@bananapus/nana-sdk-core/v6";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Abi, Address, Hex } from "viem";
 import { useAccount } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
 import { payContext } from "./payContext";
 import { PayItemLines } from "./PayItemLines";
-import { PaidMark, PayReceipt, payReceiptView } from "./PayReceipt";
+import { PaidMark, paymentShareText, PayReceipt, payReceiptView, ReceiptItems } from "./PayReceipt";
 import type { PaidReceipt, PayReceiptContext } from "./payReceiptContext";
 
 export { payContext };
@@ -151,6 +154,7 @@ export function V6PayConfirmDialog({
   /** The sent payment is only followed until its hold settles: the confirm can close. */
   following?: boolean;
 }) {
+  const [sharing, setSharing] = useState(false);
   const busy =
     phase === "authorizing" ||
     phase === "approving-token" ||
@@ -194,7 +198,7 @@ export function V6PayConfirmDialog({
       }}
     >
       <DialogContent className="max-w-lg" showCloseButton={!receipt}>
-        <DialogHeader className="text-left">
+        <DialogHeader className="min-w-0 text-left">
           <DialogTitle className={receipt ? "flex items-center gap-2" : undefined}>
             {receipt ? <PaidMark /> : null}
             {phase === "success"
@@ -211,23 +215,34 @@ export function V6PayConfirmDialog({
             <div className="text-left">
               {receipt ? (
                 <div className="py-2">
-                  <PayReceipt view={receipt} />
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <PayReceipt view={receipt} txLink={txLink} />
+                  <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
                     <Button
                       className="min-h-11 bg-teal-500 text-melon-950 hover:bg-teal-600"
                       onClick={onDone}
                     >
                       Done
                     </Button>
-                    {txLink ? (
-                      <a
-                        href={txLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900"
-                      >
-                        View transaction
-                      </a>
+                    <Button variant="outline" onClick={() => setSharing(true)}>
+                      Share payment
+                    </Button>
+                    {sharing && prepared?.receipt ? (
+                      <ShareSheet
+                        heading="Share payment"
+                        content={{ kind: "payment", items: <ReceiptItems items={receipt.items} /> }}
+                        text={paymentShareText(receipt)}
+                        path={
+                          receipt.items.length === 1 && prepared.receipt.scope?.shopHook
+                            ? shopItemPath(
+                                chainId,
+                                prepared.receipt.projectId,
+                                Number(receipt.items[0].tierId),
+                                prepared.receipt.scope.shopHook,
+                              )
+                            : `/${slugFor(chainId, prepared.receipt.projectId)}`
+                        }
+                        onClose={() => setSharing(false)}
+                      />
                     ) : null}
                   </div>
                 </div>

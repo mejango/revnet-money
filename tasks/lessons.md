@@ -127,3 +127,12 @@
 - Verify the font face actually used by visible project content against the live site’s computed family and weight. Rendering the same brand’s proportional face can still change line wrapping and the feel of the card.
 - For monospaced card titles, use the fixed glyph width and the available column width to fit real names, then exercise long unbroken and multiword names at feed size.
 - Check branded font weights at the intended preview size. For the project tagline, use the site’s Regular face at 500 so its strokes survive downsampling.
+
+## Shop and payment sharing
+
+- The legacy orange yo-yo belongs to Juicebox Money. Retain Revnet’s established payment artwork when adding its receipt share prompt.
+- A durable shop item link names its chain, project, collection address and tier. Check the current collection before showing a tier or its public preview.
+- Revnet's confirmed receipt uses its double-chevron mark, left-aligned payment metadata and right-aligned actions. Center each minted item's artwork at its natural size with its name directly underneath.
+- Item sharing shows Copy link, Post on X and More options. Keep all three available with desktop alternatives when native sharing is absent.
+- The payment share sheet previews the actual post first and reuses the confirmed receipt’s minted artwork and captions. A plain payment has a text-only preview. Keep the branded merchandise card for sharing a shop item.
+- Show purchased items in one horizontal, keyboard-scrollable strip in receipts and payment shares. Place a one-pixel rectangular border directly on the image with zero padding, retain its natural proportions and keep its caption outside the frame. Check all four edges on both transparent clothing and opaque backgrounds.
