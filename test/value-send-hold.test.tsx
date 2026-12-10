@@ -64,6 +64,8 @@ const mocks = vi.hoisted(() => ({
   bridgeAllowed: false,
   /** A pool sale beats cashing out, and the claimed tokens cover it. */
   directSell: false,
+  cashOutDisabled: false,
+  marketStoppedQuoting: false,
   /** A write goes to the Safe as a proposal, which reads as loading until it executes. */
   safeProposal: false,
   /** That proposal's result can't be confirmed here. */
@@ -337,10 +339,13 @@ vi.mock("@/hooks/useCashOutRoute", () => {
       mocks.routeHolder(holder);
       return {
         // The real query is off without a holder.
-        data: holder ? data : undefined,
+        data: holder ? (mocks.cashOutDisabled ? "disabled-by-tax" : data) : undefined,
         isFetching: false,
         isError: false,
-        refetch: async () => ({ data, isError: false }),
+        refetch: async () => ({
+          data: mocks.cashOutDisabled ? "disabled-by-tax" : data,
+          isError: false,
+        }),
       };
     },
   };
@@ -348,7 +353,7 @@ vi.mock("@/hooks/useCashOutRoute", () => {
 vi.mock("@/lib/directSellSwap", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/directSellSwap")>()),
   quoteDirectSellSwap: async () =>
-    mocks.directSell
+    mocks.directSell && !mocks.marketStoppedQuoting
       ? { poolKey: {}, zeroForOne: true, quotedOutput: 2n * 10n ** 17n, minimumOutput: 10n ** 17n }
       : null,
   buildDirectSellSwapTx: ({ chainId }: { chainId: number }) => ({
@@ -492,6 +497,8 @@ beforeEach(() => {
   mocks.allowanceOnLoanChainOnly = false;
   mocks.bridgeAllowed = false;
   mocks.directSell = false;
+  mocks.cashOutDisabled = false;
+  mocks.marketStoppedQuoting = false;
   mocks.safeProposal = false;
   mocks.safeUnconfirmed = false;
   mocks.safeLands = false;
@@ -518,7 +525,7 @@ beforeEach(() => {
 });
 
 /** Each flow, opened as the app opens it, run up to its confirm's action. */
-async function confirmCashOut() {
+async function openCashOut() {
   renderWithQueries(
     <RedeemDialog projectId={7n} tokenSymbol="REV">
       <button type="button">Open cash out</button>
@@ -528,6 +535,10 @@ async function confirmCashOut() {
   fireEvent.click(await screen.findByRole("combobox"));
   fireEvent.click(await screen.findByRole("option", { name: /Ethereum/ }));
   fireEvent.change(screen.getByLabelText("Tokens to cash out"), { target: { value: "1" } });
+}
+
+async function confirmCashOut() {
+  await openCashOut();
   // Enabled once the chain's terminal has answered for its token.
   const cashOut = screen.getByRole("button", { name: "Cash out" });
   await waitFor(() => expect(cashOut).toBeEnabled());
@@ -929,15 +940,7 @@ describe("value flows hold their dialog while a send is in flight", () => {
 async function approveSale() {
   mocks.directSell = true;
   mocks.write.mockResolvedValue(`0x${"cd".repeat(32)}`);
-  renderWithQueries(
-    <RedeemDialog projectId={7n} tokenSymbol="REV">
-      <button type="button">Open cash out</button>
-    </RedeemDialog>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Open cash out" }));
-  fireEvent.click(await screen.findByRole("combobox"));
-  fireEvent.click(await screen.findByRole("option", { name: /Ethereum/ }));
-  fireEvent.change(screen.getByLabelText("Tokens to cash out"), { target: { value: "1" } });
+  await openCashOut();
   const sell = await screen.findByRole("button", { name: "Sell on market" });
   await waitFor(() => expect(sell).toBeEnabled());
   fireEvent.click(sell);
@@ -1026,6 +1029,51 @@ describe("cash out's reviewed chain", () => {
 });
 
 describe("cash out's sale approval", () => {
+  it("explains a ruleset restriction and cannot submit without an executable market quote", async () => {
+    mocks.cashOutDisabled = true;
+    await openCashOut();
+    expect(
+      await screen.findByText("The current ruleset turns off wallet cash outs."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cash out" })).toBeDisabled();
+    expect(screen.queryByText(/could not estimate/i)).not.toBeInTheDocument();
+    expect(mocks.prepareCashOut).not.toHaveBeenCalled();
+  });
+
+  it("can approve and execute a separately quoted sale when the treasury route is disabled", async () => {
+    mocks.cashOutDisabled = true;
+    mocks.receiptOn = 1;
+    await approveSale();
+    await waitFor(() =>
+      expect(mocks.write.mock.calls.map(([call]) => call.functionName)).toEqual([
+        "approve",
+        "approve",
+        "execute",
+      ]),
+    );
+    expect(mocks.prepareCashOut).not.toHaveBeenCalled();
+  });
+
+  it("refuses the sale if the pool stops quoting after approval", async () => {
+    mocks.cashOutDisabled = true;
+    mocks.receiptOn = 1;
+    mocks.beforeReverify.mockImplementation(({ functionName }) => {
+      if (functionName === "execute") mocks.marketStoppedQuoting = true;
+    });
+    await approveSale();
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "The market sale quote changed. Review the new estimate.",
+        }),
+      ),
+    );
+    expect(mocks.write.mock.calls.map(([call]) => call.functionName)).toEqual([
+      "approve",
+      "approve",
+    ]);
+  });
+
   it("says the approval couldn't be confirmed yet, sends nothing more, and offers Try again", async () => {
     mocks.neverLands = true;
     const confirm = await approveSale();

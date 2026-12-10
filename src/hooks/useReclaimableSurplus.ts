@@ -1,3 +1,4 @@
+import { useCashOutRoute } from "@/hooks/useCashOutRoute";
 import { netCashOutValue } from "@/lib/feeHelpers";
 import { decodeRulesetMetadata } from "@/lib/utils";
 import {
@@ -8,6 +9,7 @@ import {
   jbMultiTerminalAbi,
   jbRulesetsAbi,
   jbTerminalStoreAbi,
+  MAX_CASH_OUT_TAX_RATE,
 } from "@bananapus/nana-sdk-core";
 import {
   cashOutCountAfterRevnetFee,
@@ -22,6 +24,7 @@ export function useReclaimableSurplus(params: {
   chainId: JBChainId | undefined;
   projectId: bigint | undefined;
   tokenAmount: bigint | undefined;
+  holder: Address | undefined;
   decimals: number;
   currencyId: number;
   /** The accounting-context (terminal) token, needed for feeFreeSurplusOf. */
@@ -33,7 +36,7 @@ export function useReclaimableSurplus(params: {
    */
   isRevnet: boolean | undefined;
 }) {
-  const { chainId, projectId, tokenAmount, decimals, currencyId, token, isRevnet } = params;
+  const { chainId, projectId, tokenAmount, decimals, currencyId, token, holder, isRevnet } = params;
 
   // The protocol charges the 2.5% fee on the whole reclaim when the current
   // ruleset's cash-out tax is nonzero, and only up to feeFreeSurplusOf when
@@ -50,6 +53,21 @@ export function useReclaimableSurplus(params: {
     ? decodeRulesetMetadata(currentRuleset.metadata).cashOutTaxRate.value
     : undefined;
 
+  // The store ignores hook overrides. The maximum tax needs the actual wallet
+  // and terminal quote to tell an exemption from a disabled cash out.
+  const maximumTax = cashOutTaxRate === BigInt(MAX_CASH_OUT_TAX_RATE);
+  const terminal = chainId
+    ? getJBContractAddress(JBCoreContracts.JBMultiTerminal, 6, chainId)
+    : undefined;
+  const { data: walletQuote, isError: walletQuoteFailed } = useCashOutRoute({
+    chainId,
+    projectId,
+    holder,
+    cashOutCount: maximumTax ? tokenAmount : undefined,
+    terminal,
+    tokenToReclaim: token,
+  });
+  const disabledByTax = !walletQuoteFailed && walletQuote === "disabled-by-tax";
   /**
    * The revnet fee takes 2.5% of the TOKEN COUNT before the bonding-curve reclaim — but only
    * on a revnet, and only when the cash-out tax is nonzero: "Zero-tax ordinary cash-outs do
@@ -74,22 +92,22 @@ export function useReclaimableSurplus(params: {
   const feeableTokenAmount =
     tokenAmount === undefined ? undefined : cashOutCountAfterRevnetFee(tokenAmount, chargesRevFee);
 
-  const { data: raw, ...rest } = useReadContract({
+  const storeArgs =
+    !maximumTax && projectId && feeableTokenAmount !== undefined && cashOutTaxRate !== undefined
+      ? ([projectId, feeableTokenAmount, [], [], BigInt(decimals), BigInt(currencyId)] as const)
+      : undefined;
+  const { data: raw } = useReadContract({
     abi: jbTerminalStoreAbi,
     address: chainId ? getProjectTerminalStore(chainId, 6) : undefined,
     functionName: "currentReclaimableSurplusOf",
     chainId,
-    args:
-      projectId && feeableTokenAmount !== undefined && cashOutTaxRate !== undefined
-        ? [projectId, feeableTokenAmount, [], [], BigInt(decimals), BigInt(currencyId)]
-        : undefined,
+    args: storeArgs,
+    query: { enabled: !!storeArgs },
   });
 
   const { data: feeFreeSurplus } = useReadContract({
     abi: jbMultiTerminalAbi,
-    address: chainId
-      ? getJBContractAddress(JBCoreContracts.JBMultiTerminal, 6, chainId)
-      : undefined,
+    address: terminal,
     functionName: "feeFreeSurplusOf",
     chainId,
     args: projectId && token ? [projectId, token] : undefined,
@@ -105,5 +123,10 @@ export function useReclaimableSurplus(params: {
           : undefined
       : undefined;
 
-  return { data: afterFees, raw, ...rest };
+  const walletReclaim = walletQuoteFailed
+    ? undefined
+    : walletQuote === "disabled-by-tax"
+      ? 0n
+      : walletQuote?.expectedReturn;
+  return { data: maximumTax ? walletReclaim : afterFees, disabledByTax };
 }

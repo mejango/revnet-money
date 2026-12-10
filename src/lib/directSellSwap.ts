@@ -1,5 +1,9 @@
 import type { JBChainId } from "@bananapus/nana-sdk-core";
-import { chooseBestCashOutRoute, type CashOutRoute } from "@bananapus/nana-sdk-core/v6/cash-out";
+import {
+  chooseBestCashOutRoute,
+  getDirectCashOutSwapCandidate,
+  type CashOutRoute,
+} from "@bananapus/nana-sdk-core/v6/cash-out";
 import { PERMIT2_ADDRESS, permit2Abi } from "@bananapus/nana-sdk-core/v6/permit2";
 import {
   buildUniswapV4ExactInputSwapTx,
@@ -29,6 +33,7 @@ export async function quoteDirectSellSwap({
   projectToken,
   tokenToReclaim,
   amount,
+  spendableProjectTokenCount,
   cashOutRoute,
   slippageBps,
 }: {
@@ -38,7 +43,8 @@ export async function quoteDirectSellSwap({
   projectToken: Address;
   tokenToReclaim: Address;
   amount: bigint;
-  cashOutRoute: CashOutRoute;
+  spendableProjectTokenCount: bigint;
+  cashOutRoute: CashOutRoute | "disabled-by-tax";
   slippageBps: number;
 }): Promise<DirectSellQuote | null> {
   if (
@@ -61,16 +67,19 @@ export async function quoteDirectSellSwap({
     zeroForOne,
     amountIn: amount,
   });
-  const best = chooseBestCashOutRoute({
-    cashOut: cashOutRoute,
+  const swap = {
     directSwapQuote: quotedOutput,
     directSwapPoolKey: poolKey,
     directSwapZeroForOne: zeroForOne,
-    spendableProjectTokenCount: amount,
+    spendableProjectTokenCount,
     cashOutCount: amount,
     slippageBps: BigInt(slippageBps),
-  });
-  if (best.kind !== "direct-swap") return null;
+  };
+  const best =
+    cashOutRoute === "disabled-by-tax"
+      ? getDirectCashOutSwapCandidate(swap)
+      : chooseBestCashOutRoute({ ...swap, cashOut: cashOutRoute });
+  if (best?.kind !== "direct-swap") return null;
   return {
     poolKey: best.poolKey,
     zeroForOne: best.zeroForOne,

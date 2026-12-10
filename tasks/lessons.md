@@ -148,3 +148,5 @@
 - Pass the reviewed sender into optional payout fee reads. Keep an unavailable return quiet while preserving known receipts, exact-call consent, and the final check. Aggregate payout activity identifies the sender as the actor. Only destination evidence can identify where funds went.
 
 - Label lifetime payments “total” on project cards. Change their existing design version when the rendered wording changes.
+
+- A terminal quote failure alone cannot identify the wallet’s cash-out policy. Classify the actual holder and active hook before displaying a restriction, and keep separately executable pool sales accessible.

@@ -42,6 +42,7 @@ describe("Revnet direct-sell best execution", () => {
       projectToken: token,
       tokenToReclaim: NATIVE_TOKEN,
       amount: 100n,
+      spendableProjectTokenCount: 100n,
       cashOutRoute: cashOutRoute(197n),
       slippageBps: 100,
     });
@@ -59,9 +60,34 @@ describe("Revnet direct-sell best execution", () => {
         projectToken: token,
         tokenToReclaim: NATIVE_TOKEN,
         amount: 100n,
+        spendableProjectTokenCount: 100n,
         cashOutRoute: cashOutRoute(198n),
         slippageBps: 100,
       }),
+    ).resolves.toBeNull();
+  });
+
+  it("returns only a funded pool sale quote when wallet cash outs are disabled", async () => {
+    const params = {
+      client: {} as PublicClient,
+      chainId: 1,
+      poolKey,
+      projectToken: token,
+      tokenToReclaim: NATIVE_TOKEN,
+      amount: 100n,
+      spendableProjectTokenCount: 100n,
+      cashOutRoute: "disabled-by-tax",
+      slippageBps: 100,
+    } as const;
+    quoteMock.mockResolvedValueOnce(200n).mockResolvedValueOnce(0n);
+    await expect(quoteDirectSellSwap(params)).resolves.toMatchObject({
+      quotedOutput: 200n,
+      minimumOutput: 198n,
+    });
+    await expect(quoteDirectSellSwap(params)).resolves.toBeNull();
+    quoteMock.mockResolvedValueOnce(200n);
+    await expect(
+      quoteDirectSellSwap({ ...params, spendableProjectTokenCount: 99n }),
     ).resolves.toBeNull();
   });
 
@@ -74,6 +100,7 @@ describe("Revnet direct-sell best execution", () => {
         projectToken: token,
         tokenToReclaim: NATIVE_TOKEN,
         amount: 100n,
+        spendableProjectTokenCount: 100n,
         cashOutRoute: cashOutRoute(0n),
         slippageBps: 10_001,
       }),
@@ -86,6 +113,7 @@ describe("Revnet direct-sell best execution", () => {
         projectToken: "0x3333333333333333333333333333333333333333",
         tokenToReclaim: NATIVE_TOKEN,
         amount: 100n,
+        spendableProjectTokenCount: 100n,
         cashOutRoute: cashOutRoute(0n),
         slippageBps: 100,
       }),
@@ -98,6 +126,7 @@ describe("Revnet direct-sell best execution", () => {
         projectToken: token,
         tokenToReclaim: "0x4444444444444444444444444444444444444444",
         amount: 100n,
+        spendableProjectTokenCount: 100n,
         cashOutRoute: cashOutRoute(0n),
         slippageBps: 100,
       }),
