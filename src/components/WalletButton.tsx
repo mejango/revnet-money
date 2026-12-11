@@ -58,7 +58,11 @@ function formattedWalletBalance(value: bigint, decimals: number, symbol: string)
   return `${text} ${symbol}`;
 }
 
-function walletBalanceStatus(value: string | undefined, isError: boolean, isLoading: boolean): string | null {
+function walletBalanceStatus(
+  value: string | undefined,
+  isError: boolean,
+  isLoading: boolean,
+): string | null {
   return isError ? "Unavailable" : isLoading ? null : (value ?? "Unavailable");
 }
 
@@ -68,7 +72,13 @@ function BalanceRow({ label, value }: { label: string; value: string | null }) {
     <div className="flex items-baseline justify-between gap-6">
       <dt className="text-zinc-500">{label}</dt>
       <dd className="whitespace-nowrap font-medium text-zinc-950">
-        {value ?? <Skeleton role="status" aria-label="Loading" className="inline-block h-3 w-16 align-middle" />}
+        {value ?? (
+          <Skeleton
+            role="status"
+            aria-label="Loading"
+            className="inline-block h-3 w-16 align-middle"
+          />
+        )}
       </dd>
     </div>
   );
