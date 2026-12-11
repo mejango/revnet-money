@@ -4,6 +4,7 @@ import { DescriptionSection } from "../../../about/components/DescriptionSection
 import { ProjectItem } from "../shared";
 import { useShopCart } from "../ShopCartContext";
 import { OtherInfoPanel } from "./OtherInfoPanel";
+import { OverviewOwnersCard } from "./OverviewOwnersCard";
 
 /**
  * website/-parity Overview tab for V6 projects (renderAboutSection): the
@@ -15,6 +16,7 @@ export function V6OverviewTab({ projects }: { projects: ProjectItem[] }) {
   const { setPreviewSlot } = useShopCart();
   return (
     <div className="flex flex-col min-w-0 gap-8">
+      <OverviewOwnersCard />
       <div ref={setPreviewSlot} className="min-w-0 empty:hidden" />
       <div>
         <h3 className="mb-2 text-base font-semibold text-zinc-700">About</h3>

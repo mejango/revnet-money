@@ -45,6 +45,6 @@ export function useOwnersDistribution() {
     participants,
     totalLabel,
     isError: participantsQuery.isError,
-    isLoading: !suckerGroupId || participantsQuery.isLoading,
+    isLoading: project.isLoading || participantsQuery.isLoading,
   };
 }

@@ -9,7 +9,10 @@ import { describe, expect, it } from "vitest";
 describe("owners All-card participants", () => {
   it("uses the complete paginated participant reader", () => {
     const source = readFileSync(
-      resolve(process.cwd(), "src/app/[slug]/components/v6/owners/accounts/useOwnersDistribution.ts"),
+      resolve(
+        process.cwd(),
+        "src/app/[slug]/components/v6/owners/accounts/useOwnersDistribution.ts",
+      ),
       "utf8",
     );
     expect(source).toMatch(/useCompleteParticipants/u);
