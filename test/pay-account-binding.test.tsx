@@ -575,6 +575,7 @@ describe("shop suggestions for a typed payment", () => {
     expect(screen.queryByText(/of shop credits/)).toBeNull();
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove one/ })).toBeNull();
+    expect(screen.queryByText("and", { exact: true })).toBeNull();
     fireEvent.click(addPrint);
 
     // Only that tier's whole offered quantity is in the cart; the other row is still offered.
@@ -598,7 +599,15 @@ describe("shop suggestions for a typed payment", () => {
     expect(offered("Add Print")).toBeNull();
     expect(within(other()).getByRole("button", { name: "Add Item #2" })).toBeVisible();
     // The credit is what the selected cart leaves, never what adding the offer would leave.
-    await screen.findByText(creditOffer("0.25 ETH"));
+    const credit = await screen.findByText(creditOffer("0.25 ETH"));
+    const tokenAmount = screen.getByText("You get at least").nextElementSibling!;
+    const and = screen.getByText("and", { exact: true });
+    const before = (first: Element, second: Element) =>
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    before(tokenAmount, and);
+    before(and, cartList);
+    before(cartList, credit);
+    before(credit, within(other()).getByRole("button", { name: "Add Item #2" }));
     expect(screen.queryByText(/Additional project payment|becomes shop credit/)).toBeNull();
     expectOnlyTheCartChanged(amount, "1.05");
 
@@ -1107,6 +1116,7 @@ describe("shop suggestions for a typed payment", () => {
     fireEvent.click(await pressed("Add Item #2"));
     await screen.findByText("0.000000000000000001 ETH of shop credits");
     expect(screen.getByText("You get")).toBeVisible();
+    expect(screen.queryByText("and", { exact: true })).toBeNull();
     expectOnlyTheCartChanged(amount, typed);
 
     const call = await payAndRead();

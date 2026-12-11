@@ -1490,6 +1490,7 @@ export function V6PayCard() {
       ? preview
       : undefined;
   const receiptShown = receipt ?? previousEstimate;
+  const showsTokenReturn = receiptShown && receiptShown.beneficiaryTokenCount > 0n;
 
   return (
     <div>
@@ -1642,19 +1643,6 @@ export function V6PayCard() {
               ) : null}
             </div>
 
-            {suggestion && shop && selected ? (
-              <ShopCartOffer
-                shop={shop}
-                chainId={chainId}
-                items={suggestion}
-                earnedCreditAmount={earnedCreditAmount}
-                onAdd={(item) => {
-                  setTypedBudget({ route: cartRoute, hook: shop.hook });
-                  cart.add(item, "at-least");
-                }}
-              />
-            ) : null}
-
             {/* Receipt — hidden while idle; item checkouts expand into a detailed cart. */}
             {showPayReceipt ? (
               <div className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2.5">
@@ -1667,7 +1655,7 @@ export function V6PayCard() {
                           (cartCount > 0 || receiptCredit ? 0n : undefined),
                       )}
                 </p>
-                {receiptShown && receiptShown.beneficiaryTokenCount > 0n ? (
+                {showsTokenReturn ? (
                   <p
                     title={`${formatUnits(receiptShown.minReturned, 18)} ${projectTokenLabel}`}
                     aria-live="polite"
@@ -1683,18 +1671,9 @@ export function V6PayCard() {
                     aria-label="Calculating token return"
                   />
                 ) : null}
-                {receiptCredit ? (
-                  <p
-                    className={`wrap-anywhere text-zinc-900 ${
-                      receipt?.beneficiaryTokenCount ? "text-sm" : "text-xl font-semibold"
-                    }`}
-                  >
-                    {receiptCredit} of shop credits
-                  </p>
-                ) : null}
-
                 {cartCount > 0 && shop ? (
-                  <div className="mt-3 p-3 text-sm">
+                  <div className="mt-2 text-sm">
+                    {showsTokenReturn ? <p className="mb-2 text-xs text-zinc-500">and</p> : null}
                     <div className="space-y-3">
                       {chainCartItems.map((item) => {
                         const tier = shop.tiers.find(
@@ -1799,11 +1778,33 @@ export function V6PayCard() {
                     </div>
                   </div>
                 ) : null}
+                {receiptCredit ? (
+                  <p
+                    className={`wrap-anywhere text-zinc-900 ${
+                      receipt?.beneficiaryTokenCount ? "text-sm" : "text-xl font-semibold"
+                    }`}
+                  >
+                    {receiptCredit} of shop credits
+                  </p>
+                ) : null}
               </div>
             ) : mode === "addbalance" ? (
               <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-zinc-600">
                 Adds to the project balance. You get no {projectTokenLabel}.
               </p>
+            ) : null}
+
+            {suggestion && shop && selected ? (
+              <ShopCartOffer
+                shop={shop}
+                chainId={chainId}
+                items={suggestion}
+                earnedCreditAmount={earnedCreditAmount}
+                onAdd={(item) => {
+                  setTypedBudget({ route: cartRoute, hook: shop.hook });
+                  cart.add(item, "at-least");
+                }}
+              />
             ) : null}
 
             {cartBudgetProblem ? (

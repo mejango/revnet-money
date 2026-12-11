@@ -2790,6 +2790,20 @@ The 26 focused tests cover mixed current and historical grants, wildcards, isola
 
 ## Plan refinement
 
+- **Objective:** Show quoted tokens, selected shop NFTs and optional credit-funded suggestions in that order. Give desktop activity the available height beside a project tab while preserving the initial page of activity and mobile scrolling.
+- **System fit:** V6PayCard owns the preview, ShopCartOffer owns suggestions and Add, and the project layout owns column sizing. The cart, quotes, transaction review and indexer pagination keep their existing behavior.
+- **Reuse and simplicity:** Move the existing offer below the return and selected cart. Use the existing initial activity count and desktop breakpoint to keep the first page at its natural height and scroll subsequent rows.
+- **Evidence and unknowns:** Revnet supports both features. Its initial ten activity records currently use natural document flow on all screen sizes. Its payment card separately calculates earned and available credit and can have an unresolved or zero token quote.
+- **Verification:** Test mixed selections, adding an offer and missing token return. In Chromium, expand and shrink the adjacent tab, paginate the feed on desktop, and check mobile document scrolling. Run client CI and verify the deployed public application without wallet actions.
+- **Resource budget:** Reuse the installed toolchain, existing checkout tests, deterministic browser fixtures and hosted release checks.
+- [x] Verify payment ordering and activity sizing on the relevant routes.
+
+### Review
+
+All 59 payment component tests passed, including additions to a mixed cart and zero issuance. Production Chromium verified the first activity page, loading more, and the taller-tab behavior at two desktop and three mobile widths. Typecheck, lint, formatting and production bundle limits passed.
+
+## Plan refinement
+
 - **Objective:** Offer reserved-recipient editing only for stages that reserve issuance. A positive rate can have no recipients yet.
 - **System fit:** Operator and Owners open the same multichain editor. Keep distribution of previously accrued tokens independent.
 - **Reuse and simplicity:** Use the existing stage-to-chain mapping and decoded ruleset rates. The reserved subtab already separates its action from the recipients table with a margin. The client has no payout split edit button below a recipient list.

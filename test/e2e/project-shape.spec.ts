@@ -144,6 +144,64 @@ test("fixture project renders its contract-hydrated production shape", async ({
   expectBoundaryToStayLocal(boundary);
 });
 
+test("project activity keeps its first page and grows beside a taller desktop tab", async ({
+  page,
+}) => {
+  await installBrowserBoundary(page);
+  await page.route("**/api/bendystraw/mainnet/query", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.operation !== "activity-events.v1" || !body.variables.where.suckerGroupId) {
+      await route.fallback();
+      return;
+    }
+    const fixture = await route.fetch({
+      postData: {
+        ...body,
+        variables: { ...body.variables, where: { version: 6 }, limit: 100 },
+      },
+    });
+    const base = (await fixture.json()).data.activityEvents.items[0];
+    const items = Array.from({ length: 20 }, (_, i) => {
+      const txHash = "0x" + (i + 1).toString(16).padStart(64, "0");
+      return {
+        ...base,
+        id: String(i),
+        txHash,
+        payEvent: { ...base.payEvent, id: String(i), txHash },
+      };
+    });
+    await route.fulfill({
+      json: { data: { activityEvents: { items, totalCount: items.length } } },
+    });
+  });
+  await page.goto("/eth:1", { waitUntil: "domcontentloaded" });
+  const feed = page.locator("[data-activity-rows]");
+  const more = page.getByRole("button", { name: "more", exact: true });
+  await expect(more).toBeVisible();
+  const height = () => feed.evaluate((node) => node.clientHeight);
+  const firstPage = await height();
+  await more.click();
+  if ((page.viewportSize()?.width ?? 0) <= 800) {
+    await expect(feed).toHaveCSS("overflow-y", "visible");
+    await expect.poll(height).toBeGreaterThan(firstPage);
+    return;
+  }
+  await expect(feed).toHaveCSS("overflow-y", "auto");
+  await expect.poll(async () => Math.abs((await height()) - firstPage)).toBeLessThanOrEqual(1);
+  await expect
+    .poll(() => feed.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeGreaterThan(0);
+  const content = page.locator("[data-mobile-project-content]");
+  await content.evaluate((node) => {
+    node.style.minHeight = node.clientHeight + 1500 + "px";
+  });
+  await expect.poll(height).toBeGreaterThan(firstPage);
+  await content.evaluate((node) => {
+    node.style.removeProperty("min-height");
+  });
+  await expect.poll(async () => Math.abs((await height()) - firstPage)).toBeLessThanOrEqual(1);
+});
+
 test("fixture project remains keyboard-usable and accessible", async ({ page, request }) => {
   const boundary = await openFixtureProject(page);
   const amount = page.getByLabel("Amount");

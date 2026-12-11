@@ -48,7 +48,7 @@ export function ResponsiveProjectLayout({
           data-mobile-project-activity
           className={`order-3 ${
             activityActive ? "block" : "hidden"
-          } min-[801px]:order-none min-[801px]:block`}
+          } min-[801px]:order-none min-[801px]:flex min-[801px]:grow min-[801px]:flex-col`}
         >
           {activity}
         </div>
