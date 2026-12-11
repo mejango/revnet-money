@@ -20,7 +20,7 @@ describe("payContext", () => {
   it("names who gets the tokens and shows the project's payment notice", () => {
     const rows = payContext(prepared, "TKN");
     expect(rows).toContainEqual({ label: "Beneficiary", value: prepared.account });
-    expect(rows.at(-1)).toEqual({ label: "Project notice", value: "No refunds.", strong: true });
+    expect(rows.at(-1)).toEqual({ label: "Project notice", value: "No refunds.", notice: true });
   });
 
   it("lists bought items under what the payer gets, with their artwork and no row of their own", () => {

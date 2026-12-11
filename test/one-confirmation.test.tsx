@@ -202,7 +202,7 @@ describe("one in-app confirmation per action", () => {
     expect(action.context).toContainEqual({
       label: "Project notice",
       value: "No refunds.",
-      strong: true,
+      notice: true,
     });
     // Beside core's review, only the action's progress is open, and it asks for nothing.
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
