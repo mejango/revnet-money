@@ -178,7 +178,8 @@ test("project activity keeps its first page and grows beside a taller desktop ta
       json: { data: { activityEvents: { items, totalCount: items.length } } },
     });
   });
-  await page.goto("/eth:1", { waitUntil: "domcontentloaded" });
+  // Phones open on Overview; ?view=latest opens the feed this test checks.
+  await page.goto("/eth:1?view=latest", { waitUntil: "domcontentloaded" });
   const feed = page.locator("[data-activity-rows]");
   const more = page.getByRole("button", { name: "more", exact: true });
   await expect(more).toBeVisible();
