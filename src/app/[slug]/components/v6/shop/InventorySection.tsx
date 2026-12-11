@@ -27,7 +27,7 @@ import {
   useTierCart,
 } from "./shopLib";
 import type { ItemChange } from "./shopMediaEdit";
-import { canSet721Metadata } from "./shopPermissions";
+import { canAdjust721Tiers, canSet721Metadata } from "./shopPermissions";
 import { TierMediaPreview } from "./TierMediaPreview";
 
 // Each modal loads when it first opens; hover or focus on what opens it loads it a moment early.
@@ -95,7 +95,21 @@ export function InventorySection({
   const tierOf = (kind: "mint" | "change") =>
     modal?.kind === kind ? (shop.tiers.find((tier) => tier.id === modal.tierId) ?? null) : null;
 
-  // Add items and free mint are shown to everyone; the modals refuse a wallet without the permission.
+  // Add items shows only to a wallet that can adjust the shop's items.
+  const { data: canAddItems } = useQuery({
+    queryKey: ["v6ShopAdjustPermission", chainId, projectId.toString(), shop.hook, address],
+    enabled: !!address && !!publicClient,
+    staleTime: 15_000,
+    retry: 1,
+    queryFn: () =>
+      canAdjust721Tiers(publicClient as PublicClient, {
+        chainId,
+        projectId,
+        hook: shop.hook,
+        operator: address!,
+      }),
+  });
+  // Free mint is shown to everyone; its modal refuses a wallet without the permission.
   const { data: canEditMedia } = useQuery({
     queryKey: ["v6ShopMetadataPermission", chainId, projectId.toString(), shop.hook, address],
     enabled: !!address && !!publicClient,
@@ -161,16 +175,18 @@ export function InventorySection({
       <section className="bg-melon-50 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Items</h2>
-          <button
-            type="button"
-            onClick={() => setModal({ kind: "add" })}
-            onPointerEnter={() => void loadAddItems()}
-            onFocus={() => void loadAddItems()}
-            className="min-h-10 bg-teal-500 px-4 text-sm font-medium text-melon-950 transition-colors hover:bg-teal-600"
-            title="Add items for sale (revnet operator only)"
-          >
-            + Add items
-          </button>
+          {canAddItems ? (
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "add" })}
+              onPointerEnter={() => void loadAddItems()}
+              onFocus={() => void loadAddItems()}
+              className="min-h-10 bg-teal-500 px-4 text-sm font-medium text-melon-950 transition-colors hover:bg-teal-600"
+              title="Add items for sale (revnet operator only)"
+            >
+              + Add items
+            </button>
+          ) : null}
         </div>
 
         {address && shop.tiers.length > 0 && (credits ?? 0n) > 0n ? (
