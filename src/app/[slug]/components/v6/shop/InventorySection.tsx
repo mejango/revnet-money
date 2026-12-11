@@ -95,7 +95,7 @@ export function InventorySection({
   const tierOf = (kind: "mint" | "change") =>
     modal?.kind === kind ? (shop.tiers.find((tier) => tier.id === modal.tierId) ?? null) : null;
 
-  // Add items shows only to a wallet that can adjust the shop's items.
+  // Anyone can open Add items; the form says when this wallet cannot submit it.
   const { data: canAddItems } = useQuery({
     queryKey: ["v6ShopAdjustPermission", chainId, projectId.toString(), shop.hook, address],
     enabled: !!address && !!publicClient,
@@ -175,18 +175,16 @@ export function InventorySection({
       <section className="bg-melon-50 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Items</h2>
-          {canAddItems ? (
-            <button
-              type="button"
-              onClick={() => setModal({ kind: "add" })}
-              onPointerEnter={() => void loadAddItems()}
-              onFocus={() => void loadAddItems()}
-              className="min-h-10 bg-teal-500 px-4 text-sm font-medium text-melon-950 transition-colors hover:bg-teal-600"
-              title="Add items for sale (revnet operator only)"
-            >
-              + Add items
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => setModal({ kind: "add" })}
+            onPointerEnter={() => void loadAddItems()}
+            onFocus={() => void loadAddItems()}
+            className="min-h-10 bg-teal-500 px-4 text-sm font-medium text-melon-950 transition-colors hover:bg-teal-600"
+            title="Add items for sale (revnet operator only)"
+          >
+            + Add items
+          </button>
         </div>
 
         {address && shop.tiers.length > 0 && (credits ?? 0n) > 0n ? (
@@ -359,6 +357,7 @@ export function InventorySection({
           projectId={projectId}
           categories={categories}
           projects={projects}
+          permitted={canAddItems}
           onClose={() => setModal(null)}
         />
       ) : null}
