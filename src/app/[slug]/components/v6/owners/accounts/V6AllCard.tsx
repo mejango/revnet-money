@@ -1,48 +1,17 @@
 "use client";
 
-import { useCompleteParticipants } from "@/hooks/useCompleteBendystrawLists";
-import { useTotalOutstandingTokens } from "@/hooks/useTotalOutstandingTokens";
-import { ProjectOperation, useBendystrawQuery } from "@/lib/bendystraw";
-import { useJBChainId, useJBContractContext, useJBTokenContext } from "@/lib/nana/project";
-import { prettyNumber } from "@/lib/number";
 import { formatTokenSymbol } from "@/lib/utils";
-import { formatUnits } from "@bananapus/nana-sdk-core";
 import { ParticipantsPieChart } from "../../../../owners/components/ParticipantsPieChart";
 import { ParticipantsTable } from "../../../../owners/components/ParticipantsTable";
-import { aggregateParticipants } from "./participantsAggregate";
+import { useOwnersDistribution } from "./useOwnersDistribution";
 
 /**
  * "All" card (website/ parity: renderOwnersAll): the holder distribution pie +
  * table, aggregated per account across every chain in the sucker group.
  */
 export function V6AllCard() {
-  const chainId = useJBChainId();
-  const { projectId } = useJBContractContext();
-  const { token } = useJBTokenContext();
-  const totalOutstandingTokens = useTotalOutstandingTokens();
-
-  const project = useBendystrawQuery(ProjectOperation, {
-    projectId: Number(projectId),
-    chainId: Number(chainId),
-    version: 6,
-  });
-  const suckerGroupId = project.data?.project?.suckerGroupId;
-
-  const participantsQuery = useCompleteParticipants(
-    {
-      suckerGroupId,
-      balance_gt: "0",
-    },
-    Number(chainId),
-    !!suckerGroupId,
-  );
-
-  const participants = aggregateParticipants(participantsQuery.data);
-  const totalLabel = token?.data
-    ? `${prettyNumber(
-        formatUnits(totalOutstandingTokens, token.data.decimals, { fractionDigits: 1 }),
-      )} ${formatTokenSymbol(token.data.symbol)}`
-    : null;
+  const { token, totalOutstandingTokens, participants, totalLabel, isError } =
+    useOwnersDistribution();
 
   return (
     <div className="@container">
@@ -50,7 +19,7 @@ export function V6AllCard() {
         {formatTokenSymbol(token)} owners are accounts who either paid in, received splits, received
         auto issuance, or traded for them on the market.
       </p>
-      {participantsQuery.isError ? (
+      {isError ? (
         <p className="mb-3 text-sm text-red-600">Owner balances are temporarily unavailable.</p>
       ) : null}
       <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)]">

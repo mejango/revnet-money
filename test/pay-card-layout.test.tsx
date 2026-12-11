@@ -55,6 +55,10 @@ vi.mock("@/app/[slug]/components/v6/shop/shopLib", async (importOriginal) => ({
 vi.mock("@/app/[slug]/components/v6/pay/usePaySurface", () => ({
   usePaySurface: () => ({ data: { tokens: [accepted] } }),
 }));
+// The owners chart has its own reads; these tests cover the Shop and About layout.
+vi.mock("@/app/[slug]/components/v6/overview/OverviewOwnersCard", () => ({
+  OverviewOwnersCard: () => null,
+}));
 vi.mock("@/hooks/useReviewedAction", () => ({ useReviewedAction: () => ({}) }));
 vi.mock("@/hooks/useTokenBalances", () => ({ useTokenBalances: () => ({ balances: new Map() }) }));
 vi.mock("@/providers/SignInContext", () => ({ useRequestSignIn: () => vi.fn() }));

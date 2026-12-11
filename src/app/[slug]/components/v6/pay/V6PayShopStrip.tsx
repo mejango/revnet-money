@@ -84,7 +84,7 @@ export function V6PayShopStrip({
             }}
             className="text-sm underline underline-offset-2"
           >
-            All
+            See all
           </Link>
         )}
       </div>
