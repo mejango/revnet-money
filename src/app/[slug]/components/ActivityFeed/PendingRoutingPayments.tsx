@@ -377,7 +377,8 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
   }
 
   if (!hydrated || !identities.length) return null;
-  if (!rows.length && !resume && !open && !checking) {
+  // Nothing to show while the check runs: most projects have no pending payments.
+  if (!rows.length && !resume && !open) {
     return unavailable ? (
       <p role="status" className="mb-4 text-sm text-zinc-500">
         Pending routing payments are temporarily unavailable.{" "}

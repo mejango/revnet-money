@@ -73,10 +73,14 @@ test("fixture project renders its contract-hydrated production shape", async ({
   await expect(page.locator('[data-overflow-orientation="horizontal"]')).toBeVisible();
   await page.getByRole("button", { name: "More project sections" }).click();
   await expect(page.getByRole("link", { name: "Extras" })).toHaveCount(0);
+  const viewport = page.viewportSize();
+  // Mobile opens on Overview; Latest is one tap away.
+  if ((viewport?.width ?? 0) <= 800) {
+    await page.getByRole("button", { name: "Latest", exact: true }).click();
+  }
   await expect(page.getByRole("heading", { name: "Latest", exact: true })).toBeVisible();
   await expect(page.getByText("No activity yet")).toBeVisible();
 
-  const viewport = page.viewportSize();
   const sidebarBox = await page.locator('[data-project-layout="sidebar"]').boundingBox();
   const menuBox = await page.locator('[data-project-layout="menu"]').boundingBox();
   expect(sidebarBox).not.toBeNull();
@@ -493,8 +497,10 @@ test("verified handle routes decode exactly once", async ({ page, request }) => 
     waitUntil: "domcontentloaded",
   });
   expectSecurityHeaders(mobileHandleResponse);
+  await expect(page.locator("[data-mobile-project-content]")).toBeVisible();
+  await expect(page.locator("[data-mobile-project-activity]")).toBeHidden();
+  await page.getByRole("button", { name: "Latest", exact: true }).click();
   await expect(page.locator("[data-mobile-project-activity]")).toBeVisible();
-  await expect(page.locator("[data-mobile-project-content]")).toBeHidden();
   const viewDocuments: string[] = [];
   const trackDocument = (request: import("@playwright/test").Request) => {
     if (request.resourceType() === "document") viewDocuments.push(request.url());

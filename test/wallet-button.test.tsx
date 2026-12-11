@@ -243,7 +243,7 @@ describe("local wallet controls", () => {
     const view = render(<WalletButton />);
     fireEvent.click(await screen.findByRole("button", { name: /0x1234.*5678/i }));
     expect(screen.getByText("Unavailable")).toBeVisible();
-    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(screen.queryByLabelText("Loading")).toBeNull();
     expect(screen.getByText("1 ETH")).toBeVisible();
     fireEvent.click(screen.getByRole("menuitem", { name: "Retry USDC balance" }));
     expect(refetch).toHaveBeenCalledOnce();
@@ -255,7 +255,7 @@ describe("local wallet controls", () => {
       refetch,
     });
     view.rerender(<WalletButton />);
-    expect(screen.getByText("Loading…")).toBeVisible();
+    expect(screen.getByLabelText("Loading")).toBeVisible();
     wallet.readContract.mockReturnValue({
       data: 0n,
       isError: false,
@@ -294,7 +294,7 @@ describe("local wallet controls", () => {
       expect(screen.getByText("0 USDC")).toBeVisible();
       wallet.balance.mockReturnValue({ data: undefined, isError: false, isLoading: true });
       view.rerender(<WalletButton />);
-      expect(screen.getByText("Loading…")).toBeVisible();
+      expect(screen.getByLabelText("Loading")).toBeVisible();
       wallet.balance.mockReturnValue({
         data: { value: 0n, decimals: 18, symbol: "ETH" },
         isError: false,
@@ -421,7 +421,7 @@ describe("local wallet controls", () => {
       wallet.suckerBalances.mockReturnValue({ data: undefined, isLoading: true });
       await openMenu();
 
-      expect(screen.getByText("Loading…")).toBeVisible();
+      expect(screen.getByLabelText("Loading")).toBeVisible();
     });
   });
 

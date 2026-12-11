@@ -27,6 +27,7 @@ import { erc20Abi, formatUnits } from "viem";
 import { useAccount, useBalance, useConfig, useDisconnect, useReadContract } from "wagmi";
 import { getBalance, readContract } from "wagmi/actions";
 import { Button, type ButtonProps } from "./ui/button";
+import { Skeleton } from "./ui/skeleton";
 
 type WalletConnectButtonProps = Omit<ButtonProps, "children"> & {
   label?: string;
@@ -57,15 +58,18 @@ function formattedWalletBalance(value: bigint, decimals: number, symbol: string)
   return `${text} ${symbol}`;
 }
 
-function walletBalanceStatus(value: string | undefined, isError: boolean, isLoading: boolean) {
-  return isError ? "Unavailable" : isLoading ? "Loading…" : (value ?? "Unavailable");
+function walletBalanceStatus(value: string | undefined, isError: boolean, isLoading: boolean): string | null {
+  return isError ? "Unavailable" : isLoading ? null : (value ?? "Unavailable");
 }
 
-function BalanceRow({ label, value }: { label: string; value: string }) {
+/** A null value is still loading and shows a shimmer. */
+function BalanceRow({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="flex items-baseline justify-between gap-6">
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="whitespace-nowrap font-medium text-zinc-950">{value}</dd>
+      <dd className="whitespace-nowrap font-medium text-zinc-950">
+        {value ?? <Skeleton role="status" aria-label="Loading" className="inline-block h-3 w-16 align-middle" />}
+      </dd>
     </div>
   );
 }
@@ -83,7 +87,7 @@ function ProjectWalletBalance() {
         isError
           ? "Unavailable"
           : isLoading || token.isLoading
-            ? "Loading…"
+            ? null
             : isComplete
               ? formattedWalletBalance(total, 18, symbol)
               : "Unavailable"
@@ -147,7 +151,7 @@ function ProjectWalletBalances({ address }: { address: `0x${string}` }) {
             isError
               ? "Unavailable"
               : isLoading
-                ? "Loading…"
+                ? null
                 : balances.data
                   ? formattedWalletBalance(balances.data.native, 18, balances.data.nativeSymbol)
                   : "Unavailable"
@@ -159,7 +163,7 @@ function ProjectWalletBalances({ address }: { address: `0x${string}` }) {
             isError
               ? "Unavailable"
               : isLoading
-                ? "Loading…"
+                ? null
                 : balances.data
                   ? formattedWalletBalance(balances.data.usdc, USDC_DECIMALS, "USDC")
                   : "Unavailable"
