@@ -616,32 +616,49 @@ function ReviewModal({
           </div>
           {model.context.length ? (
             <dl className="mt-4 grid text-sm">
-              {model.context.map((row, index) => (
-                <Fragment key={index}>
-                  <dt className="text-xs text-zinc-500 not-first:mt-3">{row.label}</dt>
-                  <dd
-                    className={`min-w-0 text-zinc-900 ${
-                      row.mono ? "break-all font-mono text-xs" : "wrap-anywhere"
-                    } ${row.strong ? "font-medium" : ""}`}
-                  >
-                    {row.value}
-                    {row.lines && (row as ItemArtRow).lineImages ? (
-                      <PayItemLines lines={row.lines} images={(row as ItemArtRow).lineImages!} />
-                    ) : (
-                      row.lines?.map((line, at) => (
-                        <span key={at} className="block">
-                          {line}
-                        </span>
-                      ))
-                    )}
-                    {row.note ? (
-                      <span className="block text-xs text-zinc-500">{row.note}</span>
-                    ) : null}
-                  </dd>
-                </Fragment>
-              ))}
+              {model.context.map((row, index) =>
+                (row as { notice?: boolean }).notice ? null : (
+                  <Fragment key={index}>
+                    <dt className="text-xs text-zinc-500 not-first:mt-3">{row.label}</dt>
+                    <dd
+                      className={`min-w-0 text-zinc-900 ${
+                        row.mono ? "break-all font-mono text-xs" : "wrap-anywhere"
+                      } ${row.strong ? "font-medium" : ""}`}
+                    >
+                      {row.value}
+                      {row.lines && (row as ItemArtRow).lineImages ? (
+                        <PayItemLines lines={row.lines} images={(row as ItemArtRow).lineImages!} />
+                      ) : (
+                        row.lines?.map((line, at) => (
+                          <span key={at} className="block">
+                            {line}
+                          </span>
+                        ))
+                      )}
+                      {row.note ? (
+                        <span className="block text-xs text-zinc-500">{row.note}</span>
+                      ) : null}
+                    </dd>
+                  </Fragment>
+                ),
+              )}
             </dl>
           ) : null}
+          {/* The project's own words, set apart from what the payer entered. */}
+          {model.context.map((row, index) =>
+            (row as { notice?: boolean }).notice ? (
+              <figure
+                key={index}
+                data-review-notice
+                className="mt-4 border-l-4 border-teal-500 bg-white/60 px-4 py-3 text-sm"
+              >
+                <figcaption className="text-xs text-zinc-500">{row.label}</figcaption>
+                <blockquote className="mt-1 whitespace-pre-line wrap-anywhere italic text-zinc-900">
+                  {row.value}
+                </blockquote>
+              </figure>
+            ) : null,
+          )}
           <div className="mt-2 flex justify-end">{copyButton}</div>
 
           <div className="space-y-4">

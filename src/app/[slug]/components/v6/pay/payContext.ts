@@ -26,6 +26,8 @@ export function payContext(
   label: string;
   value: string;
   strong?: boolean;
+  /** The project's own words, shown apart from the payer's entries. */
+  notice?: boolean;
   note?: string;
   lines?: string[];
   lineImages?: (string | null)[];
@@ -80,7 +82,7 @@ export function payContext(
     ...(prepared.memo ? [{ label: "Note", value: prepared.memo }] : []),
     // What the project asks every payer to read before paying.
     ...(prepared.projectNotice
-      ? [{ label: "Project notice", value: prepared.projectNotice, strong: true }]
+      ? [{ label: "Project notice", value: prepared.projectNotice, notice: true }]
       : []),
   ];
 }
