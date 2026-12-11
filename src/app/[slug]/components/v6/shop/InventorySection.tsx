@@ -27,7 +27,7 @@ import {
   useTierCart,
 } from "./shopLib";
 import type { ItemChange } from "./shopMediaEdit";
-import { canSet721Metadata } from "./shopPermissions";
+import { canAdjust721Tiers, canSet721Metadata } from "./shopPermissions";
 import { TierMediaPreview } from "./TierMediaPreview";
 
 // Each modal loads when it first opens; hover or focus on what opens it loads it a moment early.
@@ -95,7 +95,21 @@ export function InventorySection({
   const tierOf = (kind: "mint" | "change") =>
     modal?.kind === kind ? (shop.tiers.find((tier) => tier.id === modal.tierId) ?? null) : null;
 
-  // Add items and free mint are shown to everyone; the modals refuse a wallet without the permission.
+  // Anyone can open Add items; the form says when this wallet cannot submit it.
+  const { data: canAddItems } = useQuery({
+    queryKey: ["v6ShopAdjustPermission", chainId, projectId.toString(), shop.hook, address],
+    enabled: !!address && !!publicClient,
+    staleTime: 15_000,
+    retry: 1,
+    queryFn: () =>
+      canAdjust721Tiers(publicClient as PublicClient, {
+        chainId,
+        projectId,
+        hook: shop.hook,
+        operator: address!,
+      }),
+  });
+  // Free mint is shown to everyone; its modal refuses a wallet without the permission.
   const { data: canEditMedia } = useQuery({
     queryKey: ["v6ShopMetadataPermission", chainId, projectId.toString(), shop.hook, address],
     enabled: !!address && !!publicClient,
@@ -343,6 +357,7 @@ export function InventorySection({
           projectId={projectId}
           categories={categories}
           projects={projects}
+          permitted={canAddItems}
           onClose={() => setModal(null)}
         />
       ) : null}

@@ -47,9 +47,12 @@ export function AddItemsModal({
   projectId,
   categories,
   projects,
+  permitted,
   onClose,
 }: {
   shop: ShopInventory;
+  /** Whether the connected wallet can add items; undefined while that is being checked. */
+  permitted?: boolean;
   chainId: JBChainId;
   projectId: bigint;
   categories: { id: number; name: string }[];
@@ -318,6 +321,12 @@ export function AddItemsModal({
           <DialogTitle>Add items for sale</DialogTitle>
           <DialogDescription>Add items and pick the chains to sell them on.</DialogDescription>
         </DialogHeader>
+        {address && permitted === false ? (
+          <p className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            Only the revnet operator or an account it authorized can add items. This wallet
+            can&apos;t.
+          </p>
+        ) : null}
 
         {phase === "done" || phase === "safe-proposed" ? (
           <div className="py-6 text-center">
@@ -484,7 +493,13 @@ export function AddItemsModal({
               <ButtonWithWallet
                 targetChainId={chainId}
                 loading={busy || gate.pending}
-                disabled={busy || !!saved || gate.blocked || (!prepared && !destinations.length)}
+                disabled={
+                  busy ||
+                  !!saved ||
+                  gate.blocked ||
+                  (!prepared && !destinations.length) ||
+                  (!!address && permitted === false)
+                }
                 onClick={() => (prepared ? setReviewing(true) : void review())}
                 connectWalletText="Connect Wallet"
                 className="bg-teal-500 text-melon-950 hover:bg-teal-600"
