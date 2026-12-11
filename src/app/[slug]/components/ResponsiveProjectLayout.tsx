@@ -21,7 +21,7 @@ export function ResponsiveProjectLayout({
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
   const [isSingleColumn, setIsSingleColumn] = useState(false);
-  const [activitySelected, setActivitySelected] = useState(segment === null);
+  const [activitySelected, setActivitySelected] = useState(false);
 
   useEffect(() => {
     const singleColumnQuery = window.matchMedia("(max-width: 800px)");

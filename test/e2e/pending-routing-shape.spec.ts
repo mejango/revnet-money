@@ -56,7 +56,8 @@ test("pending routing shows ready, cooldown, and final attempts above activity",
       body: JSON.stringify(pending),
     });
   });
-  expectSecurityHeaders(await page.goto("/eth:1", { waitUntil: "domcontentloaded" }));
+  // Phones open on Overview; ?view=latest opens the feed this test checks.
+  expectSecurityHeaders(await page.goto("/eth:1?view=latest", { waitUntil: "domcontentloaded" }));
   const disclosure = page
     .locator("details")
     .filter({ has: page.locator("summary", { hasText: "3 payments need processing." }) });
