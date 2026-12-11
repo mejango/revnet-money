@@ -259,7 +259,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
   // Hook-aware quote: previewCashOutFrom runs the real cash-out path (data
   // hook + buyback routing) and returns the exact minimum/metadata to submit.
   const {
-    data: cashOutRoute,
+    data: quoteResult,
     isFetching: isQuoteFetching,
     isError: isQuoteError,
     refetch: refetchCashOutRoute,
@@ -273,6 +273,9 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
     slippageBps: BigInt(slippageBps),
   });
 
+  const terminalQuote = isQuoteError ? undefined : quoteResult;
+  const cashOutDisabled = terminalQuote === "disabled-by-tax";
+  const cashOutRoute = typeof terminalQuote === "object" ? terminalQuote : undefined;
   const expectedReclaim = cashOutRoute
     ? Number(formatUnits(cashOutRoute.expectedReturn, baseDecimals))
     : 0;
@@ -305,10 +308,12 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
     queryKey: [
       "directCashOutSell",
       viewedAddress,
+      projectTokenAddress,
+      claimedBalance?.toString(),
       selectedChainId,
       effectiveProjectId.toString(),
       redeemAmountBN.toString(),
-      cashOutRoute?.expectedReturn.toString(),
+      cashOutRoute?.expectedReturn.toString() ?? terminalQuote,
       tokenToReceive,
       slippageBps,
     ],
@@ -317,7 +322,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
       !!selectedChainId &&
       !!projectTokenAddress &&
       !!tokenToReceive &&
-      !!cashOutRoute &&
+      !!terminalQuote &&
       redeemAmountBN > 0n &&
       (claimedBalance ?? 0n) >= redeemAmountBN,
     retry: false,
@@ -333,7 +338,8 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
         projectToken: projectTokenAddress!,
         tokenToReclaim: tokenToReceive!,
         amount: redeemAmountBN,
-        cashOutRoute: cashOutRoute!,
+        spendableProjectTokenCount: claimedBalance ?? 0n,
+        cashOutRoute: terminalQuote!,
         slippageBps,
       });
     },
@@ -433,7 +439,11 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
     : minimumReclaim;
   const cashOutContext = selectedChainId
     ? [
-        { label: "Cash out", value: `${redeemAmount} ${tokenSymbol}`, strong: true },
+        {
+          label: directSell ? "Sell" : "Cash out",
+          value: `${redeemAmount} ${tokenSymbol}`,
+          strong: true,
+        },
         { label: "On", value: chainDisplayName(selectedChainId) },
         {
           label: "You get",
@@ -469,7 +479,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
       if (!pairVerified) {
         throw new Error("Couldn't confirm this chain belongs to this project.");
       }
-      if (!cashOutTerminal || !address || !redeemAmountBN || !cashOutRoute || !tokenToReceive) {
+      if (!cashOutTerminal || !address || !redeemAmountBN || !tokenToReceive) {
         console.error("Missing required data for cashout");
         throw new Error("Please try again");
       }
@@ -548,6 +558,8 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
           { dependsOnPrior: approvals.length > 0, intent: cashOut, legacyIntents: legacy },
         );
       } else {
+        if (!cashOutRoute || cashOutRoute.expectedReturn <= 0n)
+          throw new ReviewRefusal("No cash-out quote is available.");
         const prepared = await prepareHookAwareCashOut(publicClient!, {
           chainId: selectedChainId!,
           projectId: effectiveProjectId,
@@ -579,28 +591,32 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
         // Approvals can leave the review open for minutes: selling must still pay more.
         reverify: async (_call, step) => {
           if (!sell || step !== saleStep) return;
-          const refreshed = await refetchCashOutRoute();
+          const [refreshed, balance] = await Promise.all([
+            refetchCashOutRoute(),
+            refetchClaimedBalance(),
+          ]);
+          if (balance.isError || (balance.data ?? 0n) < redeemAmountBN)
+            throw new ReviewRefusal(
+              "Your available balance changed. Review the market sale again.",
+            );
           if (refreshed.isError || !refreshed.data)
             throw new ReviewRefusal(
               "The cash-out quote is no longer available. Review and try again.",
             );
-          const pool = (await readPoolSnapshot(selectedChainId, effectiveProjectId)).pool;
-          const fresh = pool
-            ? await quoteDirectSellSwap({
-                client: publicClient!,
-                chainId: selectedChainId,
-                poolKey: pool.key,
-                projectToken: projectTokenAddress,
-                tokenToReclaim: tokenToReceive,
-                amount: redeemAmountBN,
-                cashOutRoute: refreshed.data,
-                slippageBps,
-              })
-            : null;
+          // Re-quote the exact pool in the reviewed swap, including after approvals.
+          const fresh = await quoteDirectSellSwap({
+            client: publicClient!,
+            chainId: selectedChainId,
+            poolKey: directSell.poolKey,
+            projectToken: projectTokenAddress,
+            tokenToReclaim: tokenToReceive,
+            amount: redeemAmountBN,
+            spendableProjectTokenCount: balance.data!,
+            cashOutRoute: refreshed.data,
+            slippageBps,
+          });
           if (!fresh || fresh.quotedOutput < directSell.minimumOutput)
-            throw new ReviewRefusal(
-              "Selling no longer pays more than cashing out. Review the new estimate.",
-            );
+            throw new ReviewRefusal("The market sale quote changed. Review the new estimate.");
         },
         onSubmitted: (_call, step, sent) => {
           if (step === saleStep) setHash(sent);
@@ -775,6 +791,10 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                     </div>
                   ) : null}
 
+                  {redeemAmount && valid && cashOutDisabled ? (
+                    <p className="mt-4 text-sm">The current ruleset turns off wallet cash outs.</p>
+                  ) : null}
+
                   <AllowedDecreaseField bps={slippageBps} onChange={setSlippageBps} />
 
                   {!directSell && poolBufferBps !== null ? (
@@ -785,7 +805,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                     </div>
                   ) : null}
 
-                  {redeemAmount && valid && cashOutRoute ? (
+                  {redeemAmount && valid && (cashOutRoute || directSell) ? (
                     <div className="text-base mt-4">
                       You'll get ~{" "}
                       <span className="font-medium">
@@ -807,7 +827,9 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                         )}{" "}
                         {baseSymbol}
                         {directSell
-                          ? ` | selling pays more than the ${formatDecimals(expectedReclaim, 5)} ${baseSymbol} cash-out estimate`
+                          ? cashOutDisabled
+                            ? " | market sale"
+                            : ` | selling pays more than the ${formatDecimals(expectedReclaim, 5)} ${baseSymbol} cash-out estimate`
                           : " | includes the revnet’s cash-out settings"}
                       </div>
                     </div>
@@ -837,7 +859,13 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                   (valid &&
                     (isQuoteFetching || directSellLoading || pairPending || !tokenToReceive))
                 }
-                disabled={isViewAs || !valid || !cashOutRoute || !pairVerified || !tokenToReceive}
+                disabled={
+                  isViewAs ||
+                  !valid ||
+                  (!directSell && (cashOutRoute?.expectedReturn ?? 0n) <= 0n) ||
+                  !pairVerified ||
+                  !tokenToReceive
+                }
                 onClick={() => {
                   setError(null);
                   // Pin the reviewed chain: a peer balance arriving later must not unselect it.
@@ -852,11 +880,11 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
             ) : null}
           </DialogFooter>
         </DialogHeader>
-        {review && selectedChainId && cashOutRoute ? (
+        {review && selectedChainId && (cashOutRoute || directSell) ? (
           <TxProgress
             open
             onClose={() => setReview(false)}
-            title="Confirm cash out"
+            title={directSell ? "Confirm market sale" : "Confirm cash out"}
             steps={cashOutSteps}
             activeIndex={cashOutActiveIndex}
             start={() => void startCashOut()}

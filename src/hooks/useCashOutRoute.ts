@@ -1,7 +1,8 @@
 import type { JBChainId } from "@/lib/nana/types";
-import { type CashOutRoute, getHookAwareCashOutQuote } from "@bananapus/nana-sdk-core/v6";
+import { resolvePaymentTerminal } from "@bananapus/nana-sdk-core/v6";
+import type { CashOutRoute } from "@bananapus/nana-sdk-core/v6/cash-out";
 import { useQuery } from "@tanstack/react-query";
-import { Address, PublicClient } from "viem";
+import { Address, isAddressEqual, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 
 /**
@@ -11,8 +12,8 @@ import { usePublicClient } from "wagmi";
  * `metadata` in `cashOutTokensOf`; `route.expectedReturn` is the quoted net for
  * display, in the reclaim token's own decimals.
  *
- * The query errors while a revnet's initial cash-out delay is active (the
- * preview reverts), so treat the error state as "cash outs locked".
+ * Only classify a wallet cash out as disabled when the active ruleset and hook
+ * establish that policy. A preview error alone leaves the quote unavailable.
  */
 export function useCashOutRoute(params: {
   chainId: JBChainId | undefined;
@@ -28,7 +29,7 @@ export function useCashOutRoute(params: {
 
   const publicClient = usePublicClient({ chainId });
 
-  return useQuery<CashOutRoute>({
+  return useQuery<CashOutRoute | "disabled-by-tax">({
     queryKey: [
       "cashOutRoute",
       chainId,
@@ -41,8 +42,30 @@ export function useCashOutRoute(params: {
     ],
     enabled:
       !!publicClient && !!chainId && !!projectId && !!holder && !!cashOutCount && !!tokenToReclaim,
-    queryFn: () =>
-      getHookAwareCashOutQuote(publicClient as PublicClient, {
+    queryFn: async () => {
+      // The accounts tab only needs the route reader for a held, maximum-tax position.
+      const { getFungibleCashOutAvailability, getHookAwareCashOutQuote } =
+        await import("@bananapus/nana-sdk-core/v6/cash-out");
+      if (terminal) {
+        const availability = await getFungibleCashOutAvailability(publicClient as PublicClient, {
+          chainId: chainId as JBChainId,
+          projectId: projectId as bigint,
+          holder: holder as Address,
+          terminal,
+        });
+        if (availability === "disabled-by-tax") {
+          // A canonical deployment can exist without serving this project's reclaim token.
+          const primary = await resolvePaymentTerminal(publicClient as PublicClient, {
+            chainId: chainId as JBChainId,
+            projectId: projectId as bigint,
+            token: tokenToReclaim as Address,
+          }).catch(() => undefined);
+          if (primary && !primary.isRouter && isAddressEqual(primary.address, terminal)) {
+            return availability;
+          }
+        }
+      }
+      return getHookAwareCashOutQuote(publicClient as PublicClient, {
         chainId: chainId as JBChainId,
         projectId: projectId as bigint,
         holder: holder as Address,
@@ -50,6 +73,7 @@ export function useCashOutRoute(params: {
         tokenToReclaim: tokenToReclaim as Address,
         terminal,
         slippageBps,
-      }),
+      });
+    },
   });
 }

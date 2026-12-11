@@ -60,7 +60,11 @@ import {
   type AmmPresence,
 } from "../market/lib";
 import { chainName, chainProjectsKey, toChainProjects } from "../settlement/lib";
-import { BurnRow, V6BurnTokensDialog } from "./V6BurnTokensDialog";
+import type { BurnRow } from "./V6BurnTokensDialog";
+
+const V6BurnTokensDialog = dynamic(() =>
+  import("./V6BurnTokensDialog").then((module) => module.V6BurnTokensDialog),
+);
 
 const BorrowDialog = dynamic(() =>
   import("../../../Value/BorrowDialog").then((module) => module.BorrowDialog),
@@ -303,6 +307,7 @@ export function V6YouCard({ projects }: { projects: ProjectItem[] }) {
                   key={b.chainId}
                   chainId={b.chainId as JBChainId}
                   chainProjectId={b.projectId}
+                  holder={address}
                   balanceValue={b.balance.value}
                   locked={locked}
                   tokenSymbol={tokenSymbol}
@@ -582,6 +587,7 @@ function YourLpCell({
 function YouChainRow({
   chainId,
   chainProjectId,
+  holder,
   balanceValue,
   locked,
   tokenSymbol,
@@ -595,6 +601,7 @@ function YouChainRow({
 }: {
   chainId: JBChainId;
   chainProjectId: bigint;
+  holder: `0x${string}` | undefined;
   balanceValue: bigint;
   locked: boolean;
   tokenSymbol: string;
@@ -616,7 +623,8 @@ function YouChainRow({
   // meaning "across all of them"; the hook applies the protocol fees. Both
   // quotes are asked in the accounting context's own currency and decimals —
   // any other currency needs a price feed the project may not have.
-  const { data: cashout } = useReclaimableSurplus({
+  const { data: cashout, disabledByTax } = useReclaimableSurplus({
+    holder,
     chainId,
     projectId: chainProjectId,
     tokenAmount: config ? balanceValue : undefined,
@@ -674,7 +682,9 @@ function YouChainRow({
       </TableCell>
       <TableCell className={`text-right tabular-nums whitespace-nowrap ${STACKED_CELL}`}>
         <CellKey>Cash out value</CellKey>
-        {cashout != null ? (
+        {disabledByTax ? (
+          "Disabled by cash out tax"
+        ) : cashout != null ? (
           <CellWithSub main={fmtBase(cashout)} sub={locked ? "locked" : undefined} />
         ) : (
           "—"

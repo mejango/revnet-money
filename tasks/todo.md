@@ -2755,3 +2755,21 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 ### Review
 
 48 targeted tests passed, including the real painted image at 1200px and 320px, grouped metrics and versioned crawler links. The shorter label has no descenders, so the existing optical correction moved two pixels to keep the type centered against the artwork.
+
+## Plan refinement
+
+- **Objective:** Show when wallet cash outs are disabled by the active ruleset in the holdings table and sell form. Retain executable market sales.
+- **System fit:** Read the actual holder, project and terminal on the selected chain through the shared SDK. Only a genuine terminal quote or independently protected Uniswap trade can pass transaction review.
+- **Reuse and simplicity:** Share the existing route query across the maximum-tax holder row and sell form, keeping ordinary locked-revnet estimates and loan values intact. Preserve existing approvals, chain checks, and quote revalidation.
+- **Evidence and unknowns:** The terminal-store display skips hooks. A missing or reverting read alone cannot establish a wallet policy. The SDK classifier owns hook and deployment recognition.
+- **Verification:** Exercise confirmed-disabled and inconclusive states, normal terminal estimates, and market sales from quote through pre-wallet recheck in mocked UI. Pin the published SDK and verify required CI, merge and production deployment.
+- **Resource budget:** Work from current main. Reuse current client tests and the SDK release workflow. No live transactions.
+- [x] Use the holder and reclaim token’s primary terminal to explain a verified disabled cash out.
+- [x] Preserve market review and approval, including a fresh balance and quote on the reviewed pool.
+- [x] Test the displayed states and submission boundaries.
+- [x] Pin npm’s published SDK 6.11.4 and its registry integrity.
+- [ ] Verify the released revision on the public client.
+
+### Review
+
+The focused holder, dialog and market-route tests cover exempt accounts, missing and custom terminals, failed reads, and independent market sales. The suite passed 3,443 tests and the browser run passed 170 with 10 existing skips. The optimized Accounts route measured 640.9 KiB gzip against the 642 KiB limit. The production health endpoint reported revision `525a522958c528f9e4119a8659165a07063e0338` before release.
