@@ -150,3 +150,5 @@
 - Label lifetime payments “total” on project cards. Change their existing design version when the rendered wording changes.
 
 - A terminal quote failure alone cannot identify the wallet’s cash-out policy. Classify the actual holder and active hook before displaying a restriction, and keep separately executable pool sales accessible.
+
+- Filter project permissions by the live owner and exact chain/project scope before combining delegates. An unrelated grant must never supply a displayed permission or role, even when its delegate matches a valid row.

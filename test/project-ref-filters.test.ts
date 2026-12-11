@@ -54,6 +54,7 @@ describe("permission grant scoping", () => {
     const grants = aggregateGrants(
       [
         {
+          version: 6,
           chainId: BASE,
           projectId: 6,
           account: OPERATOR,
@@ -62,6 +63,7 @@ describe("permission grant scoping", () => {
           isRevnetOperator: true,
         },
         {
+          version: 6,
           chainId: BASE,
           projectId: 6,
           account: OPERATOR,
@@ -70,6 +72,7 @@ describe("permission grant scoping", () => {
           isRevnetOperator: true,
         },
         {
+          version: 6,
           chainId: BASE,
           projectId: 120,
           account: DELEGATE,
@@ -78,7 +81,7 @@ describe("permission grant scoping", () => {
           isRevnetOperator: true,
         },
       ],
-      [{ chainId: BASE, projectId: 6 }],
+      [{ chainId: BASE, projectId: 6, owner: OPERATOR }],
     );
 
     expect(grants).toHaveLength(1);

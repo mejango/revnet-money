@@ -1,7 +1,7 @@
 import { chainDisplayName, chainSortIndex } from "@/app/constants";
 import type { ReviewedAction, ReviewedActionInput } from "@/hooks/useReviewedAction";
 import { projectRefsWhere } from "@/lib/bendystraw/projectRefs";
-import type { PermissionHolder, PermissionHolderFilter } from "@/lib/bendystraw/types";
+import type { PermissionHolderFilter } from "@/lib/bendystraw/types";
 import { rolloutAddress, rolloutChain } from "@/lib/protocol-rollout";
 import { requireDone, reviewedCall } from "@/lib/reviewed-call";
 import { wagmiConfig } from "@/lib/wagmiConfig";
@@ -83,18 +83,7 @@ export async function isLiveRevnetOperator(
 // Bendystraw permission holders (no generated document covers this shape).
 // ---------------------------------------------------------------------------
 
-export type PermissionHolderRow = Pick<
-  PermissionHolder,
-  "chainId" | "projectId" | "account" | "operator" | "permissions" | "isRevnetOperator"
-> & {
-  /**
-   * Scoped to JBPermissions.WILDCARD_PROJECT_ID (0) rather than to this project.
-   * Wildcard grants act on every project the granting account owns and
-   * `hasPermission` honors them, so they confer power here while carrying a
-   * different project id — a project-scoped query never returns them.
-   */
-  wildcard?: boolean;
-};
+export type PermissionProject = ChainProjectRow & { owner: Address };
 
 /** Per-project (chainId, projectId) filter for v6 projects. */
 export function permissionHoldersWhere(
@@ -114,21 +103,18 @@ export function revnetOwnerAddress(chainId: JBChainId): Address | undefined {
   }
 }
 
-/**
- * Wildcard (projectId 0) grants made by each chain's REVOwner. An operator
- * holding ROOT this way controls the revnet while appearing in no
- * project-scoped query. Scoped to REVOwner as the grantor: other accounts'
- * wildcards confer nothing here.
- */
-export function wildcardPermissionHoldersWhere(
-  rows: readonly ChainProjectRow[],
-): PermissionHolderFilter | null {
-  const clauses = rows.flatMap((row) => {
-    const account = revnetOwnerAddress(row.chainId);
-    if (!account) return [];
-    return [{ AND: [{ chainId: row.chainId }, { projectId: 0 }, { version: 6 }, { account }] }];
-  });
-  return clauses.length ? { OR: clauses } : null;
+/** Fetch each verified owner's project grant and project-0 wildcard on that same chain. */
+export function revnetGrantsWhere(rows: readonly PermissionProject[]): PermissionHolderFilter {
+  return {
+    OR: rows.map(({ chainId, projectId, owner }) => ({
+      AND: [
+        { chainId },
+        { version: 6 },
+        { account: owner.toLowerCase() },
+        { projectId_in: [projectId, 0] },
+      ],
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -845,10 +845,15 @@ const graphqlHandlers = {
     const exactRevOwnerAccount = {
       AND: [exactProjects, { account: revOwnerAccount }],
     };
-    const exactWildcardRevOwnerAccount = {
+    const effectiveRevOwnerGrants = {
       OR: [
         {
-          AND: [{ chainId }, { projectId: 0 }, { version: 6 }, { account: revOwnerAccount }],
+          AND: [
+            { chainId },
+            { version: 6 },
+            { account: revOwnerAccount },
+            { projectId_in: [projectId, 0] },
+          ],
         },
       ],
     };
@@ -872,7 +877,7 @@ const graphqlHandlers = {
         offset: 0,
       },
       {
-        where: exactWildcardRevOwnerAccount,
+        where: effectiveRevOwnerGrants,
         limit: 250,
         offset: 0,
       },
@@ -900,12 +905,6 @@ const graphqlHandlers = {
         limit: 64,
         offset: 0,
       })
-    ) {
-      return { permissionHolders: { items: [], totalCount: 0 } };
-    }
-    if (
-      stableJson(variables) ===
-      stableJson({ where: exactWildcardRevOwnerAccount, limit: 250, offset: 0 })
     ) {
       return { permissionHolders: { items: [], totalCount: 0 } };
     }
