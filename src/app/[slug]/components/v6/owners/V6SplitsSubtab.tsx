@@ -391,7 +391,7 @@ export function V6SplitsSubtab({ projects }: { projects: ProjectItem[] }) {
           <ChangeSplitRecipientsDialog
             stageIdx={selectedStageIdx}
             initialChainId={chainId}
-            splitLimit={splitLimitLabel === undefined ? undefined : `${splitLimitLabel}%`}
+            splitLimit={splitLimitBps && splitLimitLabel ? `${splitLimitLabel}%` : undefined}
           />
         </div>
       )}

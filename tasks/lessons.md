@@ -154,3 +154,5 @@
 - Filter project permissions by the live owner and exact chain/project scope before combining delegates. An unrelated grant must never supply a displayed permission or role, even when its delegate matches a valid row.
 
 - In payment previews, group the token return and selected shop items before optional Add controls. A small lowercase “and” belongs between a visible token amount and a nonempty selection.
+
+- Show reserved-recipient editing for a stage according to the issuance reserved on each chain. A positive rate with no recipients is precisely when adding a first recipient matters. Verify accrued distributions independently.

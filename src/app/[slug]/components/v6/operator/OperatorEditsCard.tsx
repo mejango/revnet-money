@@ -2,8 +2,7 @@
 
 import { EditMetadataTrigger } from "@/app/[slug]/about/components/EditMetadataTrigger";
 import { ChangeSplitRecipientsDialog } from "@/app/[slug]/owners/components/ChangeSplitRecipientsDialog";
-import { currentStageIndex } from "@/app/[slug]/owners/components/splitsLib";
-import { Skeleton } from "@/components/ui/skeleton";
+import { chainsAtStage, currentStageIndex } from "@/app/[slug]/owners/components/splitsLib";
 import { useFetchProjectRulesets } from "@/hooks/useFetchProjectRulesets";
 import { useJBChainId } from "@/lib/nana/project";
 import { useSuckers } from "@/lib/nana/suckers";
@@ -39,6 +38,11 @@ export function OperatorEditsCard({
   )?.rulesets;
   const currentStageIdx = currentStageIndex(rulesets);
 
+  const canEditStage =
+    chainId &&
+    !!rulesets?.length &&
+    chainsAtStage(suckerPairsWithRulesets, currentStageIdx).length > 0;
+
   return (
     <OperatorSection title="Edits">
       <div className="space-y-4">
@@ -51,23 +55,21 @@ export function OperatorEditsCard({
           <EditMetadataTrigger projects={projects} triggerVariant="secondary" />
         </div>
         <ProjectHandleEditor project={handleProject} fallbackOperator={fallbackOperator} />
-        <div className="bg-melon-50 p-4">
-          <p className="text-sm font-medium">Set splits</p>
-          <p className="text-xs text-zinc-500 mt-1 mb-3">
-            Edit the split recipients for the current stage. Requires the revnet operator&apos;s
-            SET_SPLIT_GROUPS permission.
-          </p>
-          {chainId ? (
+        {canEditStage && (
+          <div className="bg-melon-50 p-4">
+            <p className="text-sm font-medium">Set splits</p>
+            <p className="text-xs text-zinc-500 mt-1 mb-3">
+              Edit the split recipients for the current stage. Requires the revnet operator&apos;s
+              SET_SPLIT_GROUPS permission.
+            </p>
             <ChangeSplitRecipientsDialog
               stageIdx={currentStageIdx}
               initialChainId={chainId}
               triggerVariant="secondary"
               deniedNote="Connect an account with this permission to change recipients."
             />
-          ) : (
-            <Skeleton className="h-8 w-36" />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </OperatorSection>
   );

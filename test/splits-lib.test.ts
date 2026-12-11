@@ -7,16 +7,23 @@ import { describe, expect, it } from "vitest";
 
 // The same stage has a different ruleset id on every chain, so a stage is
 // addressed across chains by its INDEX in the chronological ruleset list.
+const metadata = { reservedPercent: { value: 1n } };
 const pairs = [
   {
     peerChainId: 8453,
     projectId: 3n,
-    rulesets: [{ id: 1_700_000_001 }, { id: 1_700_000_002 }],
+    rulesets: [
+      { id: 1_700_000_001, metadata },
+      { id: 1_700_000_002, metadata },
+    ],
   },
   {
     peerChainId: 10,
     projectId: 7n,
-    rulesets: [{ id: 1_800_000_001 }, { id: 1_800_000_002 }],
+    rulesets: [
+      { id: 1_800_000_001, metadata },
+      { id: 1_800_000_002, metadata },
+    ],
   },
 ];
 
@@ -43,8 +50,20 @@ describe("chainsAtStage", () => {
 
   it("skips chains that have no ruleset at that stage", () => {
     expect(
-      chainsAtStage([pairs[0], { peerChainId: 10, projectId: 7n, rulesets: [{ id: 5 }] }], 1),
+      chainsAtStage(
+        [pairs[0], { peerChainId: 10, projectId: 7n, rulesets: [{ id: 5, metadata }] }],
+        1,
+      ),
     ).toEqual([{ chainId: 8453, projectId: 3n, rulesetId: 1_700_000_002n }]);
+  });
+
+  it("omits a zero-rate chain and preserves a peer reserving one basis point", () => {
+    const zero = { id: 1, metadata: { reservedPercent: { value: 0n } } };
+    const zeroPair = { ...pairs[0], rulesets: [zero] };
+    expect(chainsAtStage([zeroPair], 0)).toEqual([]);
+    expect(chainsAtStage([zeroPair, pairs[1]], 0)).toEqual([
+      { chainId: 10, projectId: 7n, rulesetId: 1_800_000_001n },
+    ]);
   });
 
   it("tolerates pairs whose rulesets have not loaded", () => {

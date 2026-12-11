@@ -171,11 +171,14 @@ export function ChangeSplitRecipientsDialog(props: Props) {
   }, [open, refetch]);
 
   const initialValues = useMemo((): FormData => {
+    const defaultChainId =
+      chainSplits.find((chain) => chain.chainId === initialChainId)?.chainId ??
+      chainSplits[0]?.chainId;
     const chains = chainSplits.map((chainData): ChainFormData => ({
       chainId: chainData.chainId,
       projectId: BigInt(chainData.projectId),
       rulesetId: BigInt(chainData.rulesetId),
-      selected: chainData.chainId === initialChainId,
+      selected: chainData.chainId === defaultChainId,
       splits: chainData.splits.map((split) => ({
         // Seven decimals, because a share is stored out of 1e9 — two decimals turned three
         // equal thirds into 33.33 × 3 = 99.99%, which the 100% rule then rejected, leaving a
@@ -360,6 +363,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
     areRelayrChainsCompatible(reviewing?.map((chain) => chain.chainId) ?? []);
   const chainNameOf = (chainId: JBChainId) => chainDisplayName(chainId);
 
+  if (!open && !chainSplits.length) return null;
   if (!hasPermission("SET_SPLIT_GROUPS")) {
     return <PermissionStatus {...permissions} deniedNote={deniedNote} />;
   }

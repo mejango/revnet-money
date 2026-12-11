@@ -2801,3 +2801,18 @@ The 26 focused tests cover mixed current and historical grants, wildcards, isola
 ### Review
 
 All 59 payment component tests passed, including additions to a mixed cart and zero issuance. Production Chromium verified the first activity page, loading more, and the taller-tab behavior at two desktop and three mobile widths. Typecheck, lint, formatting and production bundle limits passed.
+
+## Plan refinement
+
+- **Objective:** Offer reserved-recipient editing only for stages that reserve issuance. A positive rate can have no recipients yet.
+- **System fit:** Operator and Owners open the same multichain editor. Keep distribution of previously accrued tokens independent.
+- **Reuse and simplicity:** Use the existing stage-to-chain mapping and decoded ruleset rates. The reserved subtab already separates its action from the recipients table with a margin. The client has no payout split edit button below a recipient list.
+- **Evidence and unknowns:** The editor currently includes every chain with a stage, even those with a zero rate. The page chain and another deployed chain may differ.
+- **Verification:** Test zero rate, fractional positive rate, empty recipient list and mixed chains, then verify CI and release.
+- **Resource budget:** Restrict the change to the reserved editor and its existing stage/routing tests. Use read-only public page checks.
+
+- [x] Filter edit targets by the stage's configured reserve rate.
+- [x] All 55 focused recipient, stage and hydration tests, TypeScript, the wallet write inventory and source invariants passed.
+- [ ] Verify hosted CI and the production release.
+
+The operator panel and split-stage editor now omit zero-rate edit targets. An eligible peer with an empty list remains editable, including when the page's own chain has a zero rate. Pending distributions still read each chain's current controller balance.
