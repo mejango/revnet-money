@@ -8,7 +8,7 @@ import { formatUnits } from "@bananapus/nana-sdk-core";
 export type StageRulesetPair<TChainId extends number = number> = {
   peerChainId: TChainId;
   projectId: bigint;
-  rulesets?: readonly { id: number | bigint }[];
+  rulesets?: readonly { id: number | bigint; metadata: { reservedPercent: { value: bigint } } }[];
 };
 
 export type StageChain<TChainId extends number = number> = {
@@ -34,7 +34,7 @@ export function currentStageIndex(
   return Math.max(started - 1, 0);
 }
 
-/** Each chain's own ruleset id for the stage at `stageIdx`, skipping chains that don't have one. */
+/** Chains whose ruleset at this stage reserves a share of issuance for recipients. */
 export function chainsAtStage<TChainId extends number>(
   pairs: readonly StageRulesetPair<TChainId>[] | undefined | null,
   stageIdx: number,
@@ -42,13 +42,13 @@ export function chainsAtStage<TChainId extends number>(
   if (!pairs) return [];
 
   return pairs.flatMap((pair) => {
-    const rulesetId = pair.rulesets?.[stageIdx]?.id;
-    if (!rulesetId) return [];
+    const ruleset = pair.rulesets?.[stageIdx];
+    if (!ruleset?.id || ruleset.metadata.reservedPercent.value === 0n) return [];
     return [
       {
         chainId: pair.peerChainId,
         projectId: BigInt(pair.projectId),
-        rulesetId: BigInt(rulesetId),
+        rulesetId: BigInt(ruleset.id),
       },
     ];
   });

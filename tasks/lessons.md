@@ -152,3 +152,5 @@
 - A terminal quote failure alone cannot identify the wallet’s cash-out policy. Classify the actual holder and active hook before displaying a restriction, and keep separately executable pool sales accessible.
 
 - Filter project permissions by the live owner and exact chain/project scope before combining delegates. An unrelated grant must never supply a displayed permission or role, even when its delegate matches a valid row.
+
+- Show reserved-recipient editing for a stage according to the issuance reserved on each chain. A positive rate with no recipients is precisely when adding a first recipient matters. Verify accrued distributions independently.

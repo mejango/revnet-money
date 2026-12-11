@@ -156,6 +156,20 @@ describe("ChangeSplitRecipientsDialog over its own Safe proposal the app can't c
   });
 });
 
+describe("reserved recipient edit availability", () => {
+  it("hides the editor when no chain reserves tokens at this stage", () => {
+    state.chainSplits = [];
+    render(<ChangeSplitRecipientsDialog stageIdx={0} initialChainId={8453} />);
+    expect(screen.queryByRole("button", { name: "Change split recipients" })).toBeNull();
+  });
+
+  it("opens on the eligible peer even when its reserved recipient list is empty", async () => {
+    state.chainSplits = [chain({ chainId: 10, splits: [] })];
+    const dialog = await openDialog(0, 8453);
+    expect(within(dialog).getByRole("button", { name: /add split/i })).toBeVisible();
+  });
+});
+
 describe("ChangeSplitRecipientsDialog sucker pairs", () => {
   it("wallet-action:set-splits refuses a chain whose project id the sucker registry does not list", async () => {
     // The form's project id (3) came from the indexer; the registry says 4 on Base.
