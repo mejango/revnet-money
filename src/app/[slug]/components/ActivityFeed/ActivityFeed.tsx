@@ -216,9 +216,10 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   const visibleEvents = filteredEvents.slice(0, visibleCount);
   const hasMore = filteredEvents.length > visibleCount;
   const addresses = displayedAddresses(visibleEvents);
+  const activityRows = visibleEvents.map((event) => <ActivityItem key={event.id} event={event} />);
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 min-[801px]:flex min-[801px]:grow min-[801px]:flex-col">
       <PendingRoutingPayments
         key={projects
           .map(({ chainId, projectId, version }) => `${chainId}:${projectId}:${version}`)
@@ -247,16 +248,21 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         />
       </div>
       <ProfilesProvider addresses={addresses}>
-        <div className="pr-1">
+        <div data-activity-rows className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto">
           {!suckerGroupId || isError ? (
             <p className="py-4 text-center text-sm text-red-600">
               Activity is temporarily unavailable. Try again shortly.
             </p>
           ) : visibleEvents.length > 0 ? (
-            <div className="flex flex-col">
-              {visibleEvents.map((event) => (
-                <ActivityItem key={event.id} event={event} />
-              ))}
+            <div className="relative flex flex-col">
+              {activityRows.slice(0, INITIAL_ITEMS)}
+              {/* Keep the initial page's natural height on desktop. Additional rows scroll inside it
+                  or the space made available by a taller project tab. */}
+              {activityRows.length > INITIAL_ITEMS && (
+                <div className="flex flex-col min-[801px]:absolute min-[801px]:inset-x-0 min-[801px]:top-full">
+                  {activityRows.slice(INITIAL_ITEMS)}
+                </div>
+              )}
             </div>
           ) : (
             <div className={isLoading ? "py-2" : "py-4 text-center"}>
@@ -274,7 +280,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         {hasMore && (
           <button
             onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_COUNT)}
-            className="mt-3 min-h-8 text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+            className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
           >
             more
           </button>
