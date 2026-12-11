@@ -4,15 +4,22 @@ import { ChainLogo } from "@/components/ChainLogo";
 import { EthereumAddress } from "@/components/EthereumAddress";
 import { SkeletonLines } from "@/components/ui/skeleton";
 import { useCompleteProjectPermissions } from "@/hooks/useCompleteBendystrawLists";
-import { JB_CHAINS, JBChainId } from "@bananapus/nana-sdk-core";
+import type { PermissionHolder } from "@/lib/bendystraw/types";
+import {
+  getJBContractAddress,
+  JB_CHAINS,
+  JBChainId,
+  JBCoreContracts,
+  jbProjectsAbi,
+} from "@bananapus/nana-sdk-core";
 import { useMemo } from "react";
 import { Address, isAddress } from "viem";
+import { useReadContracts } from "wagmi";
 import {
   ChainProjectRow,
-  PermissionHolderRow,
-  permissionHoldersWhere,
+  type PermissionProject,
+  revnetGrantsWhere,
   revnetOwnerAddress,
-  wildcardPermissionHoldersWhere,
 } from "./operatorLib";
 import { OperatorSection } from "./OperatorSection";
 import { permissionInfo } from "./permissionMeta";
@@ -22,13 +29,11 @@ type Grant = {
   /** The account that granted these powers — only effective while it still owns the project. */
   account: Address;
   isRevnetOperator: boolean;
-  rows: PermissionHolderRow[];
+  rows: PermissionHolder[];
   /** Union of granted permission ids across chains, ascending. */
   union: number[];
   /** True when a chain is missing the grant or the sets differ by chain. */
   differs: boolean;
-  /** False when the grantor is no longer the project's owner — the grant confers nothing. */
-  live: boolean;
   /** Scoped to project 0: applies to every project the grantor owns, not just this one. */
   wildcard: boolean;
 };
@@ -40,19 +45,26 @@ function samePermissionSet(a: number[], b: number[]): boolean {
   return aa.every((value, index) => value === bb[index]);
 }
 
-export function aggregateGrants(items: PermissionHolderRow[], rows: ChainProjectRow[]): Grant[] {
-  const expectedProjects = new Set(rows.map((row) => `${row.chainId}:${row.projectId}`));
+export function aggregateGrants(items: PermissionHolder[], rows: PermissionProject[]): Grant[] {
   const groups = new Map<string, Grant>();
   for (const item of items) {
-    const wildcard = !!item.wildcard;
-    if (!wildcard && !expectedProjects.has(`${item.chainId}:${item.projectId}`)) continue;
+    const wildcard = item.projectId === 0;
+    if (
+      item.version !== 6 ||
+      !rows.some(
+        (row) =>
+          row.chainId === item.chainId &&
+          (wildcard || row.projectId === item.projectId) &&
+          row.owner.toLowerCase() === item.account.toLowerCase(),
+      )
+    )
+      continue;
     const permissions = (item.permissions ?? []).map(Number).filter((id) => id > 0);
     if (!permissions.length) continue; // stale/cleared grant — holds nothing
     if (!isAddress(item.operator)) continue;
     // Wildcard (projectId 0) grants stay a SEPARATE entry from project-scoped ones: they're distinct
     // grants with a wider blast radius, not two halves of the same authorization.
-    const key = `${item.operator.toLowerCase()}|${wildcard ? "w" : "p"}`;
-    const owner = revnetOwnerAddress(item.chainId as JBChainId);
+    const key = `${item.account.toLowerCase()}|${item.operator.toLowerCase()}|${wildcard ? "w" : "p"}`;
     const grant = groups.get(key) ?? {
       operator: item.operator as Address,
       account: item.account as Address,
@@ -60,21 +72,14 @@ export function aggregateGrants(items: PermissionHolderRow[], rows: ChainProject
       rows: [],
       union: [],
       differs: false,
-      live: false,
       wildcard,
     };
-    // A grant is keyed by (operator, GRANTOR, project) and only bites while the grantor still owns the
-    // project. A grant written by a former owner survives as an indexed row that confers nothing.
-    grant.live ||= !owner || owner.toLowerCase() === String(item.account).toLowerCase();
     const existing = grant.rows.find(
       (row) => row.chainId === item.chainId && row.projectId === item.projectId,
     );
     if (existing) {
       existing.permissions = [
-        ...new Set([
-          ...(existing.permissions ?? []).map(Number),
-          ...(item.permissions ?? []).map(Number),
-        ]),
+        ...new Set([...(existing.permissions ?? []).map(Number), ...permissions]),
       ];
       existing.isRevnetOperator ||= Boolean(item.isRevnetOperator);
     } else {
@@ -115,40 +120,57 @@ export function aggregateGrants(items: PermissionHolderRow[], rows: ChainProject
  * revnet itself (REVOwner), not via setPermissionsFor here.
  */
 export function PermissionsCard({ rows }: { rows: ChainProjectRow[] }) {
-  const query = useCompleteProjectPermissions(permissionHoldersWhere(rows), rows.length > 0);
-  const wildcardWhere = useMemo(() => wildcardPermissionHoldersWhere(rows), [rows]);
-  const wildcardQuery = useCompleteProjectPermissions(
-    wildcardWhere ?? { OR: [] },
-    rows.length > 0 && !!wildcardWhere,
-  );
-  const grants = useMemo(
+  const contracts = useMemo(
     () =>
-      aggregateGrants(
-        [
-          ...(query.data ?? []),
-          ...(wildcardQuery.data ?? []).map((item) => ({ ...item, wildcard: true })),
-        ],
-        rows,
-      ),
-    [query.data, wildcardQuery.data, rows],
+      rows.map(({ chainId, projectId }) => ({
+        address: getJBContractAddress(JBCoreContracts.JBProjects, 6, chainId),
+        abi: jbProjectsAbi,
+        functionName: "ownerOf" as const,
+        args: [BigInt(projectId)] as const,
+        chainId,
+      })),
+    [rows],
   );
+  const ownership = useReadContracts({
+    contracts,
+    query: { enabled: rows.length > 0, staleTime: 15_000 },
+  });
+  const verified = useMemo(
+    () =>
+      rows.flatMap((row, i) => {
+        const read = ownership.data?.[i];
+        const owner = revnetOwnerAddress(row.chainId);
+        return !ownership.isError &&
+          owner &&
+          read?.status === "success" &&
+          read.result.toLowerCase() === owner.toLowerCase()
+          ? [{ ...row, owner }]
+          : [];
+      }),
+    [rows, ownership.data, ownership.isError],
+  );
+  const ownershipIncomplete =
+    ownership.isError ||
+    rows.some(
+      (row, i) => !revnetOwnerAddress(row.chainId) || ownership.data?.[i]?.status !== "success",
+    );
+  const query = useCompleteProjectPermissions(revnetGrantsWhere(verified), verified.length > 0);
+  const grants = useMemo(() => aggregateGrants(query.data ?? [], verified), [query.data, verified]);
   // The owner never appears in the indexed grants: JBPermissioned._requirePermissionFrom passes on
   // `sender == account` before consulting JBPermissions at all. For a revnet that owner is REVOwner,
   // the contract whose fixed permission set the operator role is expressed through — so listing only
   // the operator hides where its powers come from.
   const owners = useMemo(() => {
     const seen = new Map<string, JBChainId[]>();
-    for (const row of rows) {
-      const owner = revnetOwnerAddress(row.chainId);
-      if (!owner) continue;
+    for (const { owner, chainId } of verified) {
       const key = owner.toLowerCase();
-      seen.set(key, [...(seen.get(key) ?? []), row.chainId]);
+      seen.set(key, [...new Set([...(seen.get(key) ?? []), chainId])]);
     }
     return [...seen.entries()].map(([address, chains]) => ({
       address: address as Address,
       chains,
     }));
-  }, [rows]);
+  }, [verified]);
 
   return (
     <OperatorSection title="Permissions">
@@ -183,19 +205,26 @@ export function PermissionsCard({ rows }: { rows: ChainProjectRow[] }) {
             </p>
           </div>
         ) : null}
-        {query.isLoading ? (
+        {!ownership.isPending && ownershipIncomplete && (
+          <p className="text-sm text-zinc-500 mt-3">
+            Could not verify project ownership on every chain.
+          </p>
+        )}
+        {ownership.isPending || query.isLoading ? (
           <SkeletonLines lines={4} className="mt-3" />
         ) : query.isError ? (
           <p className="text-sm text-zinc-500 mt-3">Could not read permissions.</p>
-        ) : grants.length === 0 ? (
+        ) : verified.length === 0 && ownershipIncomplete ? null : grants.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">
-            No other permissions appear in the records yet. Recent changes may take time to appear.
+            {verified.length
+              ? "No active grants found for the verified project owners."
+              : "REVOwner does not own these projects."}
           </p>
         ) : (
           <div className="mt-3 divide-y divide-melon-200 bg-melon-50 px-4">
             {grants.map((grant) => (
               <div
-                key={`${grant.operator}:${grant.wildcard ? "wildcard" : "project"}`}
+                key={`${grant.account}:${grant.operator}:${grant.wildcard ? "wildcard" : "project"}`}
                 className="py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
@@ -222,14 +251,6 @@ export function PermissionsCard({ rows }: { rows: ChainProjectRow[] }) {
                   {grant.differs ? (
                     <span className="rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-[11px] font-medium">
                       Differs by chain
-                    </span>
-                  ) : null}
-                  {!grant.live ? (
-                    <span
-                      className="rounded-full bg-zinc-100 text-zinc-700 px-2 py-0.5 text-[11px] font-medium"
-                      title={`Granted by ${grant.account}, which no longer owns this revnet — these powers confer nothing.`}
-                    >
-                      Inactive
                     </span>
                   ) : null}
                 </div>

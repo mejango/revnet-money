@@ -81,13 +81,8 @@ async function completeAccountPermissions(where: BendystrawFilter) {
   return items;
 }
 
-type ProjectPermissionRow = Pick<
-  PermissionHolder,
-  "chainId" | "projectId" | "account" | "operator" | "permissions" | "isRevnetOperator"
->;
-
 async function completeProjectPermissions(where: PermissionHolderFilter) {
-  const items: ProjectPermissionRow[] = [];
+  const items: PermissionHolder[] = [];
   let totalCount = 0;
   do {
     const data = await queryBendystrawFromBrowser(PermissionHoldersOperation, {

@@ -2773,3 +2773,17 @@ All 3,423 tests passed against the SDK release candidate across the full suite a
 ### Review
 
 The focused holder, dialog and market-route tests cover exempt accounts, missing and custom terminals, failed reads, and independent market sales. The suite passed 3,443 tests and the browser run passed 170 with 10 existing skips. The optimized Accounts route measured 640.9 KiB gzip against the 642 KiB limit. The production health endpoint reported revision `525a522958c528f9e4119a8659165a07063e0338` before release.
+
+## Plan refinement
+
+- **Objective:** Show only effective REVOwner permission records for the selected chain projects, including applicable wildcards. Preserve valid operator badges.
+- **System fit:** Resolve each project's current NFT owner on its own chain, match it to that chain's deployed REVOwner, and query the current owner's scoped and wildcard grants. This changes the read-only operator card.
+- **Reuse and simplicity:** Reuse the existing paged holder query, deployment lookup, and wagmi batch reader. Apply the owner check before grouping so stale grantors cannot supply operators, powers or labels.
+- **Evidence and unknowns:** An indexed delegate record and an available deployment address alone cannot confirm current project ownership. Keep failed ownership reads distinct from a complete empty result.
+- **Verification:** Test former and current owners for the same address, wildcard and project identities, a failed chain, loading and complete empty results. Run client CI and verify the deployed operator page.
+- **Resource budget:** Limit work to the operator permission reader, its query and focused tests. Use existing fixtures and deploy checks without a wallet.
+- [x] Scope and verify the permission display.
+
+### Review
+
+The 26 focused tests cover mixed current and historical grants, wildcards, isolated failed reads, and the rendered operator card. The production permission reader returned three wildcard grants and one project operator for Ethereum project 1 under the verified owner filter.
