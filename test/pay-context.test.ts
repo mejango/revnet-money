@@ -17,6 +17,21 @@ const prepared = {
 };
 
 describe("payContext", () => {
+  it("shows a note's picture instead of the link its memo carries", () => {
+    const rows = payContext(
+      { ...prepared, memo: "gm ipfs://QmPX5L9UmMFBYBkc2mFXA93gMsNWFQnzJJPxea9usvENcq" },
+      "TKN",
+    );
+    const note = rows.find((row) => row.label === "Note");
+    expect(note?.value).toBe("gm");
+    expect(note?.image).toMatch(/\/ipfs\/QmPX5L9UmMFBYBkc2mFXA93gMsNWFQnzJJPxea9usvENcq$/);
+  });
+
+  it("reads a signal as sending nothing", () => {
+    const rows = payContext({ ...prepared, mode: "signal" as const, amount: 0n }, "TKN");
+    expect(rows[0]).toMatchObject({ label: "Send", value: "Nothing" });
+  });
+
   it("names who gets the tokens and shows the project's payment notice", () => {
     const rows = payContext(prepared, "TKN");
     expect(rows).toContainEqual({ label: "Beneficiary", value: prepared.account });

@@ -209,12 +209,16 @@ export function V6PayConfirmDialog({
             {phase === "success"
               ? confirmedMode === "pay"
                 ? "Payment confirmed"
-                : "Added to the balance"
+                : confirmedMode === "signal"
+                  ? "Signal sent"
+                  : "Added to the balance"
               : phase === "safe-proposed"
                 ? "Safe proposal submitted"
                 : mode === "pay"
                   ? "Confirm payment"
-                  : "Confirm add to balance"}
+                  : mode === "signal"
+                    ? "Confirm signal"
+                    : "Confirm add to balance"}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="text-left">
@@ -311,6 +315,10 @@ export function V6PayConfirmDialog({
                           {row.lines ? (
                             <PayItemLines lines={row.lines} images={row.lineImages ?? []} />
                           ) : null}
+                          {row.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- the payer's own picture
+                            <img src={row.image} alt="" className="mt-2 block max-h-40" />
+                          ) : null}
                         </SummaryRow>
                       ))}
                       {prepared.mode === "pay" && prepared.quoteFailed && !busy && !error ? (
@@ -376,7 +384,9 @@ export function V6PayConfirmDialog({
                             ? "Try again"
                             : mode === "pay"
                               ? "Pay"
-                              : "Add to balance"}
+                              : mode === "signal"
+                                ? "Signal"
+                                : "Add to balance"}
                       </Button>
                     </div>
                   ) : null}
@@ -394,7 +404,13 @@ function walletActionSteps(prepared: PreparedV6Pay): string[] {
   const steps: string[] = [];
   if (prepared.authorization) steps.push("Authorize the payment (free signature)");
   if (prepared.tokenApproval) steps.push(prepared.tokenApproval.label);
-  steps.push(prepared.mode === "pay" ? "Execute the payment" : "Add to the project balance");
+  steps.push(
+    prepared.mode === "pay"
+      ? "Execute the payment"
+      : prepared.mode === "signal"
+        ? "Send the signal"
+        : "Add to the project balance",
+  );
   return steps;
 }
 

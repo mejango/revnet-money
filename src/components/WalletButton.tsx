@@ -69,9 +69,12 @@ function walletBalanceStatus(
 /** A null value is still loading and shows a shimmer. */
 function BalanceRow({ label, value }: { label: string; value: string | null }) {
   return (
+    // A long token name truncates; the amount always shows whole.
     <div className="flex items-baseline justify-between gap-6">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="whitespace-nowrap font-medium text-zinc-950">
+      <dt className="min-w-0 truncate text-zinc-500" title={label}>
+        {label}
+      </dt>
+      <dd className="shrink-0 whitespace-nowrap font-medium text-zinc-950">
         {value ?? (
           <Skeleton
             role="status"

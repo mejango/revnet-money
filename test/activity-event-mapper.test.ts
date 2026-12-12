@@ -811,3 +811,17 @@ describe("formatUsd", () => {
     });
   });
 });
+
+describe("signals", () => {
+  it("maps a payment of nothing to a signal row with its note and no amount", () => {
+    const base = payItem();
+    const [signal] = mapActivityEvents(
+      [{ ...base, payEvent: { ...base.payEvent!, amount: "0", newlyIssuedTokenCount: "0" } }],
+      () => ({ tokenSymbol: "ETH", decimals: 18 }),
+    );
+    expect(signal.type).toBe("signal");
+    expect(signal.memo).toBe("gm");
+    expect(signal.baseAmount).toBeUndefined();
+    expect(combinedDescription(signal, "ART")).toBe("signaled support");
+  });
+});

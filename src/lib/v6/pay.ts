@@ -14,7 +14,7 @@ import {
 import { Address, formatUnits, PublicClient } from "viem";
 
 /** The v6 pay card's modes: mint tokens, or top up the balance minting nothing. */
-export type V6PayMode = "pay" | "addbalance";
+export type V6PayMode = "pay" | "addbalance" | "signal";
 
 /** A token the pay card can pay with, resolved on-chain per selected chain. */
 export interface V6PayTokenOption {

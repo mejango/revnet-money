@@ -1,4 +1,6 @@
 import { chainDisplayName } from "@/app/constants";
+import { ipfsUriToAppUrl } from "@/lib/ipfs";
+import { memoMedia } from "@/lib/memo-media";
 import { formatPayAmount, formatPayMinimum, payReturnLabel, type V6PayMode } from "@/lib/v6/pay";
 import { PAY_QUOTE_FAILED_MESSAGE, type PreparedUserPay } from "@bananapus/nana-sdk-core/v6";
 import { formatUnits } from "viem";
@@ -31,6 +33,8 @@ export function payContext(
   note?: string;
   lines?: string[];
   lineImages?: (string | null)[];
+  /** A picture shown under the value: the note's own. */
+  image?: string;
 }[] {
   const formattedAmount =
     prepared.additionalPayment === undefined
@@ -39,7 +43,7 @@ export function payContext(
   return [
     {
       label: "Send",
-      value: `${formattedAmount} ${prepared.token.symbol}`,
+      value: prepared.mode === "signal" ? "Nothing" : `${formattedAmount} ${prepared.token.symbol}`,
       strong: true,
     },
     {
@@ -59,7 +63,12 @@ export function payContext(
               }
             : {}),
         }
-      : { label: "Effect", value: "Adds money to the project without giving you tokens." },
+      : prepared.mode === "signal"
+        ? {
+            label: "Effect",
+            value: "Shows your support without paying in. You pay only the network fee.",
+          }
+        : { label: "Effect", value: "Adds money to the project without giving you tokens." },
     // With no tokens to sit under, the items keep a row of their own.
     ...(prepared.mode !== "pay" && prepared.cartRows.length
       ? [
@@ -79,10 +88,17 @@ export function payContext(
         ]
       : []),
     ...(prepared.mode === "pay" ? [{ label: "Beneficiary", value: prepared.account }] : []),
-    ...(prepared.memo ? [{ label: "Note", value: prepared.memo }] : []),
+    // The note reads as written, with its picture, never as the link the memo carries.
+    ...(prepared.memo ? [noteRow(prepared.memo)] : []),
     // What the project asks every payer to read before paying.
     ...(prepared.projectNotice
       ? [{ label: "Project notice", value: prepared.projectNotice, notice: true }]
       : []),
   ];
+}
+
+function noteRow(memo: string) {
+  const { text, mediaUri } = memoMedia(memo);
+  const image = mediaUri ? ipfsUriToAppUrl(mediaUri) : undefined;
+  return { label: "Note", value: text, ...(image ? { image } : {}) };
 }

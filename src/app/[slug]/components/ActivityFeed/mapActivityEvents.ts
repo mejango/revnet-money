@@ -430,6 +430,20 @@ export function mapActivityEvents(
       );
       const payTotal = payTotalsByTx.get(txKey);
       const fanOut = !!payTotal && payTotal.count > 1;
+      // A payment of nothing is a signal: support shown with a note, never money in.
+      if (!fanOut && event.payEvent.amount === "0") {
+        events.push({
+          id: event.id,
+          type: "signal",
+          txHash: event.payEvent.txHash,
+          timestamp: event.payEvent.timestamp,
+          beneficiary: event.payEvent.beneficiary as Address,
+          chainId,
+          tokenCount,
+          memo: event.payEvent.memo || undefined,
+        });
+        continue;
+      }
 
       events.push({
         id: event.id,

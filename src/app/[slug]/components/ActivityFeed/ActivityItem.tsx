@@ -7,6 +7,8 @@ import EtherscanLink from "@/components/EtherscanLink";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { farcasterComposeUrl } from "@/lib/farcaster-compose";
+import { ipfsUriToAppUrl } from "@/lib/ipfs";
+import { memoMedia } from "@/lib/memo-media";
 import { useJBTokenContext } from "@/lib/nana/project";
 import type { JBChainId } from "@/lib/nana/types";
 import { stickyRecipientLabel } from "@/lib/sticky";
@@ -18,6 +20,7 @@ import { payRoles, type PayAttribution, type RolePart } from "./payRoles";
 
 type ActivityEventType =
   | "in"
+  | "signal"
   | "out"
   | "addToBalance"
   | "mint"
@@ -44,6 +47,7 @@ type ActivityEventType =
 
 const ACTIVITY_LABELS: Record<ActivityEventType, string> = {
   in: "Payment",
+  signal: "Signal",
   out: "Cash out",
   addToBalance: "Deposit",
   mint: "Minted",
@@ -215,6 +219,8 @@ function descriptionParts(
       return fanOut
         ? { lead: event.attribution?.recipient, pre: " got ", strong: count }
         : { pre: "bought ", strong: count, post: " from issuance" };
+    case "signal":
+      return { pre: "signaled support" };
     case "out":
       return { pre: "cashed out ", strong: count };
     case "addToBalance":
@@ -426,6 +432,9 @@ export function ActivityItemRow({
     );
   });
   const description = combinedDescription(event, projectTokenSymbol);
+  // A note may end in a pinned picture's link: the row shows the picture, not the link.
+  const note = memoMedia(event.memo ?? "");
+  const noteMedia = note.mediaUri ? ipfsUriToAppUrl(note.mediaUri) : undefined;
   const attributionLine = roles.row.length ? (
     <div className="mt-1 break-words text-xs text-zinc-500">
       <RoleParts parts={roles.row} chain={chain} />
@@ -544,19 +553,28 @@ export function ActivityItemRow({
           </div>
         )}
         {attributionLine}
-        {event.memo && (
+        {note.text && (
           <p className="text-sm text-zinc-700 break-all mt-3">
             <button
               type="button"
               onClick={() => void handleShare()}
               className="text-left hover:underline"
               title="Share this activity"
-              aria-label={`Share activity: ${event.memo}`}
+              aria-label={`Share activity: ${note.text}`}
             >
-              “{event.memo}”
+              “{note.text}”
             </button>
           </p>
         )}
+        {noteMedia ? (
+          // eslint-disable-next-line @next/next/no-img-element -- pinned by the payer, any size
+          <img
+            src={noteMedia}
+            alt=""
+            loading="lazy"
+            className={`${note.text ? "mt-2" : "mt-3"} max-h-80 max-w-full`}
+          />
+        ) : null}
         <ul className={`${event.memo ? "mt-1" : "mt-3"} space-y-0.5 text-xs text-zinc-500`}>
           {fragments}
         </ul>
