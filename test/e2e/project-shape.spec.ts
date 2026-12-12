@@ -187,8 +187,13 @@ test("project activity keeps its first page and grows beside a taller desktop ta
   const firstPage = await height();
   await more.click();
   if ((page.viewportSize()?.width ?? 0) <= 800) {
-    await expect(feed).toHaveCSS("overflow-y", "visible");
-    await expect.poll(height).toBeGreaterThan(firstPage);
+    // Phones: a capped box in the Latest tab. Swipes scroll the page until a hold arms it
+    // (test/latest-hold-to-scroll.test.tsx); more rows land inside the box, not the page.
+    await expect(feed).toHaveCSS("overflow-y", "hidden");
+    await expect
+      .poll(() => feed.evaluate((node) => node.scrollHeight - node.clientHeight))
+      .toBeGreaterThan(0);
+    expect(await height()).toBeLessThanOrEqual(Math.ceil(0.7 * (page.viewportSize()?.height ?? 0)));
     return;
   }
   await expect(feed).toHaveCSS("overflow-y", "auto");
