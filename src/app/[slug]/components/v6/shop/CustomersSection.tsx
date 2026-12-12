@@ -1,21 +1,19 @@
 "use client";
 
-import { DateRelative } from "@/components/DateRelative";
 import { EthereumAddress } from "@/components/EthereumAddress";
-import EtherscanLink from "@/components/EtherscanLink";
 import { SkeletonLines } from "@/components/ui/skeleton";
 import { useViewedAccount } from "@/hooks/useViewedAccount";
 import { useAllOwnedShopItems, useAllShopPurchases } from "@/lib/nana/shop";
-import { JB_CHAINS, type JBChainId } from "@bananapus/nana-sdk-core";
 import { useMemo, useState } from "react";
 import { Address } from "viem";
 import type { ProjectItem } from "../shared";
 import { ShopInventory, TierMedia, tierDisplayName } from "./shopLib";
+import { TierMediaPreview } from "./TierMediaPreview";
 
 /**
- * The Customers subtab (website/ renderShopCustomers parity): You (the
- * connected wallet's owned items), All (customers ranked by items bought),
- * and a recent-purchases feed. Backed by the SDK's indexed shop hooks, which
+ * The Customers subtab (juicebox.money parity): You (the connected wallet's
+ * owned items, as art), All (customer and sales totals, then each item with its
+ * buyers, best sellers first). Purchases themselves show in the Latest feed. Backed by the SDK's indexed shop hooks, which
  * read mint events for the project in context — redemptions surface elsewhere
  * as cash-out events with an item count of 0, so rows without a real tier are
  * filtered out defensively.
@@ -45,7 +43,6 @@ export function CustomersSection({
   );
   const owned = useAllOwnedShopItems(refs, address);
   const purchases = useAllShopPurchases(refs);
-  const [visibleCustomers, setVisibleCustomers] = useState(50);
 
   // Mint rows only — anything without a real tier/token is a non-purchase
   // artifact (e.g. an indexed redemption) and never counts as a sale.
@@ -55,16 +52,12 @@ export function CustomersSection({
     [purchases.data],
   );
 
-  const customers = useMemo(() => {
-    const byCustomer = new Map<string, typeof purchaseRows>();
-    for (const purchase of purchaseRows) {
-      const key = purchase.beneficiary.toLowerCase();
-      const rows = byCustomer.get(key);
-      if (rows) rows.push(purchase);
-      else byCustomer.set(key, [purchase]);
-    }
-    return [...byCustomer.values()].sort((a, b) => b.length - a.length);
-  }, [purchaseRows]);
+  const customers = useMemo(
+    () => new Set(purchaseRows.map((purchase) => purchase.beneficiary.toLowerCase())).size,
+    [purchaseRows],
+  );
+  const sold = useMemo(() => soldItems(purchaseRows, names), [purchaseRows, names]);
+  const total = purchases.data?.totalCount || purchaseRows.length;
 
   return (
     <div className="flex flex-col gap-5">
@@ -82,21 +75,12 @@ export function CustomersSection({
           <p className="mt-2 text-sm text-zinc-600">Couldn&apos;t load your items right now.</p>
         ) : (owned.data?.items.length ?? 0) > 0 ? (
           <>
-            <p className="mt-2 text-sm font-medium text-zinc-900">
-              {owned.data!.totalCount || owned.data!.items.length}{" "}
-              {(owned.data!.totalCount || owned.data!.items.length) === 1 ? "item" : "items"} owned
-            </p>
-            <div className="mt-3 divide-y divide-melon-200">
-              {tallyItems(owned.data!.items, names).map((item) => (
-                <div
-                  key={item.tierId}
-                  className="flex items-baseline justify-between gap-3 py-1.5 text-sm"
-                >
-                  <span className="font-medium text-zinc-900">{item.label}</span>
-                  <span className="text-zinc-500">×{item.count}</span>
-                </div>
-              ))}
-            </div>
+            <OwnedItems
+              items={owned.data!.items}
+              total={owned.data!.totalCount || owned.data!.items.length}
+              names={names}
+              mediaById={mediaById}
+            />
             {owned.data!.failedScopes.length > 0 ? (
               <p className="mt-2 text-xs text-amber-700">
                 Some chains could not be loaded; this ownership list is partial.
@@ -118,91 +102,28 @@ export function CustomersSection({
           (purchaseRows.length === 0 &&
             (purchases.data?.failedScopes.length ?? 0) === refs.length) ? (
           <p className="mt-2 text-sm text-zinc-600">Couldn&apos;t load customers right now.</p>
-        ) : customers.length === 0 ? (
+        ) : customers === 0 ? (
           <p className="mt-2 text-sm text-zinc-500">No items have been bought yet.</p>
         ) : (
           <>
-            <p className="mt-2 text-sm font-medium text-zinc-900">
-              {customers.length.toLocaleString("en-US")}{" "}
-              {customers.length === 1 ? "customer" : "customers"} |{" "}
-              {(purchases.data?.totalCount || purchaseRows.length).toLocaleString("en-US")}{" "}
-              {(purchases.data?.totalCount || purchaseRows.length) === 1 ? "item" : "items"} sold
-            </p>
-            <div className="mt-3 divide-y divide-melon-200">
-              {customers.slice(0, visibleCustomers).map((rows) => (
-                <div
-                  key={rows[0].beneficiary.toLowerCase()}
-                  className="flex flex-col gap-1 py-1.5 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
-                >
-                  <EthereumAddress
-                    address={rows[0].beneficiary as Address}
-                    short
-                    withEnsName
-                    className="shrink-0 font-medium"
-                  />
-                  <span className="text-xs text-zinc-500 sm:text-right">
-                    {tallyItems(rows, names)
-                      .map((item) => (item.count > 1 ? `${item.count}× ${item.label}` : item.label))
-                      .join(", ")}
-                  </span>
-                </div>
-              ))}
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <SalesStat value={customers} label={customers === 1 ? "customer" : "customers"} />
+              <span aria-hidden className="text-lg text-zinc-300">
+                |
+              </span>
+              <SalesStat value={total} label={total === 1 ? "item sold" : "items sold"} />
             </div>
-            {visibleCustomers < customers.length ? (
-              <button
-                type="button"
-                className="mt-3 w-full border border-zinc-200 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-                onClick={() => setVisibleCustomers((count) => count + 50)}
-              >
-                Load more customers ({customers.length - visibleCustomers} remaining)
-              </button>
-            ) : null}
+            <ul className="mt-5 divide-y divide-melon-200">
+              {sold.map((item) => (
+                <SoldItem key={item.tierId} item={item} media={mediaById?.[item.tierId]} />
+              ))}
+            </ul>
             {(purchases.data?.failedScopes.length ?? 0) > 0 ? (
               <p className="mt-2 text-xs text-amber-700">
-                Some chains could not be loaded; customer totals and rankings are partial.
+                Some chains could not be loaded; customer totals and item sales are partial.
               </p>
             ) : null}
           </>
-        )}
-      </section>
-
-      <section className="bg-melon-50 p-5">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-          Recent purchases
-        </h2>
-        {purchases.isLoading ? (
-          <SkeletonLines lines={4} className="mt-3" />
-        ) : purchaseRows.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">No purchases yet.</p>
-        ) : (
-          <div className="mt-3 divide-y divide-melon-200">
-            {purchaseRows.slice(0, 25).map((purchase) => (
-              <div
-                key={`${purchase.chainId}:${purchase.txHash}:${purchase.tokenId}`}
-                className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
-              >
-                <EtherscanLink
-                  value={purchase.txHash}
-                  type="tx"
-                  // Purchases are collected across the whole sucker group, so the row's own
-                  // chain — not the connected one — is the only explorer that has this tx.
-                  chain={JB_CHAINS[purchase.chainId as JBChainId]?.chain}
-                  className="shrink-0 text-teal-600"
-                >
-                  <DateRelative timestamp={purchase.timestamp} insideLink />
-                </EtherscanLink>
-                <span className="min-w-0 truncate text-right text-zinc-600">
-                  {names[purchase.tierId] ?? `Item #${purchase.tierId}`} →{" "}
-                  <EthereumAddress
-                    address={purchase.beneficiary as Address}
-                    short
-                    chain={JB_CHAINS[purchase.chainId as JBChainId]?.chain}
-                    className="text-zinc-600"
-                  />
-                </span>
-              </div>
-            ))}
-          </div>
         )}
       </section>
     </div>
@@ -222,4 +143,159 @@ function tallyItems<T extends { tierId: number }>(
       label: names[tierId] ?? `Item #${tierId}`,
     }))
     .sort((a, b) => b.count - a.count || a.tierId - b.tierId);
+}
+
+/** An item's art, square, with its count as a badge when more than one. */
+function ItemThumb({
+  media,
+  tierId,
+  count,
+  className,
+}: {
+  media: TierMedia | undefined;
+  tierId: number;
+  count?: number;
+  className: string;
+}) {
+  return (
+    <span className={`relative block shrink-0 ${className}`}>
+      <span
+        aria-hidden
+        className="block h-full w-full overflow-hidden border border-melon-200 bg-white"
+      >
+        <TierMediaPreview media={media} tierId={tierId} alt="" />
+      </span>
+      {count && count > 1 ? (
+        <span className="absolute -right-1.5 -top-1.5 bg-zinc-900 px-1.5 py-0.5 text-[11px] font-medium leading-none text-white">
+          ×{count}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function OwnedItems({
+  items,
+  total,
+  names,
+  mediaById,
+}: {
+  items: { tierId: number }[];
+  total: number;
+  names: Record<number, string>;
+  mediaById: Record<number, TierMedia> | undefined;
+}) {
+  const kinds = tallyItems(items, names);
+  return (
+    <>
+      <p className="mt-1 text-sm text-zinc-600">
+        {total.toLocaleString("en-US")} {total === 1 ? "item" : "items"}
+        {kinds.length > 1 ? `, ${kinds.length} kinds` : ""}
+      </p>
+      <ul className="mt-4 grid grid-cols-3 gap-x-4 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
+        {kinds.map((item) => (
+          <li key={item.tierId} className="min-w-0">
+            <ItemThumb
+              media={mediaById?.[item.tierId]}
+              tierId={item.tierId}
+              count={item.count}
+              className="aspect-square w-full"
+            />
+            <p className="mt-2 line-clamp-2 text-xs font-medium leading-snug text-zinc-900">
+              {item.label}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** A count styled like the header's stats: number, then its label. */
+function SalesStat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="text-lg">
+      <span className="font-medium text-black-500">{value.toLocaleString("en-US")}</span>{" "}
+      <span className="text-zinc-500">{label}</span>
+    </div>
+  );
+}
+
+type Buyer = { address: string; count: number };
+type SoldItemRow = { tierId: number; label: string; sold: number; buyers: Buyer[] };
+
+/** Sales grouped by item, best sellers first, each with its buyers, most bought first. */
+export function soldItems(
+  purchases: { tierId: number; beneficiary: string }[],
+  names: Record<number, string>,
+): SoldItemRow[] {
+  const byItem = new Map<number, Map<string, Buyer>>();
+  for (const purchase of purchases) {
+    let buyers = byItem.get(purchase.tierId);
+    if (!buyers) byItem.set(purchase.tierId, (buyers = new Map()));
+    const key = purchase.beneficiary.toLowerCase();
+    const buyer = buyers.get(key);
+    if (buyer) buyer.count += 1;
+    else buyers.set(key, { address: purchase.beneficiary, count: 1 });
+  }
+  return [...byItem.entries()]
+    .map(([tierId, buyers]) => {
+      const list = [...buyers.values()].sort((a, b) => b.count - a.count);
+      return {
+        tierId,
+        label: names[tierId] ?? `Item #${tierId}`,
+        sold: list.reduce((sum, buyer) => sum + buyer.count, 0),
+        buyers: list,
+      };
+    })
+    .sort((a, b) => b.sold - a.sold || a.tierId - b.tierId);
+}
+
+const BUYERS_SHOWN = 12;
+
+function SoldItem({ item, media }: { item: SoldItemRow; media: TierMedia | undefined }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? item.buyers : item.buyers.slice(0, BUYERS_SHOWN);
+  return (
+    <li className="flex gap-4 py-5 first:pt-0 last:pb-0">
+      <ItemThumb media={media} tierId={item.tierId} className="size-16 sm:size-20" />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-zinc-900">{item.label}</p>
+        <p className="mt-0.5 text-xs text-zinc-500">
+          {item.sold.toLocaleString("en-US")} sold
+          <span aria-hidden className="mx-2.5 text-zinc-300">
+            |
+          </span>
+          {item.buyers.length.toLocaleString("en-US")}{" "}
+          {item.buyers.length === 1 ? "customer" : "customers"}
+        </p>
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+          {shown.map((buyer) => (
+            <li key={buyer.address.toLowerCase()} className="flex items-baseline gap-1">
+              <EthereumAddress
+                address={buyer.address as Address}
+                short
+                withEnsName
+                className="font-medium"
+              />
+              {buyer.count > 1 ? (
+                <span className="text-xs text-zinc-500">×{buyer.count}</span>
+              ) : null}
+            </li>
+          ))}
+          {!all && item.buyers.length > BUYERS_SHOWN ? (
+            <li>
+              <button
+                type="button"
+                onClick={() => setAll(true)}
+                className="text-sm text-zinc-600 underline underline-offset-2 hover:text-zinc-900"
+              >
+                +{item.buyers.length - BUYERS_SHOWN} more
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      </div>
+    </li>
+  );
 }
