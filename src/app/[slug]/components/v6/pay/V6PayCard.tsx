@@ -14,6 +14,7 @@ import { ProjectPayNoticeOperation } from "@/lib/bendystraw";
 import { queryBendystrawFromBrowser } from "@/lib/bendystraw/client";
 import { erc20ApproveAbi } from "@/lib/erc20-approve";
 import { legacyIntents } from "@/lib/legacy-intents";
+import { memoWithMedia } from "@/lib/memo-media";
 import { useJBChainId, useJBProjectMetadataContext, useJBTokenContext } from "@/lib/nana/project";
 import {
   hasSuckerPair,
@@ -145,6 +146,9 @@ function payChainName(chainId: JBChainId): string {
 
 const SAFE_APPROVAL_DONE = "Your Safe approved the token. Review the payment again to send it.";
 
+// Arbitrum first, then the other L2s; testnets mirror the order.
+const SIGNAL_CHAIN_ORDER: number[] = [42161, 8453, 10, 421614, 84532, 11155420];
+
 export function V6PayCard() {
   const { selectedSucker, setSelectedSucker } = useSelectedSucker();
   const chainId = selectedSucker.peerChainId;
@@ -243,6 +247,41 @@ export function V6PayCard() {
   const [amount, setAmount] = useState("");
   const [debouncedAmount, setDebouncedAmount] = useState("");
   const [memo, setMemo] = useState("");
+  // Signal: a payment of nothing with the note, so supporters can show up without paying.
+  const signal = mode === "signal";
+  // One picture per note, pinned when picked: its link rides at the end of the memo.
+  const [media, setMedia] = useState<{
+    preview: string;
+    uri: string | null;
+    error?: string;
+  } | null>(null);
+  const mediaInput = useRef<HTMLInputElement>(null);
+  const sentMemo = memoWithMedia(memo, media?.uri ?? null);
+  const pickMedia = async (file: File | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const preview = URL.createObjectURL(file);
+    setMedia({ preview, uri: null });
+    try {
+      const { jbCenterIpfs, JBCENTER_MAX_IMAGE_BYTES } = await import("@/lib/jbcenter-ipfs");
+      if (file.size > JBCENTER_MAX_IMAGE_BYTES) throw new Error("Pictures must be under 25 MB.");
+      const { uri } = await jbCenterIpfs.pinImage(file);
+      setMedia((current) => (current?.preview === preview ? { preview, uri } : current));
+    } catch (reason) {
+      const error =
+        reason instanceof Error && reason.message.startsWith("Pictures")
+          ? reason.message
+          : "The picture could not be uploaded. Try again.";
+      setMedia((current) =>
+        current?.preview === preview ? { preview, uri: null, error } : current,
+      );
+    }
+  };
+  const removeMedia = () => {
+    if (media) URL.revokeObjectURL(media.preview);
+    setMedia(null);
+    if (mediaInput.current) mediaInput.current.value = "";
+  };
+  const mediaPending = !!media && !media.uri;
   /** A tolerance the payer loosened after a shortfall, for the payment it was set on. */
   const [payerSlippage, setPayerSlippage] = useState<{ bps: number; payment: string } | null>(null);
   const [tokenIndex, setTokenIndex] = useState(0);
@@ -273,7 +312,15 @@ export function V6PayCard() {
   } = usePaySurface(chainId, projectId);
   const tokens = useMemo(() => surface?.tokens ?? [], [surface]);
   const tokenLabels = useMemo(() => payTokenLabels(tokens), [tokens]);
-  const selected = tokens.length > 0 ? tokens[Math.min(tokenIndex, tokens.length - 1)] : undefined;
+  // A signal pays the terminal directly, never through the router: ETH when accepted, else the first direct token.
+  const signalToken =
+    tokens.find((t) => !t.viaRouter && isNativePayToken(t.token)) ??
+    tokens.find((t) => !t.viaRouter);
+  const selected = signal
+    ? signalToken
+    : tokens.length > 0
+      ? tokens[Math.min(tokenIndex, tokens.length - 1)]
+      : undefined;
   const decimals = selected?.decimals ?? 18;
 
   // Keep the index in lock-step with the token list as it (re)resolves: default
@@ -321,12 +368,13 @@ export function V6PayCard() {
   const amountRaw = useMemo(() => {
     try {
       const trimmed = debouncedAmount.trim();
-      if (!trimmed || Number(trimmed) <= 0 || exceedsDecimals(trimmed, decimals)) return 0n;
+      if (signal || !trimmed || Number(trimmed) <= 0 || exceedsDecimals(trimmed, decimals))
+        return 0n;
       return parseUnits(trimmed, decimals);
     } catch {
       return 0n;
     }
-  }, [debouncedAmount, decimals]);
+  }, [debouncedAmount, decimals, signal]);
 
   // ---- 721 shop ----
   const { data: shop, isError: shopError } = usePayShop(chainId, projectId);
@@ -649,7 +697,7 @@ export function V6PayCard() {
   // A VERIFIED zero preview may submit (zero-issuance pay is legitimate); an
   // unavailable preview blocks — never send blind.
   const previewReady =
-    mode === "addbalance" || (!!preview && !previewError && !previewLoading && !previewIsPrevious);
+    mode !== "pay" || (!!preview && !previewError && !previewLoading && !previewIsPrevious);
 
   // ---- Wallet balance ----
   const balanceToken = useMemo<Token[]>(
@@ -868,7 +916,7 @@ export function V6PayCard() {
     amountRaw,
     address ?? "",
     tiersKey,
-    memo.trim(),
+    sentMemo,
     slippageBps ?? "",
     cartBudgetProblem ?? "",
     keepTypedAmount ? additionalPayment : "",
@@ -898,10 +946,12 @@ export function V6PayCard() {
     }
     if (phase === "safe-proposed") return;
     if (!selected || amount !== debouncedAmount || amountTooPrecise) return;
-    if (amountRaw <= 0n && !creditOnlyCheckout) return;
+    if (amountRaw <= 0n && !creditOnlyCheckout && !signal) return;
+    if (mediaPending) return;
     if (!pairVerified || cartBudgetProblem) return;
     if (notStarted || surfaceError || addBalanceViaRouter || insufficientBalance) return;
     if (mode === "pay" && (surface?.pausePay || !previewReady)) return;
+    if (signal && surface?.pausePay) return;
     if (cartCount > 0 && (shopRoutesLoading || shopCreditsLoading || !shopMatchesToken)) return;
 
     dispatch({ type: "open" });
@@ -928,7 +978,53 @@ export function V6PayCard() {
       }));
 
       let next: PreparedV6Pay;
-      if (mode === "pay") {
+      if (signal) {
+        if (selected.viaRouter) throw new Error("This project accepts no token directly.");
+        // Nothing moves: the terminal records a payment of 0 with the note, which mints nothing.
+        const request = buildPayTx({
+          chainId,
+          terminal: jbV6ContractAddress[JBCoreContracts.JBMultiTerminal][chainId],
+          projectId,
+          token: selected.token,
+          amount: 0n,
+          beneficiary: address,
+          minReturnedTokens: 0n,
+          memo: sentMemo || undefined,
+        });
+        next = {
+          identity: payIdentity,
+          account: address,
+          projectNotice,
+          mode,
+          chainId,
+          token: selected,
+          amount: 0n,
+          memo: sentMemo,
+          terminal: request.address,
+          expectedTokens: null,
+          reservedTokens: null,
+          minReturned: 0n,
+          minimumBasis: null,
+          quoteFailed: false,
+          needsApproval: false,
+          tokenApprovalComplete: false,
+          tokenApproval: null,
+          authorization: null,
+          cartRows: [],
+          request: {
+            address: request.address,
+            abi: jbMultiTerminalAbi,
+            functionName: request.functionName,
+            args: request.args,
+            value: request.value,
+          },
+          calldata: encodeFunctionData({
+            abi: jbMultiTerminalAbi,
+            functionName: request.functionName,
+            args: request.args,
+          }),
+        };
+      } else if (mode === "pay") {
         if (tiers && selected.viaRouter) {
           throw new Error("Item checkout requires a directly accepted token.");
         }
@@ -954,7 +1050,7 @@ export function V6PayCard() {
           amount: amountRaw,
           beneficiary: address,
           minReturnedTokens: quote.minReturned,
-          memo: memo.trim() || undefined,
+          memo: sentMemo || undefined,
           metadata: quote.metadata,
         });
         const terminal = request.address;
@@ -975,7 +1071,7 @@ export function V6PayCard() {
           chainId,
           token: selected,
           amount: amountRaw,
-          memo: memo.trim(),
+          memo: sentMemo,
           terminal,
           // Frozen here: the receipt names what was paid for, whatever the card shows by then.
           receipt: payReceiptContext({
@@ -990,7 +1086,7 @@ export function V6PayCard() {
             routed: quote.routeType === "swap",
             attachedTerminals: surface?.terminals,
             settlementTokens: surface?.tokens.filter((token) => !token.viaRouter),
-            memo: memo.trim(),
+            memo: sentMemo,
             shop: shopError ? null : shop,
             items: chainCartItems,
           }),
@@ -1022,7 +1118,7 @@ export function V6PayCard() {
           throw new Error("Add to balance only supports tokens the project accepts directly.");
         }
         const terminal = jbV6ContractAddress[JBCoreContracts.JBMultiTerminal][chainId];
-        const args = [projectId, selected.token, amountRaw, false, memo.trim(), "0x"] as const;
+        const args = [projectId, selected.token, amountRaw, false, sentMemo, "0x"] as const;
         const value = isNativePayToken(selected.token) ? amountRaw : 0n;
         const authorization = await payAuthorizationOf(client, {
           chainId,
@@ -1040,7 +1136,7 @@ export function V6PayCard() {
           chainId,
           token: selected,
           amount: amountRaw,
-          memo: memo.trim(),
+          memo: sentMemo,
           terminal,
           expectedTokens: null,
           reservedTokens: null,
@@ -1366,6 +1462,7 @@ export function V6PayCard() {
       setAmount("");
       setDebouncedAmount("");
       setMemo("");
+      setMedia(null);
       if (paid.mode === "pay")
         for (const item of chainCartItems) cart.remove(item.tierId, item.chainId);
     },
@@ -1419,6 +1516,27 @@ export function V6PayCard() {
     if (confirmOpen) dispatch({ type: "prepare" });
   };
 
+  // A signal costs only gas, so it goes where gas is cheapest: Arbitrum, else another L2 the project is on.
+  const supportWithoutPaying = () => {
+    setMode("signal");
+    const l2 = SIGNAL_CHAIN_ORDER.find((cid) =>
+      chainOptions.some((s) => Number(s.peerChainId) === cid),
+    );
+    if (
+      l2 &&
+      l2 !== chainId &&
+      (l2 === 42161 || l2 === 421614 || !SIGNAL_CHAIN_ORDER.includes(chainId))
+    )
+      switchChain(String(l2));
+  };
+  // Under 0.1 of the payment token: offer the free way to show support.
+  const lowBalance =
+    mode === "pay" &&
+    isConnected &&
+    !!selected &&
+    walletBalance !== undefined &&
+    walletBalance < 10n ** BigInt(selected.decimals) / 10n;
+
   // Signed out, this button signs in, so the checks that describe a payment
   // do not apply to it yet — gating on them would leave a disabled button
   // with nothing explaining why.
@@ -1436,9 +1554,10 @@ export function V6PayCard() {
         !!cartBudgetProblem ||
         addBalanceViaRouter ||
         insufficientBalance ||
-        (surface?.pausePay === true && mode === "pay") ||
+        (surface?.pausePay === true && mode !== "addbalance") ||
+        mediaPending ||
         (cartCount > 0 && (shopRoutesLoading || shopCreditsLoading || !shopMatchesToken)) ||
-        (amountRaw <= 0n && !creditOnlyCheckout) ||
+        (amountRaw <= 0n && !creditOnlyCheckout && !signal) ||
         (mode === "pay" && !previewReady)));
 
   // The confirm discloses a failed quote itself; the card's line is for a payment not yet sent
@@ -1561,6 +1680,7 @@ export function V6PayCard() {
                       label: "Add to balance",
                       selectedLabel: "Add",
                     },
+                    { value: "signal", label: "Signal" },
                   ]}
                 />
                 <span className="text-md text-zinc-500">on</span>
@@ -1594,9 +1714,14 @@ export function V6PayCard() {
                 disabled={busy || tokenIndex === -1}
                 placeholder="0.00"
                 aria-label="Amount"
+                hidden={signal}
                 className="col-start-1 row-start-2 min-h-11 border-0 bg-transparent pl-0 pr-3 pt-1 pb-0 text-zinc-900 text-2xl w-full placeholder:text-zinc-400 focus:ring-0 focus:outline-none sm:leading-6 disabled:opacity-60"
               />
-              {tokens.length > 1 || (tokens.length === 1 && tokenIndex === -1) ? (
+              {signal ? (
+                <p className="col-span-2 col-start-1 row-start-2 pb-2 pt-1 text-sm text-zinc-600">
+                  Shows your support in Activity without paying. You pay only the network fee.
+                </p>
+              ) : tokens.length > 1 || (tokens.length === 1 && tokenIndex === -1) ? (
                 // Valued by INDEX, not address — a token can appear direct and
                 // via-router, so the option stays in lock-step with the selection.
                 <TextSelect
@@ -1632,15 +1757,35 @@ export function V6PayCard() {
               {/* Sits under the token it describes. Already computed for the
                   insufficient-funds notice; showing it is what makes that
                   notice predictable rather than a surprise at submit time. */}
-              {selected && isConnected && (walletBalance !== undefined || !balancesLoading) ? (
-                <div className="col-start-2 row-start-3 -mt-0.5 flex flex-col items-end justify-self-end pb-1.5 pr-[18px]">
-                  <span className="whitespace-nowrap text-xs text-zinc-600">
-                    {walletBalance === undefined
-                      ? "Balance unavailable"
-                      : `Balance: ${formatPayAmount(walletBalance, selected.decimals)}`}
-                  </span>
-                </div>
+              {lowBalance ? (
+                <p className="col-start-1 row-start-3 -mt-0.5 pb-1.5 text-xs text-zinc-500">
+                  or,{" "}
+                  <button
+                    type="button"
+                    onClick={supportWithoutPaying}
+                    className="underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900"
+                  >
+                    support
+                  </button>{" "}
+                  without paying
+                </p>
               ) : null}
+              {/* The balance line holds its height before the wallet reads, so the card never jumps. */}
+              {signal ? null : (
+                <div className="col-start-2 row-start-3 -mt-0.5 flex flex-col items-end justify-self-end pb-1.5 pr-[18px]">
+                  {selected && isConnected && (walletBalance !== undefined || !balancesLoading) ? (
+                    <span className="whitespace-nowrap text-xs text-zinc-600">
+                      {walletBalance === undefined
+                        ? "Balance unavailable"
+                        : `Balance: ${formatPayAmount(walletBalance, selected.decimals)}`}
+                    </span>
+                  ) : (
+                    <span aria-hidden className="invisible whitespace-nowrap text-xs">
+                      Balance
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Receipt — hidden while idle; item checkouts expand into a detailed cart. */}
@@ -1891,13 +2036,43 @@ export function V6PayCard() {
               onChange={(e) => setMemo(e.target.value.slice(0, MEMO_MAX_LENGTH))}
               maxLength={MEMO_MAX_LENGTH}
               disabled={busy}
-              placeholder="Add a note"
-              className="flex min-h-14 w-full border border-melon-600 bg-white px-3 py-1.5 text-md ring-offset-white placeholder:text-zinc-500 focus:border-melon-600 focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              placeholder={signal ? "Say why you support this (optional)" : "Add a note"}
+              className="flex min-h-14 w-full border border-melon-600 bg-white py-1.5 pl-3 pr-10 text-md ring-offset-white placeholder:text-zinc-500 focus:border-melon-600 focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <MemoCount
               length={memo.length}
               className="pointer-events-none absolute bottom-1 right-5 bg-white px-1"
             />
+            <input
+              ref={mediaInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => void pickMedia(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => mediaInput.current?.click()}
+              disabled={busy || !!media}
+              aria-label="Add a picture"
+              title="Add a picture"
+              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center text-zinc-400 hover:text-zinc-900 disabled:opacity-40"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-[18px] w-[18px]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="9" cy="10" r="1.6" />
+                <path d="m21 16-5-5-8 9" />
+              </svg>
+            </button>
           </div>
           <div className="relative flex h-14 w-[150px] shrink-0 items-start border-y border-r border-melon-600">
             <Button
@@ -1919,11 +2094,42 @@ export function V6PayCard() {
                     ? "Sign in"
                     : mode === "pay"
                       ? "Pay"
-                      : "Add"}
+                      : signal
+                        ? "Signal"
+                        : "Add"}
             </Button>
           </div>
         </div>
       </div>
+
+      {media ? (
+        <div className="relative mt-2 w-fit">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the picked file */}
+          <img
+            src={media.preview}
+            alt="Picture for your note"
+            className={`max-h-40 ${media.uri ? "" : "opacity-60"}`}
+          />
+          <button
+            type="button"
+            onClick={removeMedia}
+            disabled={busy}
+            aria-label="Remove the picture"
+            className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-zinc-900/70 text-sm leading-none text-white hover:bg-zinc-900"
+          >
+            ×
+          </button>
+          {media.error ? (
+            <p role="alert" className="mt-1 text-xs text-red-600">
+              {media.error}
+            </p>
+          ) : !media.uri ? (
+            <p role="status" className="mt-1 text-xs text-zinc-500">
+              Uploading…
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Notices */}
       {insufficientBalance && selected ? (

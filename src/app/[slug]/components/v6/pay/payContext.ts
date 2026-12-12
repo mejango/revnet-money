@@ -39,7 +39,7 @@ export function payContext(
   return [
     {
       label: "Send",
-      value: `${formattedAmount} ${prepared.token.symbol}`,
+      value: prepared.mode === "signal" ? "Nothing" : `${formattedAmount} ${prepared.token.symbol}`,
       strong: true,
     },
     {
@@ -59,7 +59,12 @@ export function payContext(
               }
             : {}),
         }
-      : { label: "Effect", value: "Adds money to the project without giving you tokens." },
+      : prepared.mode === "signal"
+        ? {
+            label: "Effect",
+            value: "Shows your support without paying. You pay only the network fee.",
+          }
+        : { label: "Effect", value: "Adds money to the project without giving you tokens." },
     // With no tokens to sit under, the items keep a row of their own.
     ...(prepared.mode !== "pay" && prepared.cartRows.length
       ? [
