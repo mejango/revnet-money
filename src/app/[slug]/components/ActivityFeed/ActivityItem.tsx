@@ -385,6 +385,8 @@ export function ActivityItemRow({
     event.type === "swapBuy" ||
     event.type === "issuance";
   const isOutflow = event.type === "out" || event.type === "swapSell";
+  // A signal moves no money but is still support coming in: it wears the inflow tag.
+  const isSignal = event.type === "signal";
   // These rows identify the recipient, which need not be the caller.
   const isRecipient =
     event.type === "mint" ||
@@ -394,7 +396,7 @@ export function ActivityItemRow({
   // A reserved distribution leads with the count the way value flows lead
   // with the amount: "3.6M ART" tagged "reserved distro".
   const isReserved = event.type === "reserved";
-  const hasFlowTitle = !!event.baseAmount || isInflow || isOutflow || isReserved;
+  const hasFlowTitle = !!event.baseAmount || isInflow || isOutflow || isReserved || isSignal;
   const distributed = distributesReserved(event);
   const fanOut = fansOut([event, ...(event.also ?? [])]);
   const roles = payRoles(event);
@@ -490,9 +492,9 @@ export function ActivityItemRow({
                 {event.tokenCount} {projectTokenSymbol}
               </span>
             )}
-            {isInflow && (
+            {(isInflow || isSignal) && (
               <span className="inline-flex h-5 min-w-7 items-center justify-center border border-teal-600 bg-teal-50 px-1 text-center text-[10px] leading-none text-teal-600">
-                in
+                {isSignal ? "signal in" : "in"}
               </span>
             )}
             {isOutflow && (
@@ -546,7 +548,13 @@ export function ActivityItemRow({
             folded under another action adds them below that action's actor. */}
         {isPayEvent ? null : (
           <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-zinc-500">
-            {isOutflow || isRecipient ? "to" : isInflow ? "from" : "by"}{" "}
+            {isSignal
+              ? "Support signaled by"
+              : isOutflow || isRecipient
+                ? "to"
+                : isInflow
+                  ? "from"
+                  : "by"}{" "}
             <span className="min-w-0 truncate">
               <ProfileAvatar address={event.beneficiary} short chain={chain} />
             </span>
@@ -572,7 +580,7 @@ export function ActivityItemRow({
             src={noteMedia}
             alt=""
             loading="lazy"
-            className={`${note.text ? "mt-2" : "mt-3"} max-h-80 max-w-full`}
+            className={`${note.text ? "mt-2" : "mt-3"} max-h-40 max-w-full`}
           />
         ) : null}
         <ul className={`${event.memo ? "mt-1" : "mt-3"} space-y-0.5 text-xs text-zinc-500`}>

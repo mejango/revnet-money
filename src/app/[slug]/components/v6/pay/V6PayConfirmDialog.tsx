@@ -204,8 +204,8 @@ export function V6PayConfirmDialog({
     >
       <DialogContent className="max-w-lg" showCloseButton={!receipt}>
         <DialogHeader className="min-w-0 text-left">
-          <DialogTitle className={receipt ? "flex items-center gap-2" : undefined}>
-            {receipt ? <PaidMark /> : null}
+          <DialogTitle className={phase === "success" ? "flex items-center gap-2" : undefined}>
+            {phase === "success" ? <PaidMark /> : null}
             {phase === "success"
               ? confirmedMode === "pay"
                 ? "Payment confirmed"
@@ -260,7 +260,9 @@ export function V6PayConfirmDialog({
                   <p className="text-sm text-zinc-700">
                     {confirmedMode === "pay"
                       ? "Your payment went through."
-                      : "The balance grew. No tokens were minted."}
+                      : confirmedMode === "signal"
+                        ? "Your support shows in Activity."
+                        : "The balance grew. No tokens were minted."}
                   </p>
                   {txLink ? (
                     <a
