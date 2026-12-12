@@ -315,6 +315,10 @@ export function V6PayConfirmDialog({
                           {row.lines ? (
                             <PayItemLines lines={row.lines} images={row.lineImages ?? []} />
                           ) : null}
+                          {row.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- the payer's own picture
+                            <img src={row.image} alt="" className="mt-2 block max-h-40" />
+                          ) : null}
                         </SummaryRow>
                       ))}
                       {prepared.mode === "pay" && prepared.quoteFailed && !busy && !error ? (

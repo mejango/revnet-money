@@ -1719,7 +1719,7 @@ export function V6PayCard() {
               />
               {signal ? (
                 <p className="col-span-2 col-start-1 row-start-2 pb-2 pt-1 text-sm text-zinc-600">
-                  Shows your support in Activity without paying. You pay only the network fee.
+                  Show your support without paying in.
                 </p>
               ) : tokens.length > 1 || (tokens.length === 1 && tokenIndex === -1) ? (
                 // Valued by INDEX, not address — a token can appear direct and
@@ -2036,7 +2036,7 @@ export function V6PayCard() {
               onChange={(e) => setMemo(e.target.value.slice(0, MEMO_MAX_LENGTH))}
               maxLength={MEMO_MAX_LENGTH}
               disabled={busy}
-              placeholder={signal ? "Say why you support this (optional)" : "Add a note"}
+              placeholder="Add a note"
               className="flex min-h-14 w-full border border-melon-600 bg-white py-1.5 pl-3 pr-10 text-md ring-offset-white placeholder:text-zinc-500 focus:border-melon-600 focus:ring-0 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <MemoCount

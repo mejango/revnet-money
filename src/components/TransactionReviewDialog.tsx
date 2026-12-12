@@ -638,6 +638,14 @@ function ReviewModal({
                       {row.note ? (
                         <span className="block text-xs text-zinc-500">{row.note}</span>
                       ) : null}
+                      {(row as { image?: string }).image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- the payer's own picture
+                        <img
+                          src={(row as { image?: string }).image}
+                          alt=""
+                          className="mt-2 block max-h-40"
+                        />
+                      ) : null}
                     </dd>
                   </Fragment>
                 ),

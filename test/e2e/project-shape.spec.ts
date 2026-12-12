@@ -53,7 +53,7 @@ test("fixture project renders its contract-hydrated production shape", async ({
   // Signal keeps the note and drops the amount.
   await page.getByLabel("Payment mode").selectOption("signal");
   await expect(page.getByLabel("Amount")).toBeHidden();
-  await expect(page.getByPlaceholder("Say why you support this (optional)")).toBeVisible();
+  await expect(page.getByText("Show your support without paying in.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a picture" })).toBeVisible();
   await page.getByLabel("Payment mode").selectOption("pay");
   await expect(page.getByLabel("Amount")).toBeVisible();
