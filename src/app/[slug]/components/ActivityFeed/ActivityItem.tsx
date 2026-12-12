@@ -1,5 +1,6 @@
 "use client";
 
+import { TierMediaPreview } from "@/app/[slug]/components/v6/shop/TierMediaPreview";
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
 import { DateRelative } from "@/components/DateRelative";
@@ -326,7 +327,8 @@ function ItemMintBullets({
         }
       : null,
   );
-  const name = media.data[item.tierId]?.name;
+  const tierMedia = media.data[item.tierId];
+  const name = tierMedia?.name;
   const split =
     tier && shop.data && tier.splitPercent > 0
       ? {
@@ -339,9 +341,20 @@ function ItemMintBullets({
       : null;
   return (
     <>
-      <li className={BULLET_CLASS}>
-        minted item #{item.tierId}
-        {name ? ` (${name})` : ""}
+      {/* The item's art, at the size of a note's picture. */}
+      <li className="pt-1">
+        <figure className="flex w-40 max-w-full flex-col items-center text-center">
+          <div className="mb-1 h-40 w-40 max-w-full overflow-hidden border border-zinc-300">
+            <TierMediaPreview
+              media={tierMedia}
+              tierId={item.tierId}
+              alt={name ?? `Item #${item.tierId}`}
+            />
+          </div>
+          <figcaption className="break-words text-xs font-medium leading-snug text-zinc-900">
+            {name ?? `Item #${item.tierId}`}
+          </figcaption>
+        </figure>
       </li>
       {split ? (
         <li className={BULLET_CLASS}>
@@ -583,9 +596,12 @@ export function ActivityItemRow({
             className={`${note.text ? "mt-2" : "mt-3"} max-h-40 max-w-full`}
           />
         ) : null}
-        <ul className={`${event.memo ? "mt-1" : "mt-3"} space-y-0.5 text-xs text-zinc-500`}>
-          {fragments}
-        </ul>
+        {/* A signal's chip and line already say what happened: no bullet repeats it. */}
+        {isSignal && !event.also?.length ? null : (
+          <ul className={`${event.memo ? "mt-1" : "mt-3"} space-y-0.5 text-xs text-zinc-500`}>
+            {fragments}
+          </ul>
+        )}
       </div>
     </div>
   );
