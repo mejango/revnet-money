@@ -4,7 +4,8 @@ import { ProfilesProvider } from "@/components/ProfilesContext";
 import { ActivityFeedSkeleton } from "@/components/loading/LoadingSkeletons";
 import { ChevronDown } from "@/components/ui/icons";
 import { useCompleteActivityEvents } from "@/hooks/useCompleteBendystrawLists";
-import { useDwellToScroll } from "@/hooks/useDwellToScroll";
+import { useLoadOnReach } from "@/hooks/useLoadOnReach";
+import { useNarrowScreen } from "@/hooks/useNarrowScreen";
 import type { SuckerGroupQuery } from "@/lib/bendystraw/types";
 import { useState } from "react";
 import { ProjectTabIcon } from "../ProjectTabIcon";
@@ -178,7 +179,6 @@ function ActivityTypeFilter({
 }
 
 export function ActivityFeed({ suckerGroupId, projects }: Props) {
-  const dwellToScroll = useDwellToScroll();
   const [visibleCount, setVisibleCount] = useState(INITIAL_ITEMS);
   const [selectedCategories, setSelectedCategories] = useState<Set<ActivityCategory> | null>(null);
   const { data, isLoading, isError } = useCompleteActivityEvents(
@@ -217,6 +217,9 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   );
   const visibleEvents = filteredEvents.slice(0, visibleCount);
   const hasMore = filteredEvents.length > visibleCount;
+  const phone = useNarrowScreen();
+  const showMore = () => setVisibleCount((prev) => prev + LOAD_MORE_COUNT);
+  const loadOnReach = useLoadOnReach<HTMLButtonElement>(showMore, phone && hasMore, visibleCount);
   const addresses = displayedAddresses(visibleEvents);
   const activityRows = visibleEvents.map((event) => <ActivityItem key={event.id} event={event} />);
 
@@ -250,13 +253,8 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         />
       </div>
       <ProfilesProvider addresses={addresses}>
-        {/* Phones: a box in the Latest tab. A swipe scrolls the page; a short hold arms the box (outlined)
-            for the next swipes, the same as juicebox.money and Juicescan. */}
-        <div
-          {...dwellToScroll}
-          data-activity-rows
-          className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto max-[800px]:max-h-[70dvh] max-[800px]:overflow-y-hidden max-[800px]:select-none max-[800px]:rounded-lg max-[800px]:transition-shadow max-[800px]:duration-150 max-[800px]:[-webkit-touch-callout:none] max-[800px]:data-armed:overflow-y-auto max-[800px]:data-armed:overscroll-contain max-[800px]:data-armed:ring-1 max-[800px]:data-armed:ring-teal-300"
-        >
+        {/* Phones show the feed as the whole Latest tab: it is part of the page and shows more at its end. */}
+        <div data-activity-rows className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto">
           {!suckerGroupId || isError ? (
             <p className="py-4 text-center text-sm text-red-600">
               Activity is temporarily unavailable. Try again shortly.
@@ -286,9 +284,12 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         </div>
 
         {hasMore && (
+          // Phones show the next rows on reaching the end; the button is for desktop.
           <button
-            onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_COUNT)}
-            className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+            ref={loadOnReach}
+            data-activity-more
+            onClick={showMore}
+            className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900 max-[800px]:invisible"
           >
             more
           </button>
