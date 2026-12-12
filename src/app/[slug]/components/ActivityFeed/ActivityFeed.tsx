@@ -4,6 +4,8 @@ import { ProfilesProvider } from "@/components/ProfilesContext";
 import { ActivityFeedSkeleton } from "@/components/loading/LoadingSkeletons";
 import { ChevronDown } from "@/components/ui/icons";
 import { useCompleteActivityEvents } from "@/hooks/useCompleteBendystrawLists";
+import { useLoadOnReach } from "@/hooks/useLoadOnReach";
+import { useNarrowScreen } from "@/hooks/useNarrowScreen";
 import type { SuckerGroupQuery } from "@/lib/bendystraw/types";
 import { useState } from "react";
 import { ProjectTabIcon } from "../ProjectTabIcon";
@@ -215,6 +217,9 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   );
   const visibleEvents = filteredEvents.slice(0, visibleCount);
   const hasMore = filteredEvents.length > visibleCount;
+  const phone = useNarrowScreen();
+  const showMore = () => setVisibleCount((prev) => prev + LOAD_MORE_COUNT);
+  const loadOnReach = useLoadOnReach<HTMLButtonElement>(showMore, phone && hasMore, visibleCount);
   const addresses = displayedAddresses(visibleEvents);
   const activityRows = visibleEvents.map((event) => <ActivityItem key={event.id} event={event} />);
 
@@ -248,6 +253,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         />
       </div>
       <ProfilesProvider addresses={addresses}>
+        {/* Phones show the feed as the whole Latest tab: it is part of the page and shows more at its end. */}
         <div data-activity-rows className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto">
           {!suckerGroupId || isError ? (
             <p className="py-4 text-center text-sm text-red-600">
@@ -278,9 +284,12 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         </div>
 
         {hasMore && (
+          // Phones show the next rows on reaching the end; the button is for desktop.
           <button
-            onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_COUNT)}
-            className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+            ref={loadOnReach}
+            data-activity-more
+            onClick={showMore}
+            className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900 max-[800px]:invisible"
           >
             more
           </button>

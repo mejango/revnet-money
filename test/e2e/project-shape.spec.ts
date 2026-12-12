@@ -182,15 +182,21 @@ test("project activity keeps its first page and grows beside a taller desktop ta
   await page.goto("/eth:1?view=latest", { waitUntil: "domcontentloaded" });
   const feed = page.locator("[data-activity-rows]");
   const more = page.getByRole("button", { name: "more", exact: true });
-  await expect(more).toBeVisible();
   const height = () => feed.evaluate((node) => node.clientHeight);
-  const firstPage = await height();
-  await more.click();
   if ((page.viewportSize()?.width ?? 0) <= 800) {
+    // Phones: the feed is part of the Latest tab and shows more on reaching its end, no button.
     await expect(feed).toHaveCSS("overflow-y", "visible");
+    await expect(more).toBeHidden();
+    const firstPage = await height();
+    await page
+      .locator("[data-activity-more]")
+      .evaluate((node) => node.scrollIntoView({ block: "center" }));
     await expect.poll(height).toBeGreaterThan(firstPage);
     return;
   }
+  await expect(more).toBeVisible();
+  const firstPage = await height();
+  await more.click();
   await expect(feed).toHaveCSS("overflow-y", "auto");
   await expect.poll(async () => Math.abs((await height()) - firstPage)).toBeLessThanOrEqual(1);
   await expect
