@@ -5,7 +5,13 @@ import { ViewAsForm } from "@/components/ViewAsForm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { offerableWallets } from "@/lib/wallet-list";
-import { mobileWalletLinks, walletDappUrl } from "@/lib/walletLinks";
+import {
+  inAppBrowser,
+  mobileWalletLinks,
+  systemBrowserUrl,
+  walletConnectLinks,
+  walletDappUrl,
+} from "@/lib/walletLinks";
 import { useMobileWallet } from "@bananapus/nana-sdk-core/review/react";
 import { useEffect, useMemo, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
@@ -23,6 +29,11 @@ export default function SignInSheet({ onClose }: { onClose: () => void }) {
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const [pairingQr, setPairingQr] = useState<string | null>(null);
   const [pairingUri, setPairingUri] = useState<string | null>(null);
+  // Phones get one link per wallet; a QR on the same screen can't be scanned.
+  const phone = mobileWallet !== "not-mobile";
+  const [inApp] = useState(() =>
+    typeof navigator === "undefined" ? null : inAppBrowser(navigator.userAgent),
+  );
 
   // WalletConnect runs with its own modal suppressed, so the pairing URI
   // arrives as a connector message and this sheet is what shows it.
@@ -56,7 +67,24 @@ export default function SignInSheet({ onClose }: { onClose: () => void }) {
           <DialogTitle>Sign in</DialogTitle>
         </DialogHeader>
 
-        {pairingUri ? (
+        {inApp ? <InAppNotice app={inApp} /> : null}
+
+        {pairingUri && phone ? (
+          <div className="border border-zinc-200 bg-white p-3">
+            <p className="text-xs text-zinc-600">Open in your wallet app:</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {walletConnectLinks(pairingUri).map((link) => (
+                <a
+                  key={link.name}
+                  href={link.url}
+                  className="flex h-10 items-center border border-melon-300 bg-melon-25 px-3 text-xs text-zinc-900 no-underline hover:bg-melon-100"
+                >
+                  {link.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : pairingUri ? (
           <div className="border border-zinc-200 bg-white p-3 text-center">
             <p className="text-xs text-zinc-600">
               Scan with your wallet app, or open it on this device.
@@ -162,5 +190,46 @@ export default function SignInSheet({ onClose }: { onClose: () => void }) {
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Built-in app browsers block wallet links and pop-ups: send people to their
+ * own browser, where every way in works.
+ */
+function InAppNotice({ app }: { app: string }) {
+  const [copied, setCopied] = useState(false);
+  const href = typeof window === "undefined" ? "" : window.location.href;
+  const open =
+    typeof navigator === "undefined" ? null : systemBrowserUrl(href, navigator.userAgent);
+  return (
+    <div className="border border-zinc-200 bg-zinc-50 p-3">
+      <p className="text-xs text-zinc-600">
+        You&apos;re in {app}&apos;s browser. Wallets connect more reliably in Safari or Chrome.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {open ? (
+          <a
+            href={open}
+            className="flex h-10 items-center bg-melon-500 px-3 text-xs font-medium text-melon-950 no-underline hover:bg-melon-600"
+          >
+            Open in browser
+          </a>
+        ) : null}
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-10 px-3 text-xs"
+          onClick={() => {
+            void navigator.clipboard?.writeText(href).then(
+              () => setCopied(true),
+              () => {},
+            );
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </Button>
+      </div>
+    </div>
   );
 }
