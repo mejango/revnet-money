@@ -248,10 +248,11 @@ async function renderActivity(
   return drawCard(
     chainId,
     projectId,
-    shared.title,
+    shared.name ?? shared.title,
     [where, shared.note ? `“${shared.note}”` : null].filter(Boolean).join(" ").slice(0, 240),
     art,
     [],
+    shared.label,
   );
 }
 
@@ -313,6 +314,8 @@ function drawCard(
   tagline: string | null,
   art: string | null,
   metrics: { label: string; value: string | null }[],
+  /** A muted line above the name, such as a purchase's "Bought". */
+  label: string | null = null,
 ) {
   // Simplon Mono advances about 0.61em per character. Fit a single line until
   // 48px, then wrap the name instead of shrinking its letters further.
@@ -324,7 +327,7 @@ function drawCard(
   const renderKey = ogCardCacheKey(
     chainId,
     projectId,
-    JSON.stringify([name, tagline, art, metrics]),
+    JSON.stringify([label, name, tagline, art, metrics]),
   );
 
   // The artwork and wordmark hang from a fixed top, so optional text never moves
@@ -398,6 +401,20 @@ function drawCard(
               minWidth: 0,
             }}
           >
+            {label && (
+              <div
+                style={{
+                  color: SOFT_INK,
+                  display: "block",
+                  flexShrink: 0,
+                  fontSize: 34,
+                  lineHeight: 1.2,
+                  marginBottom: 12,
+                }}
+              >
+                {label}
+              </div>
+            )}
             <div
               style={{
                 display: "block",

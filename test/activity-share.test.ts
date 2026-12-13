@@ -89,6 +89,7 @@ describe("activity preview", () => {
     indexed.items = [pay("10000000000000000"), mint];
     const shared = await getActivityPreview(1, 3, link);
     expect(shared?.title).toBe("Bought Hat");
+    expect(shared).toMatchObject({ label: "Bought", name: "Hat" });
     expect(shared?.by).toBe("By 0x1676…d637 for 0.01 ETH");
     expect(shared?.pictureUri).toBe("ipfs://hat");
   });
@@ -102,6 +103,8 @@ describe("activity preview", () => {
       note: "gm",
       pictureUri: null,
       projectName: "Bananas",
+      label: null,
+      name: null,
     });
   });
 

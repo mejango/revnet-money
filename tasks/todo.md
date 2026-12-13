@@ -2836,3 +2836,15 @@ The operator panel and split-stage editor now omit zero-rate edit targets. An el
 ### Review
 
 Local gate: dependencies, knip, env, deployment, tsc, lint, format ratchet, source, protocol (deploy-all 8ff50c28), wallet checks, vitest 3471 passed (only the two live Bendystraw schema tests timed out locally, introspection hangs from this machine), build, standalone, bundle, Playwright 175 passed. The share sheet loads on first share. Budgets: operator 690 -> 691 (690.1), owners 643 -> 644 (643.6). Not ported: a header project Share (revnet never had jbm's versioned header link), rounded feed art (revnet draws square), ENS names on the server card (no server ENS lookup here; short address).
+
+## Plan refinement
+
+- **Objective:** On a purchase's activity card, draw "Bought" as its own muted line above the item name (jbm parity); keep the full "Bought X" text for metadata and share text.
+- **System fit:** `getActivityPreview` owns the wording and adds `label` and `name`; the project-og route draws them. Metadata, the row and the share sheet are unaffected.
+- **Reuse and simplicity:** One optional `label` argument on the existing `drawCard`, included in its render cache key. Revnet's activity card URL has no design version to bump.
+- **Evidence and unknowns:** jbm's merged change sets the spec (34px, 1.2 line height, 12px below, soft ink).
+- **Verification:** preview test for label/name on a purchase and null otherwise; full `npm run check`; CI.
+- **Resource budget:** Reuse the port worktree on a fresh branch from origin/main.
+
+- [x] Label and name in the preview, drawn on the card
+- [x] Gate and CI
