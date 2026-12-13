@@ -76,11 +76,15 @@ export async function getActivityPreview(
       ).catch(() => null)
     : null;
   const { amount } = activityTitleParts(row, symbol);
+  const name = item
+    ? `${item.name}${mints.length > 1 ? ` and ${mints.length - 1} more` : ""}`
+    : null;
   return {
     projectName: project.name?.trim() || `Project #${projectId}`,
-    title: item
-      ? `Bought ${item.name}${mints.length > 1 ? ` and ${mints.length - 1} more` : ""}`
-      : activityTitleText(row, symbol),
+    title: name ? `Bought ${name}` : activityTitleText(row, symbol),
+    // A purchase's card sets "Bought" apart from what was bought.
+    label: name ? ("Bought" as const) : null,
+    name,
     by: actor ? `By ${truncateAddress(actor)}${item && amount ? ` for ${amount}` : ""}` : null,
     note: note.text || null,
     pictureUri: note.mediaUri ?? item?.image ?? null,
