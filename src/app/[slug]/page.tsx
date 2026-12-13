@@ -1,4 +1,8 @@
 import { CardSkeleton } from "@/components/loading/CardSkeleton";
+import { activityPath, activityQuery, parseActivityLink } from "@/lib/activity-link";
+import { routeAuditPrompt } from "@/lib/project-audit-prompt";
+import { getActivityPreview } from "@/lib/server/activity-preview";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ComponentProps } from "react";
 import { LazyTokenPriceChart } from "./components/TokenPrice/LazyTokenPriceChart";
@@ -13,6 +17,41 @@ import { getRulesets } from "./terms/getRulesets";
 
 interface Props {
   params: Promise<{ slug: string }>;
+}
+
+/** A shared feed row's link (`?activity=`) previews that row; otherwise the layout's metadata stands. */
+export async function generateMetadata({
+  params,
+  searchParams,
+}: Props & {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const activity = parseActivityLink((await searchParams).activity);
+  if (!activity) return {};
+  const route = await resolveProjectRoute((await params).slug);
+  if (!route) return {};
+  const { chainId, projectId } = route;
+  const shared = await getActivityPreview(chainId, Number(projectId), activity).catch(() => null);
+  if (!shared) return {};
+  const title = `${shared.title} | ${shared.projectName}`;
+  const description =
+    [shared.by, shared.note ? `“${shared.note}”` : null].filter(Boolean).join(" ") ||
+    `${shared.title} on Revnet.`;
+  const url = activityPath(chainId, projectId, activity.chainId, activity.txHash);
+  const image = {
+    url: `/api/project-og/${chainId}/${projectId}?${activityQuery(activity.chainId, activity.txHash)}`,
+    width: 1200,
+    height: 630,
+    alt: title,
+    type: "image/png",
+  };
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", title, description, url, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
 }
 
 async function StartedProjectChart(props: ComponentProps<typeof LazyTokenPriceChart>) {
@@ -64,7 +103,7 @@ export default async function AboutPage(props: Props) {
             />
           </Suspense>
         )}
-        <V6OverviewTab projects={projects} />
+        <V6OverviewTab projects={projects} auditPrompt={routeAuditPrompt(route, project)} />
       </div>
     </ProjectPageBoundary>
   );

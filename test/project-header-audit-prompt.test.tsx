@@ -34,7 +34,7 @@ const basePrompt = promptFor(8453, 13n);
 const ethPrompt = promptFor(1, 3n);
 
 const operatorPromise = Object.assign(Promise.resolve(null), { status: "fulfilled", value: null });
-const header = (auditPrompt: string) => (
+const header = (auditPrompt: string | undefined) => (
   <Suspense fallback="Loading header">
     <Header
       isRevnet
@@ -59,7 +59,7 @@ const header = (auditPrompt: string) => (
 const writeText = vi.fn<(text: string) => Promise<void>>();
 const copyButton = () => screen.getByRole("button", { name: "Copy audit prompt" });
 const click = (element: HTMLElement) => act(async () => void fireEvent.click(element));
-async function mount(auditPrompt: string) {
+async function mount(auditPrompt: string | undefined) {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(header(auditPrompt));
@@ -115,7 +115,12 @@ describe("project audit prompt", () => {
   });
 });
 
-describe("project header copy audit prompt", () => {
+describe("project copy audit prompt", () => {
+  it("leaves the header without it when the page shows it beside About", async () => {
+    await mount(undefined);
+    expect(screen.queryByRole("button", { name: "Copy audit prompt" })).toBeNull();
+  });
+
   it("copies the prompt of the project on screen, announces it, then resets", async () => {
     const rerender = await mount(basePrompt);
     await click(copyButton());

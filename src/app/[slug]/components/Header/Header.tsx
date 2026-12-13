@@ -1,6 +1,7 @@
 "use client";
 
 import { ChainLogo } from "@/components/ChainLogo";
+import { CopyAuditPrompt } from "@/components/CopyAuditPrompt";
 import { EthereumAddress } from "@/components/EthereumAddress";
 import EtherscanLink from "@/components/EtherscanLink";
 import { ImageWithFallback, IpfsImage } from "@/components/IpfsImage";
@@ -25,7 +26,7 @@ import { getProjectLinks } from "@/lib/projectLinks";
 import { formatTokenSymbol } from "@/lib/utils";
 import { JB_CHAINS } from "@bananapus/nana-sdk-core";
 import Link from "next/link";
-import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 import { participantCountSummary } from "../v6/owners/accounts/participantsAggregate";
 import { TvlDatum } from "./TvlDatum";
@@ -33,48 +34,10 @@ import { TvlDatum } from "./TvlDatum";
 const OPERATOR_LINK_CLASS =
   "ml-1 inline-flex min-h-11 min-w-0 items-center break-all font-medium text-zinc-900 sm:min-h-0";
 
-function CopyAuditPrompt({ prompt }: { prompt: string }) {
-  const [label, setLabel] = useState("Copy audit prompt");
-
-  useEffect(() => {
-    if (label === "Copy audit prompt") return;
-    const timer = setTimeout(() => setLabel("Copy audit prompt"), 2000);
-    return () => clearTimeout(timer);
-  }, [label]);
-
-  return (
-    <button
-      type="button"
-      className="group col-start-2 row-start-1 grid min-h-11 min-w-11 items-start justify-items-end self-start justify-self-end rounded text-xs text-zinc-500 outline-none hover:text-zinc-900 sm:col-start-3"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(prompt);
-          setLabel("Copied");
-        } catch {
-          setLabel("Couldn’t copy");
-        }
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="invisible col-start-1 row-start-1 border px-1.5 whitespace-nowrap"
-      >
-        Copy audit prompt
-      </span>
-      <span
-        aria-live="polite"
-        className="col-start-1 row-start-1 rounded-md border border-zinc-300 px-1.5 py-0.5 whitespace-nowrap group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-zinc-900"
-      >
-        {label}
-      </span>
-    </button>
-  );
-}
-
 interface Props {
   isRevnet: boolean;
-  /** Built by the project layout from the resolved chain and project ID. */
-  auditPrompt: string;
+  /** Pages without project tabs copy the audit prompt here; revnets show it beside About. */
+  auditPrompt?: string;
   createdAt: number;
   /** `null` = no operator holds the role; `undefined` = the read failed. */
   operatorPromise: Promise<Profile | null | undefined>;
@@ -214,7 +177,7 @@ export function Header(props: Props) {
 
   return (
     <header>
-      {/* Logo and copy action share the first row. The title block takes the full
+      {/* Logo and any copy action share the first row. The title block takes the full
           second row on mobile and the flexible middle column from sm. */}
       <div className="mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-start justify-items-start gap-4 sm:mb-6 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-6">
         <IpfsImage
@@ -239,7 +202,11 @@ export function Header(props: Props) {
           }
         />
 
-        <CopyAuditPrompt key={auditPrompt} prompt={auditPrompt} />
+        {auditPrompt ? (
+          <div className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
+            <CopyAuditPrompt key={auditPrompt} prompt={auditPrompt} />
+          </div>
+        ) : null}
 
         <div className="col-span-2 min-w-0 justify-self-stretch sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:self-center">
           <h1 className="mb-2 flex flex-row flex-wrap items-baseline gap-x-[1ch] gap-y-1 font-mono text-3xl wrap-anywhere">

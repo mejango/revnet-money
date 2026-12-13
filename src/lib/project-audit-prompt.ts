@@ -1,3 +1,5 @@
+import { slugFor } from "./slug";
+
 /** A read-only review of the deployment identified by the resolved project route. */
 export function projectAuditPrompt({
   chainId,
@@ -27,4 +29,17 @@ export function projectAuditPrompt({
     "",
     "Cite the chain ID, block number, contract address and source for each material claim. Flag missing evidence. Finish with a plain-language summary of where my payment goes, what I get, and the risks ranked by importance.",
   ].join("\n");
+}
+
+/** The prompt for a resolved project route: verified revnets and indexed ones get revnet terms. */
+export function routeAuditPrompt(
+  route: { chainId: number; projectId: bigint; verifiedOperator?: string },
+  project: { isRevnet?: boolean | null },
+): string {
+  return projectAuditPrompt({
+    chainId: route.chainId,
+    projectId: route.projectId,
+    slug: slugFor(route.chainId, route.projectId),
+    isRevnet: Boolean(route.verifiedOperator) || project.isRevnet === true,
+  });
 }

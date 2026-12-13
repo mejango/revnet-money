@@ -2816,3 +2816,23 @@ All 59 payment component tests passed, including additions to a mixed cart and z
 - [ ] Verify hosted CI and the production release.
 
 The operator panel and split-stage editor now omit zero-rate edit targets. An eligible peer with an empty list remains editable, including when the page's own chain has a zero rate. Pending distributions still read each chain's current controller balance.
+
+## Plan refinement
+
+- **Objective:** Port juicebox.money PRs 309 to 312 to revnet: the link icon for Share, a share link per activity row with a "Share activity" sheet, `?activity=<chainId>:<txHash>` links that open the row over the project page and drive metadata plus the card, purchase-led card wording, "signaled support" with "By", Heroicons photo icon on the note picture button, and Copy audit prompt at the right of the About heading styled like the Shop "See all" link (About always shown; "Nothing written yet" when empty).
+- **System fit:** Link scheme in `src/lib/activity-link.ts` (shaped like `shop-item-link.ts`); the feed already loads every event, so the landing dialog finds the row in loaded data; the server preview reads the transaction through the existing persisted `activity-events.v1` operation (arbitrary `where`), maps it with `mapActivityEvents`, then feeds the overview page's `generateMetadata` and the project-og route. Unaffected: payments, writes, shop cart, other tabs.
+- **Reuse and simplicity:** Reuse `ShareSheet` (item kind), `Dialog`, `mapActivityEvents`/`groupSameTxEvents`, `getShopItemPreview`, `memoMedia`, `projectArt` and `drawCard`. New: the link module, a pure title helper shared by the row and the card, the server preview, `LinkIcon`. No registry change (existing operation). The header Share from jbm's earlier PR does not exist in revnet and is not added here; jbm's 309 measuring logic is superseded by 312.
+- **Evidence and unknowns:** Bendystraw's activity filter accepts `txHash` (jbm verified live). No server ENS lookup exists in revnet, so the card names the actor by short address. Non-revnet project pages render no tab content, so they keep the audit prompt in the header (jbm's degraded shell does the same).
+- **Verification:** vitest for the link parse and preview wording, updated header/About tests; full `npm run check` with PLAYWRIGHT_APP_PORT on a free port; CI on the PR.
+- **Resource budget:** One worktree branched from origin/main, node_modules symlinked from an existing worktree; replan if the card needs data the indexer does not hold.
+
+- [x] LinkIcon; shop item dialog Share as the icon
+- [x] Copy audit prompt beside About, "Nothing written yet"; header keeps it only for non-revnets
+- [x] "signaled support", "By"; photo icon
+- [x] Activity link, row share icon and sheet, landing dialog
+- [x] Server preview, overview metadata, project-og activity card
+- [ ] Gate and CI
+
+### Review
+
+Local gate: dependencies, knip, env, deployment, tsc, lint, format ratchet, source, protocol (deploy-all 8ff50c28), wallet checks, vitest 3471 passed (only the two live Bendystraw schema tests timed out locally, introspection hangs from this machine), build, standalone, bundle, Playwright 175 passed. The share sheet loads on first share. Budgets: operator 690 -> 691 (690.1), owners 643 -> 644 (643.6). Not ported: a header project Share (revnet never had jbm's versioned header link), rounded feed art (revnet draws square), ENS names on the server card (no server ENS lookup here; short address).

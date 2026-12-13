@@ -2,7 +2,7 @@ import { Nav } from "@/components/layout/Nav";
 import { ProjectHeaderSkeleton, ProjectPageSkeleton } from "@/components/loading/LoadingSkeletons";
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
-import { projectAuditPrompt } from "@/lib/project-audit-prompt";
+import { routeAuditPrompt } from "@/lib/project-audit-prompt";
 import { projectCardPath, projectPreviewSlogan } from "@/lib/project-link-preview";
 import { indexedGroupStatus } from "@/lib/projectIndexStatus";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
@@ -294,12 +294,7 @@ async function ProjectLayoutContent({
                 >
                   <Header
                     isRevnet={isRevnet}
-                    auditPrompt={projectAuditPrompt({
-                      chainId,
-                      projectId,
-                      slug: canonicalSlug,
-                      isRevnet: Boolean(route.verifiedOperator) || project.isRevnet === true,
-                    })}
+                    auditPrompt={isRevnet ? undefined : routeAuditPrompt(route, project)}
                     operatorPromise={operatorPromise}
                     projects={projects}
                     createdAt={project.createdAt}

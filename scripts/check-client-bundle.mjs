@@ -111,14 +111,16 @@ const routes = [
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
   // 688 -> 690: Signal mode and the note's picture field in the pay card. Measured 689.2.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 690 },
+  // 690 -> 691: activity share links and the link icon in the feed. Measured 690.1.
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 691 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:
   // owners measures 638.4, shop 606.2, extras 619.1 and /account/[id] 432.2 KiB. Rounded up only.
   // The re-band net-debit check at send time together with SDK 6.9.0: owners measures 641.1 KiB. Rounded up only.
   // 642 -> 643: Signal mode and the note's picture field in the pay card. Measured 642.5.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 643 },
+  // 643 -> 644: activity share links and the link icon in the feed. Measured 643.6.
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 644 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.
