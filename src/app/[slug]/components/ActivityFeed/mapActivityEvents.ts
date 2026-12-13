@@ -120,7 +120,7 @@ function payAttribution(
   };
 }
 
-function truncateAddress(address: string): string {
+export function truncateAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
@@ -567,6 +567,7 @@ export function mapActivityEvents(
               projectId: event.project.projectId,
               tierId: e.tierId,
               amountPaid: String(e.totalAmountPaid),
+              hook: e.hook as Address,
             }
           : undefined,
       });

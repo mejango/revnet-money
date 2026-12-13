@@ -6,6 +6,7 @@ import { EthereumAddress } from "@/components/EthereumAddress";
 import { ShareSheet } from "@/components/ShareSheet";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { LinkIcon } from "@/components/ui/icons";
 import { SkeletonLines } from "@/components/ui/skeleton";
 import { queryBendystrawFromBrowser } from "@/lib/bendystraw/client";
 import { TierCreationEventOperation } from "@/lib/bendystraw/operations";
@@ -205,10 +206,12 @@ export function TierDetailModal({
             <DialogTitle className="pr-8 text-xl font-medium text-zinc-900">{name}</DialogTitle>
             <button
               type="button"
-              className="mt-2 text-sm text-teal-700 underline underline-offset-4"
+              aria-label="Share"
+              title="Share"
+              className="-ml-3 mt-1 inline-flex min-h-11 min-w-11 items-center justify-center text-teal-700 hover:text-teal-900"
               onClick={() => setSharing(true)}
             >
-              Share item
+              <LinkIcon className="size-5" />
             </button>
             {sharing ? (
               <ShareSheet

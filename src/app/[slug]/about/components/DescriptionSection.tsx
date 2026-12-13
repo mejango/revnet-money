@@ -25,9 +25,13 @@ export function DescriptionSection({ projects }: Props) {
 
   return (
     <div className="max-w-screen-sm space-y-4">
-      <div className="text-gray-600 text-base">
-        <RichPreview source={description || ""} />
-      </div>
+      {description ? (
+        <div className="text-gray-600 text-base">
+          <RichPreview source={description} />
+        </div>
+      ) : links.length ? null : (
+        <p className="text-base text-zinc-500">Nothing written yet</p>
+      )}
       {links.length > 0 && <ProjectLinks links={links} />}
       {canEditMetadata ? (
         <EditMetadataTrigger projects={projects} />

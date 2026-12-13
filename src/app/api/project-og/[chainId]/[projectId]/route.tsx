@@ -1,5 +1,6 @@
 import { getPreviewProject } from "@/app/[slug]/getProject";
 import { getPreviewSuckerGroup } from "@/app/[slug]/getSuckerGroup";
+import { parseActivityLink } from "@/lib/activity-link";
 import { REVNET_CANVAS } from "@/lib/brand-colors.mjs";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { JBCENTER_IPFS_GATEWAY } from "@/lib/jbcenter-ipfs";
@@ -11,6 +12,7 @@ import {
   turnedAway,
 } from "@/lib/request-limits";
 import { decodeSafeDataImage, safeDataImageUrl } from "@/lib/safe-data-image";
+import { getActivityPreview } from "@/lib/server/activity-preview";
 import { cachedOgCard, ogCardCacheKey } from "@/lib/server/ogCardCache";
 import { getProjectCardMetrics } from "@/lib/server/project-card-metrics";
 import { readBoundedBody } from "@/lib/server/readBoundedBody";
@@ -209,14 +211,48 @@ export async function GET(request: NextRequest, context: Context) {
   const hook = parseShopItemHook(hookParams.length === 1 ? hookParams[0] : null);
   if ((itemParams.length || hookParams.length) && (item === null || !hook))
     return new Response(null, { status: 400 });
+  const activityParams = request.nextUrl.searchParams.getAll("activity");
+  const activity = parseActivityLink(activityParams.length === 1 ? activityParams[0] : null);
+  if (activityParams.length && (!activity || itemParams.length))
+    return new Response(null, { status: 400 });
 
   const response = await gate(async () => {
-    const card = await render(chainId, projectId, item, hook);
+    const card = activity
+      ? await renderActivity(chainId, projectId, activity)
+      : await render(chainId, projectId, item, hook);
     // ImageResponse draws while its body streams, so the body is read here to
     // keep the render inside the gate.
     return new Response(await card.arrayBuffer(), { status: card.status, headers: card.headers });
   }, request.signal);
   return response ?? turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+}
+
+/**
+ * A shared feed row: its title, then who acted where and their note; its own picture
+ * or the site's mark, since the project's logo would read as an item nobody bought.
+ */
+async function renderActivity(
+  chainId: number,
+  projectId: number,
+  link: { chainId: number; txHash: string },
+): Promise<Response> {
+  const shared = await getActivityPreview(chainId, projectId, link, { card: true }).catch(
+    () => undefined,
+  );
+  if (shared === undefined) return turnedAway(503, SHED_RETRY_AFTER_SECONDS);
+  if (!shared) return new Response(null, { status: 404 });
+  const art = shared.pictureUri
+    ? await projectArt(chainId, projectId, shared.pictureUri, false)
+    : null;
+  const where = shared.by ? `${shared.by} on ${shared.projectName}` : shared.projectName;
+  return drawCard(
+    chainId,
+    projectId,
+    shared.title,
+    [where, shared.note ? `“${shared.note}”` : null].filter(Boolean).join(" ").slice(0, 240),
+    art,
+    [],
+  );
 }
 
 async function render(

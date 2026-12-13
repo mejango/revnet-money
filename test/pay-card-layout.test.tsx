@@ -87,7 +87,7 @@ function sections(client: QueryClient, overview = true) {
           </aside>
           {overview && (
             <main>
-              <V6OverviewTab projects={[]} />
+              <V6OverviewTab projects={[]} auditPrompt="prompt" />
             </main>
           )}
         </ShopCartProvider>

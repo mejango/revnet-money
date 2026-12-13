@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { chainDisplayName, chainSortIndex } from "@/app/constants";
 import { ImageWithFallback } from "@/components/IpfsImage";
 import { Button } from "@/components/ui/button";
+import { Photo } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOpenedOnce } from "@/hooks/useOpenedOnce";
 import { ReviewRefusal, signPayAuthorization, useReviewedAction } from "@/hooks/useReviewedAction";
@@ -2058,20 +2059,7 @@ export function V6PayCard() {
               title="Add a picture"
               className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center text-zinc-400 hover:text-zinc-900 disabled:opacity-40"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-[18px] w-[18px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <circle cx="9" cy="10" r="1.6" />
-                <path d="m21 16-5-5-8 9" />
-              </svg>
+              <Photo className="h-[18px] w-[18px]" />
             </button>
           </div>
           <div className="relative flex h-14 w-[150px] shrink-0 items-start border-y border-r border-melon-600">

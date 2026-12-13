@@ -2,12 +2,14 @@
 
 import { ProfilesProvider } from "@/components/ProfilesContext";
 import { ActivityFeedSkeleton } from "@/components/loading/LoadingSkeletons";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ChevronDown } from "@/components/ui/icons";
 import { useCompleteActivityEvents } from "@/hooks/useCompleteBendystrawLists";
 import { useLoadOnReach } from "@/hooks/useLoadOnReach";
 import { useNarrowScreen } from "@/hooks/useNarrowScreen";
+import { parseActivityLink } from "@/lib/activity-link";
 import type { SuckerGroupQuery } from "@/lib/bendystraw/types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ProjectTabIcon } from "../ProjectTabIcon";
 import { ActivityItem, type ActivityEvent } from "./ActivityItem";
 import { PendingRoutingPayments } from "./PendingRoutingPayments";
@@ -179,7 +181,51 @@ function ActivityTypeFilter({
   );
 }
 
+/**
+ * A shared row's link (`?activity=`) opens that row over the page. The feed already
+ * holds every event, so the row is found there. Closing drops the link from the
+ * address, so a reload shows the plain page.
+ */
+function SharedActivity({
+  row,
+  status,
+  onClose,
+}: {
+  row: ActivityEvent | undefined;
+  status: "loading" | "failed" | "ready";
+  onClose: () => void;
+}) {
+  const close = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("activity");
+    window.history.replaceState(window.history.state, "", url);
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="max-w-xl">
+        <DialogTitle className="pr-6 text-xl">Activity</DialogTitle>
+        {row ? (
+          <ActivityItem event={row} />
+        ) : status === "loading" ? (
+          <p role="status" className="text-sm text-zinc-500">
+            Loading…
+          </p>
+        ) : status === "failed" ? (
+          <p className="text-sm text-red-600">Could not load this activity. Try again later.</p>
+        ) : (
+          <p className="text-sm text-zinc-700">This activity isn’t part of this project.</p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ActivityFeed({ suckerGroupId, projects }: Props) {
+  const [sharedLink, setSharedLink] = useState<ReturnType<typeof parseActivityLink>>(null);
+  useEffect(() => {
+    setSharedLink(parseActivityLink(new URLSearchParams(window.location.search).get("activity")));
+  }, []);
   const [visibleCount, setVisibleCount] = useState(INITIAL_ITEMS);
   const [selectedCategories, setSelectedCategories] = useState<Set<ActivityCategory> | null>(null);
   const { data, isLoading, isError } = useCompleteActivityEvents(
@@ -221,7 +267,13 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   const phone = useNarrowScreen();
   const showMore = () => setVisibleCount((prev) => prev + LOAD_MORE_COUNT);
   const loadOnReach = useLoadOnReach<HTMLButtonElement>(showMore, phone && hasMore, visibleCount);
-  const addresses = displayedAddresses(visibleEvents);
+  const sharedRow = sharedLink
+    ? groupSameTxEvents(events).find(
+        (event) =>
+          event.chainId === sharedLink.chainId && event.txHash.toLowerCase() === sharedLink.txHash,
+      )
+    : undefined;
+  const addresses = displayedAddresses(sharedRow ? [...visibleEvents, sharedRow] : visibleEvents);
   const activityRows = visibleEvents.map((event) => <ActivityItem key={event.id} event={event} />);
 
   return (
@@ -254,6 +306,13 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         />
       </div>
       <ProfilesProvider addresses={addresses}>
+        {sharedLink ? (
+          <SharedActivity
+            row={sharedRow}
+            status={!suckerGroupId || isError ? "failed" : isLoading ? "loading" : "ready"}
+            onClose={() => setSharedLink(null)}
+          />
+        ) : null}
         {/* Phones show the feed as the whole Latest tab: it is part of the page and shows more at its end. */}
         <div data-activity-rows className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto">
           {!suckerGroupId || isError ? (

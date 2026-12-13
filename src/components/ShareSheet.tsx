@@ -8,7 +8,9 @@ import { type ReactNode, useState } from "react";
 
 type ShareContent =
   | { kind: "item"; title: string; detail: string; image?: string; fallback: string }
-  | { kind: "payment"; items: ReactNode };
+  | { kind: "payment"; items: ReactNode }
+  /** The card link previews get, with its title in its place when the card cannot load. */
+  | { kind: "card"; src: string; title: string };
 
 export function ShareSheet({
   heading,
@@ -28,6 +30,7 @@ export function ShareSheet({
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const [more, setMore] = useState(false);
+  const [cardFailed, setCardFailed] = useState(false);
 
   const post = new URL("https://twitter.com/intent/tweet");
   post.searchParams.set("text", text);
@@ -43,6 +46,22 @@ export function ShareSheet({
             </p>
             {content.items}
           </>
+        ) : content.kind === "card" ? (
+          cardFailed ? (
+            <p className="border border-melon-200 bg-melon-25 p-5 text-xl font-bold wrap-anywhere text-melon-950">
+              {content.title}
+            </p>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- the 1200 by 630 card social platforms get
+            <img
+              src={content.src}
+              width={1200}
+              height={630}
+              alt={content.title}
+              onError={() => setCardFailed(true)}
+              className="aspect-[1200/630] w-full border border-melon-200 bg-melon-25"
+            />
+          )
         ) : (
           <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-center gap-5 border border-melon-200 bg-melon-25 p-5 text-melon-950 sm:gap-7 sm:p-7">
             <div className="min-w-0">

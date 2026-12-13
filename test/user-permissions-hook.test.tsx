@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   wildcardPermissions: 0n,
   readContract: vi.fn(),
   indexedQuery: vi.fn(),
+  description: "Project description",
 }));
 
 vi.mock("@/hooks/useViewedAccount", () => ({
@@ -34,7 +35,7 @@ vi.mock("@/hooks/useViewedAccount", () => ({
 }));
 vi.mock("@/lib/nana/project", () => ({
   useJBProjectMetadataContext: () => ({
-    metadata: { data: { description: "Project description" } },
+    metadata: { data: { description: mocks.description } },
   }),
   useJBChainId: () => mocks.chainId,
   useJBContractContext: () => ({ projectId: mocks.projectId }),
@@ -238,6 +239,17 @@ describe("metadata permission availability", () => {
     );
     return client;
   }
+
+  it("says nothing is written yet when the project has no About content", () => {
+    mocks.description = "";
+    try {
+      renderDescription();
+      expect(screen.getByText("Nothing written yet")).toBeVisible();
+      expect(screen.queryByText("Project description")).toBeNull();
+    } finally {
+      mocks.description = "Project description";
+    }
+  });
 
   it("distinguishes initial verification from denial without hiding project content", async () => {
     let resolve!: (value: Address) => void;

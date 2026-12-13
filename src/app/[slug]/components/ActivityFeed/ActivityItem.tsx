@@ -7,17 +7,27 @@ import { DateRelative } from "@/components/DateRelative";
 import EtherscanLink from "@/components/EtherscanLink";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
-import { farcasterComposeUrl } from "@/lib/farcaster-compose";
+import { LinkIcon } from "@/components/ui/icons";
+import { activityPath, activityQuery } from "@/lib/activity-link";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { memoMedia } from "@/lib/memo-media";
-import { useJBTokenContext } from "@/lib/nana/project";
+import { useJBChainId, useJBProject, useJBTokenContext } from "@/lib/nana/project";
 import type { JBChainId } from "@/lib/nana/types";
 import { stickyRecipientLabel } from "@/lib/sticky";
 import { formatTokenSymbol } from "@/lib/utils";
 import { JB_CHAINS, SPLITS_TOTAL_PERCENT } from "@bananapus/nana-sdk-core";
+import dynamic from "next/dynamic";
+import { useState } from "react";
 import type { Address, Chain } from "viem";
 import { formatShopAmount, useShopInventory, useTierMedia } from "../v6/shop/shopLib";
+import { activityTitleParts, activityTitleText, type ActivityTag } from "./activityTitle";
 import { payRoles, type PayAttribution, type RolePart } from "./payRoles";
+
+// Loads when a row is first shared.
+const ShareSheet = dynamic(
+  () => import("@/components/ShareSheet").then((module) => module.ShareSheet),
+  { ssr: false },
+);
 
 type ActivityEventType =
   | "in"
@@ -46,34 +56,6 @@ type ActivityEventType =
   | "liquidateLoan"
   | "mintNft";
 
-const ACTIVITY_LABELS: Record<ActivityEventType, string> = {
-  in: "Payment",
-  signal: "Signal",
-  out: "Cash out",
-  addToBalance: "Deposit",
-  mint: "Minted",
-  autoIssue: "Auto issuance",
-  deployErc20: "Token deployed",
-  projectCreate: "Created",
-  projectTransfer: "Ownership",
-  operatorPermissionsSet: "Permissions",
-  rulesetQueued: "Rules queued",
-  swapBuy: "Swap",
-  swapSell: "Swap",
-  issuance: "Issuance",
-  swap: "Swap",
-  buybackPool: "Buyback pool",
-  payout: "Payout",
-  reserved: "Splits",
-  reservedSplit: "Splits",
-  bridgeSend: "Bridged out",
-  bridgeClaim: "Bridged in",
-  borrowLoan: "Loan",
-  repayLoan: "Loan repaid",
-  liquidateLoan: "Loan liquidated",
-  mintNft: "Item minted",
-};
-
 export interface ActivityEvent {
   id: string;
   type: ActivityEventType;
@@ -100,7 +82,7 @@ export interface ActivityEvent {
   /** A pay's funding and recipient roles, as far as the indexed evidence shows. */
   attribution?: PayAttribution;
   /** A 721 mint: which item, what was paid for it, and for which project. */
-  item?: { projectId: number; tierId: number; amountPaid: string };
+  item?: { projectId: number; tierId: number; amountPaid: string; hook: Address };
   /** A reserved-split receipt paid to Sticky holders: the group and the Sticky token. */
   sticky?: { projectId: bigint; beneficiary: Address };
 }
@@ -369,13 +351,26 @@ function ItemMintBullets({
 /** Project-page wrapper: reads the project token context for the symbol. */
 export function ActivityItem({ event }: { event: ActivityEvent }) {
   const { token } = useJBTokenContext();
+  const chainId = useJBChainId();
+  const projectId = useJBProject()?.projectId;
 
   if (!token?.data) return null;
 
   return (
-    <ActivityItemRow event={event} projectTokenSymbol={formatTokenSymbol(token.data.symbol)} />
+    <ActivityItemRow
+      event={event}
+      projectTokenSymbol={formatTokenSymbol(token.data.symbol)}
+      project={chainId && projectId ? { chainId, projectId } : undefined}
+    />
   );
 }
+
+const TAG_CLASS: Record<ActivityTag, string> = {
+  in: "border-teal-600 bg-teal-50 text-teal-600",
+  "signaled support": "border-teal-600 bg-teal-50 text-teal-600",
+  out: "border-orange-500 bg-orange-50 text-orange-500",
+  "reserved distro": "border-violet-600 bg-violet-50 text-violet-600",
+};
 
 /**
  * Context-free row renderer, usable outside a ProjectProvider (e.g. the
@@ -384,21 +379,20 @@ export function ActivityItem({ event }: { event: ActivityEvent }) {
 export function ActivityItemRow({
   event,
   projectTokenSymbol: symbol,
+  project,
 }: {
   event: ActivityEvent;
   projectTokenSymbol?: string;
+  /** The project page this row belongs to: set, the row offers its own share link. */
+  project?: { chainId: number; projectId: bigint };
 }) {
   const chain = JB_CHAINS[event.chainId].chain;
 
   const projectTokenSymbol = symbol ?? "tokens";
+  const title = activityTitleParts(event, projectTokenSymbol);
   const isPayEvent = event.type === "in";
-  const isInflow =
-    isPayEvent ||
-    event.type === "addToBalance" ||
-    event.type === "swapBuy" ||
-    event.type === "issuance";
-  const isOutflow = event.type === "out" || event.type === "swapSell";
-  // A signal moves no money but is still support coming in: it wears the inflow tag.
+  const isInflow = title.tag === "in";
+  const isOutflow = title.tag === "out";
   const isSignal = event.type === "signal";
   // These rows identify the recipient, which need not be the caller.
   const isRecipient =
@@ -406,10 +400,6 @@ export function ActivityItemRow({
     event.type === "autoIssue" ||
     event.type === "reservedSplit" ||
     event.type === "mintNft";
-  // A reserved distribution leads with the count the way value flows lead
-  // with the amount: "3.6M ART" tagged "reserved distro".
-  const isReserved = event.type === "reserved";
-  const hasFlowTitle = !!event.baseAmount || isInflow || isOutflow || isReserved || isSignal;
   const distributed = distributesReserved(event);
   const fanOut = fansOut([event, ...(event.also ?? [])]);
   const roles = payRoles(event);
@@ -456,31 +446,21 @@ export function ActivityItemRow({
     </div>
   ) : null;
 
-  const handleShare = async () => {
-    const embedUrl = typeof window !== "undefined" ? window.location.href : "";
+  const [sharing, setSharing] = useState(false);
+  const titleText = activityTitleText(event, projectTokenSymbol);
+  // A transaction can include a different account's action or memo. Keep the
+  // payment roles (the same as the rendered line, so the memo is never pinned on
+  // the recipient) on their own line and quote the memo without naming an author.
+  const shareText = () => {
     const handle = shortAddress(event.beneficiary);
-    // The same roles as the rendered line, so the memo is never pinned on the recipient.
-    const attributionText = rolesText(roles.row);
     const amount = [event.baseAmount, event.baseTokenSymbol].filter(Boolean).join(" ");
     const body = [amount, description].filter(Boolean).join(", ");
-    // A transaction can include a different account's action or memo. Keep the
-    // payment roles on their own line and quote the memo without naming an author.
     const hasPay = isPayEvent || event.also?.some((entry) => entry.type === "in");
-    const shareText = hasPay
-      ? `⏩ ${[body, attributionText, event.memo && `Memo “${event.memo}”`].filter(Boolean).join("\n")}`
+    return hasPay
+      ? `⏩ ${[body, rolesText(roles.row), event.memo && `Memo “${event.memo}”`].filter(Boolean).join("\n")}`
       : event.type === "out"
         ? `⏩ ${handle} cashed out ${event.tokenCount} ${projectTokenSymbol} for ${event.baseAmount} ${event.baseTokenSymbol}`
         : `⏩ ${handle} ${description}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ text: shareText, url: embedUrl });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-
-    window.open(farcasterComposeUrl(shareText, embedUrl), "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -493,38 +473,37 @@ export function ActivityItemRow({
               hover away — `title` has no open delay, so an abbreviated or
               USD-denominated headline never hides the real number. */}
           <span className="flex min-w-0 items-center gap-2 text-sm text-zinc-500">
-            {event.baseAmount && (
+            {title.amount && (
               <span className="truncate font-semibold text-zinc-800" title={event.exactAmount}>
-                {event.baseTokenSymbol
-                  ? `${event.baseAmount} ${event.baseTokenSymbol}`
-                  : event.baseAmount}
+                {title.amount}
               </span>
             )}
-            {isReserved && (
-              <span className="truncate font-semibold text-zinc-800">
-                {event.tokenCount} {projectTokenSymbol}
+            {title.count && (
+              <span className="truncate font-semibold text-zinc-800">{title.count}</span>
+            )}
+            {title.tag && (
+              <span
+                className={`inline-flex h-5 min-w-7 items-center justify-center border px-1 text-center text-[10px] leading-none ${TAG_CLASS[title.tag]}`}
+              >
+                {title.tag}
               </span>
             )}
-            {(isInflow || isSignal) && (
-              <span className="inline-flex h-5 min-w-7 items-center justify-center border border-teal-600 bg-teal-50 px-1 text-center text-[10px] leading-none text-teal-600">
-                {isSignal ? "signal in" : "in"}
-              </span>
-            )}
-            {isOutflow && (
-              <span className="inline-flex h-5 min-w-7 items-center justify-center border border-orange-500 bg-orange-50 px-1 text-center text-[10px] leading-none text-orange-500">
-                out
-              </span>
-            )}
-            {isReserved && (
-              <span className="inline-flex h-5 min-w-7 items-center justify-center border border-violet-600 bg-violet-50 px-1 text-center text-[10px] leading-none text-violet-600">
-                reserved distro
-              </span>
-            )}
-            {!hasFlowTitle && (
+            {title.label && (
               <span className="inline-flex h-5 items-center border border-zinc-300 px-1.5 text-[10px] font-medium leading-none text-zinc-600">
-                {ACTIVITY_LABELS[event.type]}
+                {title.label}
               </span>
             )}
+            {project ? (
+              <button
+                type="button"
+                onClick={() => setSharing(true)}
+                aria-label={`Share ${titleText}`}
+                title="Share"
+                className="-m-1.5 inline-flex shrink-0 p-1.5 text-zinc-400 hover:text-teal-700 focus-visible:text-teal-700"
+              >
+                <LinkIcon className="size-3.5" />
+              </button>
+            ) : null}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             <EtherscanLink type="tx" value={event.txHash} chain={chain}>
@@ -561,32 +540,14 @@ export function ActivityItemRow({
             folded under another action adds them below that action's actor. */}
         {isPayEvent ? null : (
           <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-zinc-500">
-            {isSignal
-              ? "Support signaled by"
-              : isOutflow || isRecipient
-                ? "to"
-                : isInflow
-                  ? "from"
-                  : "by"}{" "}
+            {isSignal ? "By" : isOutflow || isRecipient ? "to" : isInflow ? "from" : "by"}{" "}
             <span className="min-w-0 truncate">
               <ProfileAvatar address={event.beneficiary} short chain={chain} />
             </span>
           </div>
         )}
         {attributionLine}
-        {note.text && (
-          <p className="text-sm text-zinc-700 break-all mt-3">
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="text-left hover:underline"
-              title="Share this activity"
-              aria-label={`Share activity: ${note.text}`}
-            >
-              “{note.text}”
-            </button>
-          </p>
-        )}
+        {note.text && <p className="text-sm text-zinc-700 break-all mt-3">“{note.text}”</p>}
         {noteMedia ? (
           // eslint-disable-next-line @next/next/no-img-element -- pinned by the payer, any size
           <img
@@ -603,6 +564,19 @@ export function ActivityItemRow({
           </ul>
         )}
       </div>
+      {sharing && project ? (
+        <ShareSheet
+          heading="Share activity"
+          content={{
+            kind: "card",
+            src: `/api/project-og/${project.chainId}/${project.projectId}?${activityQuery(event.chainId, event.txHash)}`,
+            title: titleText,
+          }}
+          path={activityPath(project.chainId, project.projectId, event.chainId, event.txHash)}
+          text={shareText()}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
     </div>
   );
 }
