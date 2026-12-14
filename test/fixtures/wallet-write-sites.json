@@ -579,10 +579,31 @@
           1
         ],
         [
+          "reviewed-multichain-hook",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "PostCommunityItemModal",
+          "useMultichainBatch",
+          1
+        ],
+        [
           "reviewed-action",
           "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
           "handleConfirm",
           "run",
+          1
+        ],
+        [
+          "reviewed-multichain-batch",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "handleConfirm",
+          "runBatch",
+          1
+        ],
+        [
+          "reviewed-multichain-batch",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "handleResumeSaved",
+          "runBatch",
           1
         ],
         [

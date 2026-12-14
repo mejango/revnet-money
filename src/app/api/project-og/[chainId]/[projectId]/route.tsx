@@ -301,7 +301,7 @@ async function render(
   // A figure the indexer did not give is left out; a known zero is stated.
   const metrics = [
     { label: "total", value: volume },
-    { label: "Owners", value: owners },
+    { label: owners === "1" ? "owner" : "owners", value: owners },
   ].filter((metric) => metric.value != null);
 
   return drawCard(chainId, projectId, name, tagline, art, metrics);

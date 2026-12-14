@@ -2,6 +2,7 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TxError } from "@/components/ui/TxError";
 import { TxProgress } from "@/components/ui/TxProgress";
+import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import {
   requireProposedOrDone,
   reviewClosed,
@@ -32,20 +34,33 @@ import {
   buildCommunityCriteriaRequest,
   buildPostItemRequest,
   buildPublisherGrantRequest,
+  combineCommunityRules,
+  estimatePostForwardGas,
   quotePost,
   readCommunityStatus,
   readPostedTierId,
+  snapshotPostDuplicatePrecondition,
   type PostQuote,
 } from "@/lib/community-items-calls";
 import { jbCenterIpfs } from "@/lib/jbcenter-ipfs";
+import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { isSafeConnection } from "@/lib/safe-connector";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { formatUnits, isAddressEqual, parseUnits, type Address, type PublicClient } from "viem";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  encodeFunctionData,
+  formatUnits,
+  isAddressEqual,
+  parseUnits,
+  type Address,
+  type PublicClient,
+} from "viem";
 import { useAccount, useConfig } from "wagmi";
-import { getPublicClient } from "wagmi/actions";
+import { getAccount, getPublicClient } from "wagmi/actions";
+import type { ProjectItem } from "../shared";
 import { encodeIpfsCid, formatShopAmount } from "./shopLib";
+import { useShopDestinations } from "./useShopDestinations";
 
 type Pricing = { currency: number; decimals: number; symbol: string };
 type ShopRef = { chainId: JBChainId; projectId: bigint; hook: Address; pricing: Pricing };
@@ -99,12 +114,26 @@ function postPaymentSummary(quote: PostQuote) {
   return `${exactEth(quote.value)} (${parts.join(", ")})`;
 }
 
+type CommunityPostTarget = {
+  chainId: JBChainId;
+  projectId: bigint;
+  hook: Address;
+  pricing: Pricing;
+  preventOverspending: boolean;
+  status: CommunityStatus;
+};
+
+type PostReviewEntry = {
+  target: CommunityPostTarget;
+  quote: PostQuote;
+};
+
 type PostReview = {
   account: Address;
   price: bigint;
   supply: number;
   share: number;
-  quote: PostQuote;
+  entries: PostReviewEntry[];
 };
 
 /** Anyone adds one item, keeps a share of its sales, and buys its first copy. */
@@ -112,25 +141,120 @@ export function PostCommunityItemModal({
   shop,
   status,
   preventOverspending,
+  projects = [],
   onClose,
 }: {
   shop: ShopRef;
   status: CommunityStatus;
   preventOverspending: boolean;
+  projects?: ProjectItem[];
   onClose: () => void;
 }) {
   const { chainId, projectId, hook, pricing } = shop;
-  const { client } = useChainClient(chainId);
+  const config = useConfig();
+  const clientForChain = (targetChainId: JBChainId) => {
+    const c = getPublicClient(config, { chainId: targetChainId }) as PublicClient | undefined;
+    if (!c) throw new ReviewRefusal(`${chainDisplayName(targetChainId)} is unavailable.`);
+    return c;
+  };
+  const currentTarget = useMemo<CommunityPostTarget>(
+    () => ({ chainId, projectId, hook, pricing, preventOverspending, status }),
+    [chainId, projectId, hook, pricing, preventOverspending, status],
+  );
+  const peers = useShopDestinations(projects, chainId, projectId);
+  const peerCandidates = useMemo(
+    () =>
+      peers.destinations.filter(
+        (destination) =>
+          (destination.chainId !== chainId || destination.projectId !== projectId) &&
+          destination.shop.suggestionsEnabled &&
+          destination.shop.pricing.currency === pricing.currency &&
+          destination.shop.pricing.decimals === pricing.decimals,
+      ),
+    [peers.destinations, chainId, projectId, pricing.currency, pricing.decimals],
+  );
+  const peerKey = peerCandidates
+    .map(
+      (destination) => `${destination.chainId}:${destination.projectId}:${destination.shop.hook}`,
+    )
+    .join(",");
+  const { data: peerTargets = [] } = useQuery({
+    queryKey: [COMMUNITY_STATUS_KEY, "post-targets", chainId, projectId.toString(), hook, peerKey],
+    enabled: peerCandidates.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const resolved = await Promise.all(
+        peerCandidates.map(async (destination): Promise<CommunityPostTarget | null> => {
+          try {
+            const peerStatus = await readCommunityStatus(clientForChain(destination.chainId), {
+              chainId: destination.chainId,
+              projectId: destination.projectId,
+              hook: destination.shop.hook,
+            });
+            if (!communityOpen(peerStatus)) return null;
+            return {
+              chainId: destination.chainId,
+              projectId: destination.projectId,
+              hook: destination.shop.hook,
+              pricing: destination.shop.pricing,
+              preventOverspending: !!destination.shop.configFlags?.preventOverspending,
+              status: peerStatus,
+            };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      return resolved.filter((entry): entry is CommunityPostTarget => entry !== null);
+    },
+  });
+  const targetKey = (target: Pick<CommunityPostTarget, "chainId" | "projectId">) =>
+    `${target.chainId}:${target.projectId}`;
+  const currentKey = targetKey(currentTarget);
+  const safeConnected = isSafeConnection(config);
+  const availableTargets = useMemo(
+    () => (safeConnected ? [currentTarget] : [currentTarget, ...peerTargets]),
+    [safeConnected, currentTarget, peerTargets],
+  );
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([currentKey]);
+  const chosenTargets = useMemo(
+    () => availableTargets.filter((target) => selectedKeys.includes(targetKey(target))),
+    [availableTargets, selectedKeys],
+  );
+  const selectedPeers = useMemo(
+    () => chosenTargets.filter((target) => targetKey(target) !== currentKey),
+    [chosenTargets, currentKey],
+  );
+  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const batchScope = `community-post:${chainId}:${projectId}`;
+  const savedBatch = getPendingBatch(batchScope);
+  const gate = useGroupWriteGate(
+    savedBatch
+      ? [{ chainId, projectId }, ...projects]
+      : selectedPeers.length > 0
+        ? chosenTargets.map((target) => ({ chainId: target.chainId, projectId: target.projectId }))
+        : [],
+  );
+  const rules = useMemo(
+    () =>
+      combineCommunityRules(
+        (chosenTargets.length ? chosenTargets : [currentTarget]).map((target) => target.status),
+      ),
+    [chosenTargets, currentTarget],
+  );
   const refresh = useRefreshShop();
   const { address } = useAccount();
   const { run } = useReviewedAction();
+  const [callProgress, setCallProgress] = useBatchCallProgress();
+  const [batchProgress, setBatchProgress] = useState<string | null>(null);
+  const [resumingSaved, setResumingSaved] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const minSupply = Math.max(1, status.minimumTotalSupply);
-  const maxSupply = status.maximumTotalSupply > 0 ? status.maximumTotalSupply : 0;
+  const minSupply = rules.minimumTotalSupply;
+  const maxSupply = rules.maximumTotalSupply;
   const [supply, setSupply] = useState(
     String(maxSupply > 0 ? Math.max(minSupply, Math.min(10, maxSupply)) : Math.max(10, minSupply)),
   );
@@ -144,10 +268,11 @@ export function PostCommunityItemModal({
   const [failure, setFailure] = useState<string | null>(null);
   // One upload per review: a retry sends what was already pinned.
   const pinned = useRef<`0x${string}` | null>(null);
+  const multiChain = (review?.entries.length ?? chosenTargets.length) > 1;
   const busy =
     phase === "checking" || phase === "uploading" || phase === "sending" || phase === "confirming";
   const settled = phase === "done" || phase === "safe-proposed";
-  const maxShare = status.maximumSplitPercent / 1e7;
+  const maxShare = rules.maximumSplitPercent / 1e7;
 
   useEffect(
     () => () => {
@@ -156,13 +281,97 @@ export function PostCommunityItemModal({
     [preview],
   );
 
-  const quote = (value: bigint) =>
-    quotePost(client(), { chainId, projectId, hook, price: value, pricing, preventOverspending });
+  const toggleTarget = (key: string) => {
+    if (busy || review || savedBatch) return;
+    setSelectedKeys((current) => {
+      if (current.includes(key)) {
+        return current.length === 1 ? current : current.filter((item) => item !== key);
+      }
+      return [...current, key];
+    });
+    setMessage(null);
+  };
+
+  const allOpenSelected =
+    availableTargets.length > 1 &&
+    availableTargets.every((target) => selectedKeys.includes(targetKey(target)));
+  const toggleAllTargets = () => {
+    if (busy || review || savedBatch) return;
+    setSelectedKeys(allOpenSelected ? [currentKey] : availableTargets.map(targetKey));
+    setMessage(null);
+  };
+
+  const quoteTarget = (target: CommunityPostTarget, value: bigint) =>
+    quotePost(clientForChain(target.chainId), {
+      chainId: target.chainId,
+      projectId: target.projectId,
+      hook: target.hook,
+      price: value,
+      pricing: target.pricing,
+      preventOverspending: target.preventOverspending,
+    });
+
+  const validateTargetLive = async (
+    target: CommunityPostTarget,
+    entryQuote: PostQuote,
+    parsedPrice: bigint,
+    count: number,
+    shareValue: number,
+    encodedUri: `0x${string}` | null,
+  ) => {
+    const liveClient = clientForChain(target.chainId);
+    const live = await readCommunityStatus(liveClient, {
+      chainId: target.chainId,
+      projectId: target.projectId,
+      hook: target.hook,
+    });
+    if (!communityOpen(live)) {
+      throw new ReviewRefusal(
+        `The shop on ${chainDisplayName(target.chainId)} no longer takes community items.`,
+      );
+    }
+    const liveMinSupply = Math.max(1, live.minimumTotalSupply);
+    if (
+      parsedPrice < live.minimumPrice ||
+      count < liveMinSupply ||
+      (live.maximumTotalSupply > 0 && count > live.maximumTotalSupply) ||
+      Math.round(shareValue * 1e7) > live.maximumSplitPercent
+    ) {
+      throw new ReviewRefusal(
+        `The shop on ${chainDisplayName(target.chainId)} changed its rules for community items. Review again.`,
+      );
+    }
+    if (encodedUri && (await readPostedTierId(liveClient, target.hook, encodedUri))) {
+      throw new ReviewRefusal(
+        `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or picture.`,
+      );
+    }
+    const liveQuote = await quoteTarget(target, parsedPrice);
+    if (
+      target.preventOverspending
+        ? liveQuote.value !== entryQuote.value
+        : liveQuote.price + liveQuote.fee > entryQuote.value
+    ) {
+      throw new ReviewRefusal(
+        `The ETH price moved on ${chainDisplayName(target.chainId)}. Review again.`,
+      );
+    }
+  };
 
   const handleReview = async () => {
     if (!address || busy) return;
     setMessage(null);
     setFailure(null);
+    if (chosenTargets.length !== selectedKeys.length || !chosenTargets.length) {
+      setMessage("A selected chain is no longer open. Choose your chains again.");
+      return;
+    }
+    if (rules.supplyConflict) {
+      setMessage(
+        "The selected chains have incompatible supply rules. Choose a smaller set of chains.",
+      );
+      return;
+    }
     if (!file) {
       setMessage("Choose a picture.");
       return;
@@ -182,9 +391,9 @@ export function PostCommunityItemModal({
       setMessage("Enter a price.");
       return;
     }
-    if (parsed < status.minimumPrice) {
+    if (parsed < rules.minimumPrice) {
       setMessage(
-        `The price must be at least ${formatShopAmount(status.minimumPrice, pricing.decimals)} ${pricing.symbol}.`,
+        `The price must be at least ${formatShopAmount(rules.minimumPrice, pricing.decimals)} ${pricing.symbol}.`,
       );
       return;
     }
@@ -201,21 +410,53 @@ export function PostCommunityItemModal({
       setMessage(`Supply can be at most ${maxSupply}.`);
       return;
     }
-    const shareValue = share.trim() === "" ? 0 : Number(share);
+    const shareValue = maxShare === 0 || share.trim() === "" ? 0 : Number(share);
     if (!(shareValue >= 0 && shareValue <= maxShare)) {
-      setMessage(`Your share can be up to ${pct(status.maximumSplitPercent)}.`);
+      setMessage(`Your share can be up to ${pct(rules.maximumSplitPercent)}.`);
       return;
     }
     setPhase("checking");
     try {
-      const live = await readCommunityStatus(client(), { chainId, projectId, hook });
-      if (!communityOpen(live)) throw new Error("This shop no longer takes community items.");
+      if (selectedPeers.length > 0) {
+        gate.assertVerified(
+          chosenTargets.map((target) => ({ chainId: target.chainId, projectId: target.projectId })),
+        );
+      }
+      const entries = await Promise.all(
+        chosenTargets.map(async (target) => {
+          const live = await readCommunityStatus(clientForChain(target.chainId), {
+            chainId: target.chainId,
+            projectId: target.projectId,
+            hook: target.hook,
+          });
+          if (!communityOpen(live)) {
+            throw new Error(
+              `The shop on ${chainDisplayName(target.chainId)} no longer takes community items.`,
+            );
+          }
+          const liveMinSupply = Math.max(1, live.minimumTotalSupply);
+          if (
+            parsed < live.minimumPrice ||
+            count < liveMinSupply ||
+            (live.maximumTotalSupply > 0 && count > live.maximumTotalSupply) ||
+            Math.round(shareValue * 1e7) > live.maximumSplitPercent
+          ) {
+            throw new Error(
+              `The shop on ${chainDisplayName(target.chainId)} changed its rules for community items.`,
+            );
+          }
+          return {
+            target: { ...target, status: live },
+            quote: await quoteTarget(target, parsed),
+          };
+        }),
+      );
       setReview({
         account: address,
         price: parsed,
         supply: count,
         share: shareValue,
-        quote: await quote(parsed),
+        entries,
       });
       pinned.current = null;
       setPhase("form");
@@ -234,7 +475,8 @@ export function PostCommunityItemModal({
     }
     setMessage(null);
     setFailure(null);
-    let request;
+    setCallProgress([]);
+    setBatchProgress(null);
     setPhase("uploading");
     try {
       if (!pinned.current) {
@@ -252,88 +494,188 @@ export function PostCommunityItemModal({
         });
         pinned.current = encodeIpfsCid(metadata.cid);
       }
-      if (await readPostedTierId(client(), hook, pinned.current)) {
-        throw new Error("This exact item is already in the shop. Change its name or picture.");
-      }
-      request = buildPostItemRequest({
-        chainId,
-        hook,
-        poster: review.account,
-        encodedIpfsUri: pinned.current,
-        price: review.price,
-        supply: review.supply,
-        splitPct: review.share,
-        value: review.quote.value,
-      });
+      await Promise.all(
+        review.entries.map(async ({ target }) => {
+          if (
+            await readPostedTierId(clientForChain(target.chainId), target.hook, pinned.current!)
+          ) {
+            throw new Error(
+              review.entries.length > 1
+                ? `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or picture.`
+                : "This exact item is already in the shop. Change its name or picture.",
+            );
+          }
+        }),
+      );
     } catch (error) {
       setPhase("form");
       setFailure(shortError(error, "Could not upload the picture."));
       return;
     }
+
+    if (review.entries.length === 1) {
+      const [{ target, quote: singleQuote }] = review.entries;
+      const request = buildPostItemRequest({
+        chainId: target.chainId,
+        hook: target.hook,
+        poster: review.account,
+        encodedIpfsUri: pinned.current!,
+        price: review.price,
+        supply: review.supply,
+        splitPct: review.share,
+        value: singleQuote.value,
+      });
+      setPhase("sending");
+      try {
+        const result = requireProposedOrDone(
+          await run({
+            account: review.account,
+            calls: [
+              reviewedCall(request, {
+                label: `Add ${name.trim()} and buy the first copy`,
+                contractName: "CTPublisher",
+                intent: `community-post:${target.chainId}:${target.hook.toLowerCase()}:${pinned.current!.toLowerCase()}`,
+              }),
+            ],
+            title: `Review your item on ${chainDisplayName(target.chainId)}`,
+            confirmLabel: "Confirm & add",
+            context: [
+              { label: "Item", value: name.trim(), strong: true },
+              {
+                label: "Price",
+                value: `${formatShopAmount(review.price, pricing.decimals)} ${pricing.symbol}`,
+              },
+              { label: "Supply", value: String(review.supply) },
+              { label: "Your share of sales", value: `${review.share}%` },
+              { label: "You pay", value: postPaymentSummary(singleQuote), strong: true },
+            ],
+            description:
+              "Your item is added to this shop and its first copy is yours. The operator can remove items.",
+            reverify: () =>
+              validateTargetLive(
+                target,
+                singleQuote,
+                review.price,
+                review.supply,
+                review.share,
+                pinned.current,
+              ),
+            onSubmitted: (_call, _step, hash) => {
+              setTxHash(hash);
+              setPhase("confirming");
+            },
+          }),
+        );
+        if (result.status === "proposed") {
+          setTxHash(result.safeTxHash);
+          setPhase("safe-proposed");
+          return;
+        }
+        setPhase("done");
+        await refresh();
+      } catch (error) {
+        setPhase("form");
+        if (reviewClosed(error)) {
+          setReview(null);
+          return;
+        }
+        setFailure(shortError(error, "Could not add this item."));
+      }
+      return;
+    }
+
+    // Multi-chain posting via the regular Relayr / multichain batch pipeline.
     setPhase("sending");
     try {
-      const result = requireProposedOrDone(
-        await run({
-          account: review.account,
-          calls: [
-            reviewedCall(request, {
-              label: `Add ${name.trim()} and buy the first copy`,
-              contractName: "CTPublisher",
-              intent: `community-post:${chainId}:${hook.toLowerCase()}:${pinned.current.toLowerCase()}`,
+      const liveAccount = getAccount(config).address;
+      if (!liveAccount || !isAddressEqual(liveAccount, review.account)) {
+        setReview(null);
+        throw new Error("Your connected account changed. Review again.");
+      }
+      gate.assertVerified(
+        review.entries.map(({ target }) => ({
+          chainId: target.chainId,
+          projectId: target.projectId,
+        })),
+      );
+      const totalValue = review.entries.reduce((sum, entry) => sum + entry.quote.value, 0n);
+      const batchCalls = await Promise.all(
+        review.entries.map(async ({ target, quote: entryQuote }) => {
+          const request = buildPostItemRequest({
+            chainId: target.chainId,
+            hook: target.hook,
+            poster: review.account,
+            encodedIpfsUri: pinned.current!,
+            price: review.price,
+            supply: review.supply,
+            splitPct: review.share,
+            value: entryQuote.value,
+          });
+          const data = encodeFunctionData({
+            abi: request.abi,
+            functionName: request.functionName,
+            args: request.args,
+          });
+          const targetClient = clientForChain(target.chainId);
+          const [gas, duplicateGuard] = await Promise.all([
+            estimatePostForwardGas(targetClient, {
+              chainId: target.chainId,
+              poster: review.account,
+              data,
+              value: request.value,
             }),
-          ],
-          title: `Review your item on ${chainDisplayName(chainId)}`,
-          confirmLabel: "Confirm & add",
-          context: [
-            { label: "Item", value: name.trim(), strong: true },
-            {
-              label: "Price",
-              value: `${formatShopAmount(review.price, pricing.decimals)} ${pricing.symbol}`,
-            },
-            { label: "Supply", value: String(review.supply) },
-            { label: "Your share of sales", value: `${review.share}%` },
-            { label: "You pay", value: postPaymentSummary(review.quote), strong: true },
-          ],
-          description:
-            "Your item is added to this shop and its first copy is yours. The operator can remove items.",
-          reverify: async () => {
-            const live = await readCommunityStatus(client(), { chainId, projectId, hook });
-            if (!communityOpen(live)) {
-              throw new ReviewRefusal("This shop no longer takes community items.");
-            }
-            const liveMinSupply = Math.max(1, live.minimumTotalSupply);
-            if (
-              review.price < live.minimumPrice ||
-              review.supply < liveMinSupply ||
-              (live.maximumTotalSupply > 0 && review.supply > live.maximumTotalSupply) ||
-              Math.round(review.share * 1e7) > live.maximumSplitPercent
-            ) {
-              throw new ReviewRefusal(
-                "The shop changed its rules for community items. Review again.",
-              );
-            }
-            if (pinned.current && (await readPostedTierId(client(), hook, pinned.current))) {
-              throw new ReviewRefusal(
-                "This exact item is already in the shop. Change its name or picture.",
-              );
-            }
-            const liveQuote = await quote(review.price);
-            if (
-              preventOverspending
-                ? liveQuote.value !== review.quote.value
-                : liveQuote.price + liveQuote.fee > review.quote.value
-            ) {
-              throw new ReviewRefusal("The ETH price moved. Review again.");
-            }
-          },
-          onSubmitted: (_call, _step, hash) => {
-            setTxHash(hash);
-            setPhase("confirming");
-          },
+            snapshotPostDuplicatePrecondition(targetClient, target.hook, pinned.current!),
+          ]);
+          return {
+            chainId: target.chainId,
+            address: request.address,
+            abi: request.abi,
+            functionName: request.functionName,
+            args: request.args,
+            value: request.value,
+            gas,
+            contractName: "CTPublisher",
+            recoveryScope: `community-post:${target.chainId}:${target.hook.toLowerCase()}:${pinned.current!.toLowerCase()}`,
+            preconditions: [duplicateGuard],
+            validate: () =>
+              validateTargetLive(
+                target,
+                entryQuote,
+                review.price,
+                review.supply,
+                review.share,
+                pinned.current,
+              ),
+          };
         }),
       );
-      if (result.status === "proposed") {
-        setTxHash(result.safeTxHash);
+      const recheckAccount = getAccount(config).address;
+      if (!recheckAccount || !isAddressEqual(recheckAccount, review.account)) {
+        setReview(null);
+        throw new Error("Your connected account changed. Review again.");
+      }
+      const result = await runBatch({
+        label: `Add ${name.trim()} on ${review.entries.length} chains`,
+        scope: batchScope,
+        onCallProgress: setCallProgress,
+        onProgress: setBatchProgress,
+        context: [
+          { label: "Item", value: name.trim(), strong: true },
+          {
+            label: "Price",
+            value: `${formatShopAmount(review.price, pricing.decimals)} ${pricing.symbol}`,
+          },
+          { label: "Supply", value: String(review.supply) },
+          { label: "Your share of sales", value: `${review.share}%` },
+          ...review.entries.map(({ target, quote: entryQuote }) => ({
+            label: `${chainDisplayName(target.chainId)} first copy`,
+            value: postPaymentSummary(entryQuote),
+          })),
+          { label: "Total (before relay fee)", value: exactEth(totalValue), strong: true },
+        ],
+        calls: batchCalls,
+      });
+      if (result.status === "pending") {
         setPhase("safe-proposed");
         return;
       }
@@ -349,6 +691,42 @@ export function PostCommunityItemModal({
     }
   };
 
+  const handleResumeSaved = async () => {
+    if (!address || busy || !savedBatch) return;
+    setMessage(null);
+    setFailure(null);
+    setCallProgress([]);
+    setBatchProgress(null);
+    setResumingSaved(true);
+    setPhase("sending");
+    try {
+      const result = await runBatch({
+        label: savedBatch.label,
+        scope: batchScope,
+        onCallProgress: setCallProgress,
+        onProgress: setBatchProgress,
+        calls: [],
+      });
+      if (result.status === "pending") {
+        setPhase("safe-proposed");
+        return;
+      }
+      setPhase("done");
+      await refresh();
+    } catch (error) {
+      setPhase("form");
+      if (reviewClosed(error)) {
+        setResumingSaved(false);
+        return;
+      }
+      setFailure(shortError(error, "Could not resume the saved submission."));
+    }
+  };
+
+  const totalEthValue = review
+    ? review.entries.reduce((sum, entry) => sum + entry.quote.value, 0n)
+    : 0n;
+
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
       <DialogContent className="max-w-lg">
@@ -360,6 +738,74 @@ export function PostCommunityItemModal({
         </DialogHeader>
 
         <div className="space-y-4">
+          {savedBatch ? (
+            <div className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-medium">
+                A previous multi-chain item submission is still pending.
+              </p>
+              <p className="mt-1">
+                Resume it to reconcile already-submitted chains and finish any remaining ones before
+                adding another item.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-2"
+                disabled={busy}
+                onClick={() => void handleResumeSaved()}
+              >
+                Resume saved submission ({savedBatch.completed}/{savedBatch.total})
+              </Button>
+            </div>
+          ) : null}
+
+          {availableTargets.length > 1 ? (
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <Label>Chains</Label>
+                <button
+                  type="button"
+                  disabled={busy || !!review || !!savedBatch}
+                  onClick={toggleAllTargets}
+                  className="text-xs font-medium text-teal-700 underline decoration-teal-400 underline-offset-4 hover:text-teal-900 disabled:opacity-50"
+                >
+                  {allOpenSelected ? `Only ${chainDisplayName(chainId)}` : "All open chains"}
+                </button>
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {availableTargets.map((target) => {
+                  const key = targetKey(target);
+                  const active = selectedKeys.includes(key);
+                  const sameChainCount = availableTargets.filter(
+                    (item) => item.chainId === target.chainId,
+                  ).length;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={busy || !!review || !!savedBatch}
+                      onClick={() => toggleTarget(key)}
+                      className={`border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+                        active
+                          ? "border-teal-600 bg-teal-50 text-teal-900"
+                          : "border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400"
+                      }`}
+                    >
+                      {chainDisplayName(target.chainId)}
+                      {sameChainCount > 1 ? ` #${target.projectId}` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-600">
+                You must buy the first copy on each chain you choose.
+                {chosenTargets.length > 1
+                  ? " Multi-chain items relay through Relayr from one payment."
+                  : ""}
+              </p>
+            </div>
+          ) : null}
+
           <div>
             <Label htmlFor="community-item-picture">Picture</Label>
             <input
@@ -420,8 +866,8 @@ export function PostCommunityItemModal({
                 inputMode="decimal"
                 value={price}
                 placeholder={
-                  status.minimumPrice > 1n
-                    ? formatShopAmount(status.minimumPrice, pricing.decimals)
+                  rules.minimumPrice > 1n
+                    ? formatShopAmount(rules.minimumPrice, pricing.decimals)
                     : "0.01"
                 }
                 disabled={busy}
@@ -466,8 +912,10 @@ export function PostCommunityItemModal({
           </div>
 
           <p className="text-xs text-zinc-500">
-            Up to {pct(status.maximumSplitPercent)} of each sale can come back to you.
-            {projectId === 2n ? "" : " Croptop adds a 5% fee."}
+            Up to {pct(rules.maximumSplitPercent)} of each sale can come back to you.
+            {chosenTargets.every((target) => target.projectId === 2n)
+              ? ""
+              : " Croptop adds a 5% fee."}
           </p>
 
           {message && !review ? <TxError error={message} /> : null}
@@ -480,13 +928,90 @@ export function PostCommunityItemModal({
           <ButtonWithWallet
             targetChainId={chainId}
             onClick={() => void handleReview()}
-            disabled={busy}
+            disabled={busy || !!savedBatch}
           >
             Review
           </ButtonWithWallet>
         </DialogFooter>
 
-        {review ? (
+        {resumingSaved && savedBatch ? (
+          <BatchTxProgress
+            open
+            saved={savedBatch}
+            progress={callProgress}
+            title={
+              phase === "done"
+                ? "Item added"
+                : phase === "safe-proposed"
+                  ? "Item submitted"
+                  : "Resume saved submission"
+            }
+            steps={[]}
+            busy={busy}
+            complete={settled}
+            status={batchProgress ?? undefined}
+            error={failure}
+            onClose={() => {
+              if (busy) return;
+              if (settled) {
+                onClose();
+                return;
+              }
+              setResumingSaved(false);
+              setFailure(null);
+              setPhase("form");
+            }}
+          />
+        ) : review && multiChain ? (
+          <BatchTxProgress
+            open
+            progress={callProgress}
+            title={
+              phase === "done"
+                ? "Item added"
+                : phase === "safe-proposed"
+                  ? "Item submitted"
+                  : "Add your item"
+            }
+            rows={[
+              { label: "Item", value: name.trim(), strong: true },
+              {
+                label: "Chains",
+                value: review.entries
+                  .map(({ target }) => chainDisplayName(target.chainId))
+                  .join(", "),
+              },
+              ...review.entries.map(({ target, quote: entryQuote }) => ({
+                label: `${chainDisplayName(target.chainId)} first copy`,
+                value: postPaymentSummary(entryQuote),
+              })),
+              {
+                label: "Total (before relay fee)",
+                value: exactEth(totalEthValue),
+                strong: true,
+              },
+            ]}
+            steps={review.entries.map(({ target }) => ({
+              key: `${target.chainId}:${target.projectId}`,
+              title: `Add on ${chainDisplayName(target.chainId)} and buy the first copy`,
+            }))}
+            start={() => void handleConfirm()}
+            busy={busy}
+            complete={settled}
+            status={batchProgress ?? (phase === "uploading" ? "Uploading the picture…" : undefined)}
+            error={failure}
+            onClose={() => {
+              if (busy) return;
+              if (settled) {
+                onClose();
+                return;
+              }
+              setReview(null);
+              setFailure(null);
+              setPhase("form");
+            }}
+          />
+        ) : review ? (
           <TxProgress
             open
             title={
@@ -498,7 +1023,11 @@ export function PostCommunityItemModal({
             }
             rows={[
               { label: "Item", value: name.trim(), strong: true },
-              { label: "You pay", value: exactEth(review.quote.value), strong: true },
+              {
+                label: "You pay",
+                value: exactEth(review.entries[0].quote.value),
+                strong: true,
+              },
               ...(txHash ? [{ label: "Transaction", value: txHash, mono: true }] : []),
             ]}
             steps={[{ title: "Add the item and buy its first copy" }]}

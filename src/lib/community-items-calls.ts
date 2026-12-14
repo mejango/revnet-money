@@ -19,7 +19,16 @@ import {
   hasPermissions,
   JBPermissionIdsV6,
 } from "@bananapus/nana-sdk-core/v6";
-import { isAddressEqual, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
+import {
+  concatHex,
+  encodeFunctionData,
+  isAddressEqual,
+  maxUint256,
+  zeroAddress,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from "viem";
 
 /* The reads and calls behind community items; loaded with the Shop tab's community dialogs. */
 
@@ -279,6 +288,103 @@ export function buildPostItemRequest({
     args: [hook, posts, NATIVE_TOKEN, value, poster, poster, "0x"] as const,
     value,
   };
+}
+
+export type CombinedCommunityRules = {
+  minimumPrice: bigint;
+  minimumTotalSupply: number;
+  /** 0 means unlimited across all selected chains. */
+  maximumTotalSupply: number;
+  maximumSplitPercent: number;
+  /** True when one chain's minimum supply exceeds another chain's maximum supply. */
+  supplyConflict: boolean;
+};
+
+/** Strictest posting rules satisfied simultaneously on every chosen chain. */
+export function combineCommunityRules(
+  statuses: readonly Pick<
+    CommunityStatus,
+    "minimumPrice" | "minimumTotalSupply" | "maximumTotalSupply" | "maximumSplitPercent"
+  >[],
+): CombinedCommunityRules {
+  let minimumPrice = 0n;
+  let minimumTotalSupply = 1;
+  let maximumTotalSupply = 0;
+  let maximumSplitPercent = SPLITS_TOTAL_PERCENT;
+  for (const status of statuses) {
+    if (status.minimumPrice > minimumPrice) minimumPrice = status.minimumPrice;
+    const minSupply = Math.max(1, status.minimumTotalSupply);
+    if (minSupply > minimumTotalSupply) minimumTotalSupply = minSupply;
+    if (status.maximumTotalSupply > 0) {
+      maximumTotalSupply =
+        maximumTotalSupply === 0
+          ? status.maximumTotalSupply
+          : Math.min(maximumTotalSupply, status.maximumTotalSupply);
+    }
+    if (status.maximumSplitPercent < maximumSplitPercent) {
+      maximumSplitPercent = status.maximumSplitPercent;
+    }
+  }
+  if (!statuses.length) maximumSplitPercent = 0;
+  return {
+    minimumPrice,
+    minimumTotalSupply,
+    maximumTotalSupply,
+    maximumSplitPercent,
+    supplyConflict: maximumTotalSupply > 0 && minimumTotalSupply > maximumTotalSupply,
+  };
+}
+
+const POST_FORWARD_GAS_FLOOR = 750_000n;
+const POST_FORWARD_GAS_CAP = 3_000_000n;
+
+/** Measure forwarded gas for CTPublisher.mintFrom with a funded forwarder override so unfunded destination chains quote cleanly. */
+export async function estimatePostForwardGas(
+  client: PublicClient,
+  {
+    chainId,
+    poster,
+    data,
+    value,
+  }: { chainId: JBChainId; poster: Address; data: Hex; value: bigint },
+): Promise<bigint> {
+  const forwarder = getJBContractAddress(JBCoreContracts.ERC2771Forwarder, 6, chainId) as
+    Address | undefined;
+  if (!forwarder) return POST_FORWARD_GAS_FLOOR;
+  let estimated: bigint;
+  try {
+    estimated = await client.estimateGas({
+      account: forwarder,
+      to: CT_PUBLISHER,
+      data: concatHex([data, poster]),
+      value,
+      stateOverride: [{ address: forwarder, balance: maxUint256 }],
+    });
+  } catch {
+    return POST_FORWARD_GAS_FLOOR;
+  }
+  const buffered = (estimated * 130n) / 100n + 100_000n;
+  if (buffered > POST_FORWARD_GAS_CAP) {
+    throw new Error(
+      `This post exceeds the Relayr gas limit on chain ${chainId}. Submit it directly on that chain instead.`,
+    );
+  }
+  return buffered > POST_FORWARD_GAS_FLOOR ? buffered : POST_FORWARD_GAS_FLOOR;
+}
+
+/** Snapshot the publisher's tier mapping for this URI so a concurrent duplicate post blocks signing/recovery. */
+export async function snapshotPostDuplicatePrecondition(
+  client: PublicClient,
+  hook: Address,
+  encodedIpfsUri: Hex,
+): Promise<{ address: Address; data: Hex; expected: Hex }> {
+  const data = encodeFunctionData({
+    abi: ctPublisherAbi,
+    functionName: "tierIdForEncodedIpfsUriOf",
+    args: [hook, encodedIpfsUri],
+  });
+  const result = await client.call({ to: CT_PUBLISHER, data });
+  return { address: CT_PUBLISHER, data, expected: result.data ?? "0x" };
 }
 
 /** Open the community category to everyone, or close it again; either keeps the owner's settings readable. */

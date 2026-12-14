@@ -279,6 +279,7 @@ export function InventorySection({
         projectId={projectId}
         isRevnet
         canPost={shop.suggestionsEnabled}
+        projects={projects}
         shop={{
           hook: shop.hook,
           pricing: shop.pricing,

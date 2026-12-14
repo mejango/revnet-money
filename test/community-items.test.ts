@@ -16,6 +16,7 @@ import {
   buildCommunityCriteriaRequest,
   buildPostItemRequest,
   buildPublisherGrantRequest,
+  combineCommunityRules,
   quotePost,
   readCommunityStatus,
   readPostedTierId,
@@ -408,5 +409,44 @@ describe("community items", () => {
       "tokens to ",
       { address: poster },
     ]);
+
+    expect(
+      combineCommunityRules([
+        {
+          minimumPrice: 5n * 10n ** 15n,
+          minimumTotalSupply: 2,
+          maximumTotalSupply: 100,
+          maximumSplitPercent: 500_000_000,
+        },
+        {
+          minimumPrice: 10n ** 16n,
+          minimumTotalSupply: 5,
+          maximumTotalSupply: 50,
+          maximumSplitPercent: 250_000_000,
+        },
+      ]),
+    ).toEqual({
+      minimumPrice: 10n ** 16n,
+      minimumTotalSupply: 5,
+      maximumTotalSupply: 50,
+      maximumSplitPercent: 250_000_000,
+      supplyConflict: false,
+    });
+    expect(
+      combineCommunityRules([
+        {
+          minimumPrice: 0n,
+          minimumTotalSupply: 20,
+          maximumTotalSupply: 100,
+          maximumSplitPercent: 500_000_000,
+        },
+        {
+          minimumPrice: 0n,
+          minimumTotalSupply: 1,
+          maximumTotalSupply: 10,
+          maximumSplitPercent: 500_000_000,
+        },
+      ]).supplyConflict,
+    ).toBe(true);
   });
 });

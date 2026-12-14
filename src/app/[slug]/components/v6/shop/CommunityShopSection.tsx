@@ -8,6 +8,8 @@ import { useState, type ReactNode } from "react";
 import type { Address, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 
+import type { ProjectItem } from "../shared";
+
 const PostCommunityItemModal = dynamic(
   () => import("./CommunityItemModals").then((module) => module.PostCommunityItemModal),
   { ssr: false },
@@ -26,6 +28,7 @@ export function CommunityShopSection<T extends { id: number }>({
   projectId,
   isRevnet,
   canPost,
+  projects,
   shop,
   tiers,
   viewer,
@@ -36,6 +39,8 @@ export function CommunityShopSection<T extends { id: number }>({
   isRevnet: boolean;
   /** True only when payments on this chain currently mint from this collection. */
   canPost: boolean;
+  /** Linked project deployments for multichain posting. */
+  projects?: ProjectItem[];
   shop: {
     hook: Address;
     pricing: { currency: number; decimals: number; symbol: string };
@@ -97,6 +102,7 @@ export function CommunityShopSection<T extends { id: number }>({
           shop={ref}
           status={status}
           preventOverspending={shop.preventOverspending}
+          projects={projects}
           onClose={() => setDialog(null)}
         />
       ) : null}
