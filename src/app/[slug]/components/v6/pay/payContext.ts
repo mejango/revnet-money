@@ -1,4 +1,5 @@
 import { chainDisplayName } from "@/app/constants";
+import { COMMUNITY_CATEGORY } from "@/lib/community-items";
 import { ipfsUriToAppUrl } from "@/lib/ipfs";
 import { memoMedia } from "@/lib/memo-media";
 import { formatPayAmount, formatPayMinimum, payReturnLabel, type V6PayMode } from "@/lib/v6/pay";
@@ -18,7 +19,14 @@ export function payContext(
     minimumBasis: PreparedUserPay["minimumBasis"] | null;
     quoteFailed: boolean;
     additionalPayment?: bigint;
-    cartRows: { quantity: number; name: string; imageUri?: string }[];
+    shopCreditApplied?: bigint;
+    cartRows: {
+      quantity: number;
+      name: string;
+      imageUri?: string;
+      category?: number;
+      splitPercent?: number;
+    }[];
     memo: string;
     account: string;
     projectNotice: string;
@@ -40,6 +48,35 @@ export function payContext(
     prepared.additionalPayment === undefined
       ? formatPayAmount(prepared.amount, prepared.token.decimals)
       : formatUnits(prepared.amount, prepared.token.decimals);
+  const splitRows =
+    prepared.mode === "pay" && prepared.amount > 0n
+      ? prepared.cartRows.filter((row) => (row.splitPercent ?? 0) > 0)
+      : [];
+  const splitNotice =
+    splitRows.length > 0
+      ? [
+          {
+            label: splitRows.every((row) => row.category === COMMUNITY_CATEGORY)
+              ? "Poster share"
+              : "Item split",
+            value: splitRows
+              .map((row) => {
+                const pct = +(Number(row.splitPercent ?? 0) / 1e7).toFixed(2);
+                const dest =
+                  row.category === COMMUNITY_CATEGORY
+                    ? "the item's split recipient"
+                    : "item recipients";
+                const prefix = splitRows.length > 1 ? `${row.name}: ` : "";
+                const shareCopy =
+                  (prepared.shopCreditApplied ?? 0n) > 0n
+                    ? `${pct}% of the item price (capped at the fresh payment)`
+                    : `${pct}% of the sale`;
+                return `${prefix}${shareCopy} goes to ${dest}`;
+              })
+              .join("; "),
+          },
+        ]
+      : [];
   return [
     {
       label: "Send",
@@ -87,6 +124,7 @@ export function payContext(
           },
         ]
       : []),
+    ...splitNotice,
     ...(prepared.mode === "pay" ? [{ label: "Beneficiary", value: prepared.account }] : []),
     // The note reads as written, with its picture, never as the link the memo carries.
     ...(prepared.memo ? [noteRow(prepared.memo)] : []),

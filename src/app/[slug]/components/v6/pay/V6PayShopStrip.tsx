@@ -1,5 +1,6 @@
 "use client";
 
+import { splitCommunityTiers } from "@/lib/community-items";
 import { useJBChainId } from "@/lib/nana/project";
 import { shopItemPath } from "@/lib/shop-item-link";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
@@ -68,6 +69,95 @@ export function V6PayShopStrip({
   };
 
   if (shop.tiers.length === 0) return null;
+  const shopRows = splitCommunityTiers(shop.tiers);
+
+  const renderCard = (tier: V6PayShopTier, rank?: number) => {
+    const qty = quantityOf(tier.id);
+    const soldOut = !tier.unlimited && tier.remaining === 0;
+    const cap = tier.unlimited ? 99 : tier.remaining;
+    const price = effectiveTierPrice(tier.price, tier.discountPercent);
+    const media = mediaById?.[tier.id];
+    const name = media?.name ?? `Item #${tier.id}`;
+    const itemHref = shopItemPath(chainId, projectId, tier.id, shop.hook);
+    return (
+      <div
+        key={tier.id}
+        data-nft-checkout-tier={tier.id}
+        className={`relative w-32 shrink-0 overflow-hidden border bg-white text-center transition sm:w-36 ${
+          qty > 0 ? "border-teal-500" : "border-zinc-200 hover:border-teal-300"
+        } ${soldOut ? "opacity-40" : ""}`}
+      >
+        {rank != null ? (
+          <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-zinc-900 shadow-sm">
+            #{rank}
+          </span>
+        ) : null}
+        {qty > 0 ? (
+          <span className="absolute right-1.5 top-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-500 px-1 text-[10px] font-medium text-melon-950">
+            {qty}
+          </span>
+        ) : null}
+        <div className="relative aspect-square w-full overflow-hidden">
+          <TierMediaPreview media={media} tierId={tier.id} alt={name} />
+          <button
+            type="button"
+            onClick={() => {
+              if (soldOut || qty > 0) return;
+              setTierQuantity(tier, 1);
+            }}
+            disabled={busy || soldOut}
+            className="absolute inset-0 w-full disabled:cursor-not-allowed"
+            title={soldOut ? `${name} is sold out` : `Add ${name} to cart`}
+          />
+        </div>
+        <Link
+          href={itemHref}
+          prefetch={false}
+          onNavigate={(event) => {
+            event.preventDefault();
+            navigate(() => router.push(itemHref, { scroll: false }), itemHref);
+          }}
+          className="block truncate px-2 py-1 text-xs font-medium underline-offset-2 hover:underline"
+        >
+          {name}
+        </Link>
+        {soldOut ? (
+          <p className="px-2 pb-2 text-[10px] text-zinc-500">Sold out</p>
+        ) : qty === 0 ? (
+          <button
+            type="button"
+            onClick={() => setTierQuantity(tier, 1)}
+            disabled={busy}
+            className="w-full px-2 pb-2 text-[11px] text-zinc-600 hover:text-zinc-900"
+          >
+            {formatPayAmount(price, shop.pricingDecimals)} {pricingSymbol}
+          </button>
+        ) : (
+          <div className="flex items-center justify-center gap-1.5 px-2 pb-2">
+            <button
+              type="button"
+              onClick={() => setTierQuantity(tier, qty - 1)}
+              disabled={busy}
+              aria-label={`Remove one ${name}`}
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300 text-xs text-zinc-700 disabled:opacity-40"
+            >
+              −
+            </button>
+            <span className="min-w-4 text-center text-xs tabular-nums">{qty}</span>
+            <button
+              type="button"
+              onClick={() => setTierQuantity(tier, Math.min(cap, qty + 1))}
+              disabled={busy || qty >= cap}
+              aria-label={`Add one ${name}`}
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300 text-xs text-zinc-700 disabled:opacity-40"
+            >
+              +
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <section aria-label="Shop">
@@ -88,89 +178,19 @@ export function V6PayShopStrip({
           </Link>
         )}
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {shop.tiers.slice(0, 12).map((tier) => {
-          const qty = quantityOf(tier.id);
-          const soldOut = !tier.unlimited && tier.remaining === 0;
-          const cap = tier.unlimited ? 99 : tier.remaining;
-          const price = effectiveTierPrice(tier.price, tier.discountPercent);
-          const media = mediaById?.[tier.id];
-          const name = media?.name ?? `Item #${tier.id}`;
-          const itemHref = shopItemPath(chainId, projectId, tier.id, shop.hook);
-          return (
-            <div
-              key={tier.id}
-              className={`relative w-32 shrink-0 overflow-hidden border bg-white text-center transition sm:w-36 ${
-                qty > 0 ? "border-teal-500" : "border-zinc-200 hover:border-teal-300"
-              } ${soldOut ? "opacity-40" : ""}`}
-            >
-              {qty > 0 ? (
-                <span className="absolute right-1.5 top-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-500 px-1 text-[10px] font-medium text-melon-950">
-                  {qty}
-                </span>
-              ) : null}
-              <div className="relative aspect-square w-full overflow-hidden">
-                <TierMediaPreview media={media} tierId={tier.id} alt={name} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (soldOut || qty > 0) return;
-                    setTierQuantity(tier, 1);
-                  }}
-                  disabled={busy || soldOut}
-                  className="absolute inset-0 w-full disabled:cursor-not-allowed"
-                  title={soldOut ? `${name} is sold out` : `Add ${name} to cart`}
-                />
-              </div>
-              <Link
-                href={itemHref}
-                prefetch={false}
-                onNavigate={(event) => {
-                  event.preventDefault();
-                  navigate(() => router.push(itemHref, { scroll: false }), itemHref);
-                }}
-                className="block truncate px-2 py-1 text-xs font-medium underline-offset-2 hover:underline"
-              >
-                {name}
-              </Link>
-              {soldOut ? (
-                <p className="px-2 pb-2 text-[10px] text-zinc-500">Sold out</p>
-              ) : qty === 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setTierQuantity(tier, 1)}
-                  disabled={busy}
-                  className="w-full px-2 pb-2 text-[11px] text-zinc-600 hover:text-zinc-900"
-                >
-                  {formatPayAmount(price, shop.pricingDecimals)} {pricingSymbol}
-                </button>
-              ) : (
-                <div className="flex items-center justify-center gap-1.5 px-2 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setTierQuantity(tier, qty - 1)}
-                    disabled={busy}
-                    aria-label={`Remove one ${name}`}
-                    className="flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300 text-xs text-zinc-700 disabled:opacity-40"
-                  >
-                    −
-                  </button>
-                  <span className="min-w-4 text-center text-xs tabular-nums">{qty}</span>
-                  <button
-                    type="button"
-                    onClick={() => setTierQuantity(tier, Math.min(cap, qty + 1))}
-                    disabled={busy || qty >= cap}
-                    aria-label={`Add one ${name}`}
-                    className="flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300 text-xs text-zinc-700 disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {shopRows.own.length > 0 ? (
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {shopRows.own.slice(0, 12).map((tier) => renderCard(tier))}
+        </div>
+      ) : null}
+      {shopRows.community.length > 0 ? (
+        <>
+          <h4 className="mb-2 mt-2 text-sm font-medium text-zinc-600">Community added</h4>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {shopRows.community.slice(0, 12).map((tier, index) => renderCard(tier, index + 1))}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

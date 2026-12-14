@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  COMMUNITY_CATEGORY,
+  communityItemContribution,
+  splitCommunityTiers,
+} from "@/lib/community-items";
 import { parseShopItemHook, parseShopItemId, shopItemPath } from "@/lib/shop-item-link";
 import dynamic from "next/dynamic";
 
@@ -14,6 +19,7 @@ import { PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import { usePayShopCredits } from "../pay/usePayShop";
 import { ProjectItem } from "../shared";
+import { CommunityShopSection } from "./CommunityShopSection";
 import {
   categoryLabel,
   describeTransferSchedule,
@@ -124,10 +130,13 @@ export function InventorySection({
       }),
   });
 
+  // Items the community added sit apart from the shop's own, ranked by contribution.
+  const shopRows = useMemo(() => splitCommunityTiers(shop.tiers), [shop.tiers]);
+
   const categories = useMemo(() => {
-    const ids = [...new Set(shop.tiers.map((tier) => tier.category))].sort((a, b) => a - b);
-    return ids.map((id) => ({ id, name: categoryLabel(id, shop.tiers, mediaById) }));
-  }, [shop.tiers, mediaById]);
+    const ids = [...new Set(shopRows.own.map((tier) => tier.category))].sort((a, b) => a - b);
+    return ids.map((id) => ({ id, name: categoryLabel(id, shopRows.own, mediaById) }));
+  }, [shopRows.own, mediaById]);
 
   const visibleCategories = useMemo(
     () =>
@@ -135,9 +144,9 @@ export function InventorySection({
         .filter((category) => selectedCategory === null || category.id === selectedCategory)
         .map((category) => ({
           ...category,
-          tiers: shop.tiers.filter((tier) => tier.category === category.id),
+          tiers: shopRows.own.filter((tier) => tier.category === category.id),
         })),
-    [categories, selectedCategory, shop.tiers],
+    [categories, selectedCategory, shopRows.own],
   );
 
   const selectedId = parseShopItemId(selectedItem);
@@ -200,12 +209,12 @@ export function InventorySection({
           </p>
         ) : null}
 
-        {shop.tiers.length === 0 ? (
+        {shopRows.own.length === 0 && shopRows.community.length === 0 ? (
           <p className="mt-4 text-sm text-zinc-500">
             No items being sold yet.
             {" Add the first one with the button above."}
           </p>
-        ) : (
+        ) : shopRows.own.length === 0 ? null : (
           <>
             {categories.length > 1 ? (
               <div className="mt-4 flex flex-wrap gap-1.5">
@@ -265,6 +274,38 @@ export function InventorySection({
         )}
       </section>
 
+      <CommunityShopSection
+        chainId={chainId}
+        projectId={projectId}
+        isRevnet
+        canPost={shop.suggestionsEnabled}
+        projects={projects}
+        shop={{
+          hook: shop.hook,
+          pricing: shop.pricing,
+          preventOverspending: !!shop.configFlags?.preventOverspending,
+        }}
+        tiers={shopRows.community}
+        viewer={address}
+        renderTier={(tier, index) => (
+          <TierCard
+            key={tier.id}
+            shop={shop}
+            chainId={chainId}
+            tier={tier}
+            media={mediaById?.[tier.id]}
+            communityRank={index + 1}
+            href={shopItemPath(chainId, projectId, tier.id, shop.hook)}
+            onOpen={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.set("item", String(tier.id));
+              url.searchParams.set("hook", shop.hook.toLowerCase());
+              window.history.pushState(null, "", url);
+            }}
+          />
+        )}
+      />
+
       <section className="bg-melon-50 p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Collection</h2>
         <dl className="mt-3 space-y-2 text-sm">
@@ -309,6 +350,11 @@ export function InventorySection({
           projects={projects}
           sharePath={shopItemPath(chainId, projectId, detailTier.id, shop.hook)}
           tier={detailTier}
+          communityRank={
+            detailTier.category === COMMUNITY_CATEGORY
+              ? shopRows.community.findIndex((tier) => tier.id === detailTier.id) + 1 || undefined
+              : undefined
+          }
           media={mediaById?.[detailTier.id]}
           onMint={
             detailTier.flags?.allowOwnerMint && detailTier.remaining > 0
@@ -400,6 +446,7 @@ function TierCard({
   chainId,
   tier,
   media,
+  communityRank,
   href,
   onOpen,
 }: {
@@ -407,6 +454,7 @@ function TierCard({
   chainId: JBChainId;
   tier: ShopTier;
   media: TierMedia | undefined;
+  communityRank?: number;
   href: string;
   onOpen: () => void;
 }) {
@@ -425,6 +473,7 @@ function TierCard({
   const cap = tier.unlimited ? 99 : tier.remaining;
   const discounted = tier.discountPercent > 0;
   const effective = effectiveTierPrice(tier.price, tier.discountPercent);
+  const raised = communityRank != null ? communityItemContribution(tier) : 0n;
 
   return (
     <div
@@ -472,6 +521,16 @@ function TierCard({
       </div>
 
       <div className="border-t border-zinc-200 bg-melon-50 p-3">
+        {communityRank != null ? (
+          <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px] font-medium tabular-nums text-zinc-600">
+            <span>#{communityRank}</span>
+            {raised > 0n ? (
+              <span className="truncate">
+                {formatShopAmount(raised, shop.pricing.decimals)} {shop.pricing.symbol} raised
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <a
           href={href}
           onClick={openDetail}

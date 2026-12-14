@@ -12,11 +12,16 @@ import { loadShopInventory } from "../shop/shopLib";
 
 export interface V6PayShopTier {
   id: number;
+  category: number;
   /** Full (undiscounted) price in the shop's pricing units. */
   price: bigint;
   /** Out of 200 (DISCOUNT_DENOMINATOR). */
   discountPercent: number;
+  /** 1e9-scaled share of each sale routed to the tier's splits. */
+  splitPercent: number;
+  initial: number;
   remaining: number;
+  reservesMinted?: number;
   availableForPurchase: number | null;
   unlimited: boolean;
   /** True when shop credits can't fund this tier — fresh payment required. */
@@ -85,9 +90,13 @@ export function usePayShop(chainId: JBChainId, projectId: bigint) {
         preventOverspending: resolved.configFlags?.preventOverspending ?? null,
         tiers: resolved.tiers.map((t) => ({
           id: t.id,
+          category: t.category,
           price: t.price,
           discountPercent: t.discountPercent,
+          splitPercent: t.splitPercent,
+          initial: t.initial,
           remaining: t.remaining,
+          reservesMinted: t.reservesMinted,
           availableForPurchase: t.availableForPurchase,
           unlimited: t.unlimited,
           // Fail closed if the store doesn't return flags: charging fresh
