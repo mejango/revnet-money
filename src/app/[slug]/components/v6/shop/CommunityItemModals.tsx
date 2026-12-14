@@ -799,9 +799,7 @@ export function PostCommunityItemModal({
               </div>
               <p className="mt-1.5 text-xs text-zinc-600">
                 You must buy the first copy on each chain you choose.
-                {chosenTargets.length > 1
-                  ? " Multi-chain items relay through Relayr from one payment."
-                  : ""}
+                {chosenTargets.length > 1 ? " Multi-chain items settle from one payment." : ""}
               </p>
             </div>
           ) : null}
