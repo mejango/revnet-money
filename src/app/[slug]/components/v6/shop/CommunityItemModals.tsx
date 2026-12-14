@@ -3,7 +3,13 @@
 import { chainDisplayName, chainIdToLogo } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
-import { MAX_MEDIA_BYTES } from "@/components/shop/itemDraft";
+import {
+  encodeShopSplits,
+  MAX_MEDIA_BYTES,
+  type DraftSplit,
+  type EncodedShopSplit,
+} from "@/components/shop/itemDraft";
+import { ItemSplitFields } from "@/components/shop/ItemSplitFields";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,16 +43,19 @@ import {
   buildPostItemRequest,
   buildPublisherGrantRequest,
   combineCommunityRules,
+  COMMUNITY_SPLIT_LOCK,
   estimatePostForwardGas,
   quotePost,
   readCommunityStatus,
   readPostedTierId,
   snapshotPostDuplicatePrecondition,
+  splitProjectTerminalProblem,
   type PostQuote,
 } from "@/lib/community-items-calls";
 import { JBCENTER_MAX_IMAGE_BYTES, jbCenterIpfs } from "@/lib/jbcenter-ipfs";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { isSafeConnection } from "@/lib/safe-connector";
+import { splitHookProblem } from "@/lib/split-hook-check";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
@@ -105,7 +114,7 @@ function useRefreshShop() {
     ]);
 }
 
-const pct = (percent: number) => `${+(percent / 1e7).toFixed(2)}%`;
+const pct = (percent: number) => `${+(percent / 1e7).toFixed(6)}%`;
 /** Exact ETH value so review breakdown parts always add up to the wei sent. */
 const exactEth = (wei: bigint) => `${formatUnits(wei, 18)} ETH`;
 
@@ -158,16 +167,64 @@ type PeerEntry = {
   reason?: PeerUnavailableReason;
 };
 
+function shortAddress(address: string) {
+  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+}
+
+function describeEncodedSplit(split: EncodedShopSplit, splitPercent: number): string {
+  const effectiveUnits = Math.round((splitPercent * split.percent) / 1e9);
+  const share = pct(effectiveUnits);
+  if (split.hook.toLowerCase() !== "0x0000000000000000000000000000000000000000") {
+    return `${share} to hook ${shortAddress(split.hook)}`;
+  }
+  if (split.projectId > 0n) {
+    return `${share} to project #${split.projectId}${split.preferAddToBalance ? " (add to balance)" : ""}`;
+  }
+  return `${share} to ${shortAddress(split.beneficiary)}`;
+}
+
+function summarizeEncodedSplits(
+  entries: readonly { target: CommunityPostTarget; splits: readonly EncodedShopSplit[] }[],
+  splitPercent: number,
+): string {
+  if (!entries.length || splitPercent <= 0) return "None";
+  const first = entries[0].splits;
+  if (!first.length) return "None";
+  const pctText = pct(splitPercent);
+  if (first.length > 2) return `${pctText} across ${first.length} recipients`;
+  const serialize = (list: readonly EncodedShopSplit[]) =>
+    list
+      .map(
+        (s) =>
+          `${s.percent}:${s.projectId}:${s.beneficiary.toLowerCase()}:${s.hook.toLowerCase()}:${s.preferAddToBalance}`,
+      )
+      .join("|");
+  const sameAcrossChains = entries.every((entry) => serialize(entry.splits) === serialize(first));
+  if (sameAcrossChains || entries.length === 1) {
+    return `${pctText} (${first.map((s) => describeEncodedSplit(s, splitPercent)).join(", ")})`;
+  }
+  return `${pctText} (${entries
+    .map(
+      (entry) =>
+        `${chainDisplayName(entry.target.chainId)}: ${entry.splits
+          .map((s) => describeEncodedSplit(s, splitPercent))
+          .join(", ")}`,
+    )
+    .join("; ")})`;
+}
+
 type PostReviewEntry = {
   target: CommunityPostTarget;
   quote: PostQuote;
+  splits: EncodedShopSplit[];
 };
 
 type PostReview = {
   account: Address;
   price: bigint;
   supply: number;
-  share: number;
+  splitPercent: number;
+  splitSummary: string;
   entries: PostReviewEntry[];
 };
 
@@ -406,7 +463,7 @@ export function PostCommunityItemModal({
   const [supply, setSupply] = useState(
     String(maxSupply > 0 ? Math.max(minSupply, Math.min(10, maxSupply)) : Math.max(10, minSupply)),
   );
-  const [share, setShare] = useState("");
+  const [splits, setSplits] = useState<DraftSplit[]>([]);
   const [review, setReview] = useState<PostReview | null>(null);
   const [phase, setPhase] = useState<
     "form" | "checking" | "uploading" | "sending" | "confirming" | "safe-proposed" | "done"
@@ -474,7 +531,7 @@ export function PostCommunityItemModal({
     entryQuote: PostQuote,
     parsedPrice: bigint,
     count: number,
-    shareValue: number,
+    splitPercent: number,
     encodedUri: `0x${string}` | null,
   ) => {
     const liveClient = clientForChain(target.chainId);
@@ -493,7 +550,7 @@ export function PostCommunityItemModal({
       parsedPrice < live.minimumPrice ||
       count < liveMinSupply ||
       (live.maximumTotalSupply > 0 && count > live.maximumTotalSupply) ||
-      Math.round(shareValue * 1e7) > live.maximumSplitPercent
+      splitPercent > live.maximumSplitPercent
     ) {
       throw new ReviewRefusal(
         `The shop on ${chainDisplayName(target.chainId)} changed its rules for community items. Review again.`,
@@ -568,11 +625,25 @@ export function PostCommunityItemModal({
       setMessage(`Supply can be at most ${maxSupply}.`);
       return;
     }
-    const shareValue = maxShare === 0 || share.trim() === "" ? 0 : Number(share);
-    if (!(shareValue >= 0 && shareValue <= maxShare)) {
-      setMessage(`Your share can be up to ${pct(rules.maximumSplitPercent)}.`);
-      return;
+    const encodedByTarget = new Map<string, EncodedShopSplit[]>();
+    let splitPercent = 0;
+    for (const target of chosenTargets) {
+      const encoded = encodeShopSplits(splits, target.chainId, maxShare, "", COMMUNITY_SPLIT_LOCK);
+      if (typeof encoded === "string") {
+        setMessage(encoded);
+        return;
+      }
+      if (encoded.splitPercent > rules.maximumSplitPercent) {
+        setMessage(`Sale splits can be up to ${pct(rules.maximumSplitPercent)}.`);
+        return;
+      }
+      splitPercent = encoded.splitPercent;
+      encodedByTarget.set(targetKey(target), encoded.splits);
     }
+    const hookAddresses = splits
+      .filter((row) => row.kind === "hook" && row.hook?.trim())
+      .map((row) => row.hook!.trim() as Address);
+    const chosenChainIds = [...new Set(chosenTargets.map((target) => target.chainId))];
     setPhase("checking");
     try {
       if (selectedPeers.length > 0) {
@@ -580,6 +651,19 @@ export function PostCommunityItemModal({
           chosenTargets.map((target) => ({ chainId: target.chainId, projectId: target.projectId })),
         );
       }
+      const hookProblem = await splitHookProblem(hookAddresses, chosenChainIds, (id) =>
+        clientForChain(id as JBChainId),
+      );
+      if (hookProblem) throw new Error(hookProblem);
+      const terminalProblem = await splitProjectTerminalProblem(
+        chosenTargets.map((target) => ({
+          chainId: target.chainId,
+          splits: encodedByTarget.get(targetKey(target)) ?? [],
+        })),
+        clientForChain,
+        chainDisplayName,
+      );
+      if (terminalProblem) throw new Error(terminalProblem);
       const entries = await Promise.all(
         chosenTargets.map(async (target) => {
           const live = await readCommunityStatus(clientForChain(target.chainId), {
@@ -597,7 +681,7 @@ export function PostCommunityItemModal({
             parsed < live.minimumPrice ||
             count < liveMinSupply ||
             (live.maximumTotalSupply > 0 && count > live.maximumTotalSupply) ||
-            Math.round(shareValue * 1e7) > live.maximumSplitPercent
+            splitPercent > live.maximumSplitPercent
           ) {
             throw new Error(
               `The shop on ${chainDisplayName(target.chainId)} changed its rules for community items.`,
@@ -606,6 +690,7 @@ export function PostCommunityItemModal({
           return {
             target: { ...target, status: live },
             quote: await quoteTarget(target, parsed),
+            splits: encodedByTarget.get(targetKey(target)) ?? [],
           };
         }),
       );
@@ -613,7 +698,8 @@ export function PostCommunityItemModal({
         account: address,
         price: parsed,
         supply: count,
-        share: shareValue,
+        splitPercent,
+        splitSummary: summarizeEncodedSplits(entries, splitPercent),
         entries,
       });
       pinned.current = null;
@@ -673,7 +759,7 @@ export function PostCommunityItemModal({
     }
 
     if (review.entries.length === 1) {
-      const [{ target, quote: singleQuote }] = review.entries;
+      const [{ target, quote: singleQuote, splits: singleSplits }] = review.entries;
       const request = buildPostItemRequest({
         chainId: target.chainId,
         hook: target.hook,
@@ -681,7 +767,8 @@ export function PostCommunityItemModal({
         encodedIpfsUri: pinned.current!,
         price: review.price,
         supply: review.supply,
-        splitPct: review.share,
+        splitPercent: review.splitPercent,
+        splits: singleSplits,
         value: singleQuote.value,
       });
       setPhase("sending");
@@ -705,7 +792,7 @@ export function PostCommunityItemModal({
                 value: `${formatShopAmount(review.price, pricing.decimals)} ${pricing.symbol}`,
               },
               { label: "Supply", value: String(review.supply) },
-              { label: "Your share of sales", value: `${review.share}%` },
+              { label: "Sale splits", value: review.splitSummary },
               { label: "You pay", value: postPaymentSummary(singleQuote), strong: true },
             ],
             description:
@@ -716,7 +803,7 @@ export function PostCommunityItemModal({
                 singleQuote,
                 review.price,
                 review.supply,
-                review.share,
+                review.splitPercent,
                 pinned.current,
               ),
             onSubmitted: (_call, _step, hash) => {
@@ -759,7 +846,7 @@ export function PostCommunityItemModal({
       );
       const totalValue = review.entries.reduce((sum, entry) => sum + entry.quote.value, 0n);
       const batchCalls = await Promise.all(
-        review.entries.map(async ({ target, quote: entryQuote }) => {
+        review.entries.map(async ({ target, quote: entryQuote, splits: entrySplits }) => {
           const request = buildPostItemRequest({
             chainId: target.chainId,
             hook: target.hook,
@@ -767,7 +854,8 @@ export function PostCommunityItemModal({
             encodedIpfsUri: pinned.current!,
             price: review.price,
             supply: review.supply,
-            splitPct: review.share,
+            splitPercent: review.splitPercent,
+            splits: entrySplits,
             value: entryQuote.value,
           });
           const data = encodeFunctionData({
@@ -802,7 +890,7 @@ export function PostCommunityItemModal({
                 entryQuote,
                 review.price,
                 review.supply,
-                review.share,
+                review.splitPercent,
                 pinned.current,
               ),
           };
@@ -825,7 +913,7 @@ export function PostCommunityItemModal({
             value: `${formatShopAmount(review.price, pricing.decimals)} ${pricing.symbol}`,
           },
           { label: "Supply", value: String(review.supply) },
-          { label: "Your share of sales", value: `${review.share}%` },
+          { label: "Sale splits", value: review.splitSummary },
           ...review.entries.map(({ target, quote: entryQuote }) => ({
             label: `${chainDisplayName(target.chainId)} first copy`,
             value: postPaymentSummary(entryQuote),
@@ -929,6 +1017,14 @@ export function PostCommunityItemModal({
     .filter((entry) => entry.reason === "unavailable")
     .map((entry) => chainDisplayName(entry.chainId));
 
+  const splitTotal = splits.reduce((sum, row) => {
+    const value = Number(row.percent);
+    return Number.isFinite(value) && value > 0 ? sum + value : sum;
+  }, 0);
+  const chosenChainIds = useMemo(
+    () => [...new Set(chosenTargets.map((target) => target.chainId))],
+    [chosenTargets],
+  );
   const totalEthValue = review
     ? review.entries.reduce((sum, entry) => sum + entry.quote.value, 0n)
     : 0n;
@@ -939,7 +1035,7 @@ export function PostCommunityItemModal({
         <DialogHeader>
           <DialogTitle>Add an item</DialogTitle>
           <DialogDescription>
-            Set the price and how much you keep of each sale. You must buy the first copy.
+            Set the price and how each sale is split. You must buy the first copy.
           </DialogDescription>
         </DialogHeader>
 
@@ -1012,7 +1108,7 @@ export function PostCommunityItemModal({
                     setMessage(null);
                   }}
                 />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="community-item-price" className="text-xs">
                       Price ({pricing.symbol})
@@ -1052,23 +1148,6 @@ export function PostCommunityItemModal({
                       }}
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="community-item-share" className="text-xs">
-                      Your share (%)
-                    </Label>
-                    <Input
-                      id="community-item-share"
-                      inputMode="decimal"
-                      value={maxShare === 0 ? "" : share}
-                      placeholder="0"
-                      disabled={busy || maxShare === 0}
-                      className="mt-1 h-11 bg-white tabular-nums"
-                      onChange={(event) => {
-                        setShare(event.target.value.slice(0, 6));
-                        setMessage(null);
-                      }}
-                    />
-                  </div>
                 </div>
               </div>
             </div>
@@ -1085,12 +1164,64 @@ export function PostCommunityItemModal({
               className="w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
             />
 
-            <p className="text-xs text-zinc-600">
-              Up to {pct(rules.maximumSplitPercent)} of each sale can come back to you.
-              {chosenTargets.every((target) => target.projectId === 2n)
-                ? ""
-                : " Croptop adds a 5% fee."}
-            </p>
+            <div className="border-t border-zinc-200 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs">Split sales</Label>
+                {splits.length === 0 && address && maxShare > 0 ? (
+                  <button
+                    type="button"
+                    disabled={busy || !!review || !!savedBatch}
+                    onClick={() => {
+                      setSplits([
+                        {
+                          percent: String(Math.min(10, maxShare)),
+                          beneficiary: address,
+                          kind: "address",
+                        },
+                      ]);
+                      setMessage(null);
+                    }}
+                    className="text-xs font-medium text-teal-700 underline decoration-teal-400 underline-offset-4 hover:text-teal-900 disabled:opacity-50"
+                  >
+                    Route to myself
+                  </button>
+                ) : splits.length > 0 ? (
+                  <span
+                    className={`text-xs tabular-nums ${
+                      splitTotal > maxShare ? "font-medium text-red-600" : "text-zinc-600"
+                    }`}
+                  >
+                    {+splitTotal.toFixed(2)}% of {pct(rules.maximumSplitPercent)} max
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 text-xs text-zinc-600">
+                {maxShare > 0
+                  ? `Route up to ${pct(rules.maximumSplitPercent)} of each sale to accounts, Juicebox projects, or hooks.`
+                  : "This shop does not allow sale splits on community items."}
+              </p>
+              {maxShare > 0 || splits.length > 0 ? (
+                <ItemSplitFields
+                  splits={splits}
+                  chains={chosenChainIds}
+                  disabled={busy || !!review || !!savedBatch}
+                  onChange={(next) => {
+                    setSplits(next);
+                    setMessage(null);
+                  }}
+                />
+              ) : null}
+              {splits.length > 0 ? (
+                <p className="mt-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Splits apply to new payments. Shop credit purchases may bring in no new payment to
+                  divide.
+                </p>
+              ) : null}
+            </div>
+
+            {chosenTargets.every((target) => target.projectId === 2n) ? null : (
+              <p className="text-xs text-zinc-600">Croptop adds a 5% fee.</p>
+            )}
           </div>
 
           <div className="border-t border-zinc-200 pt-5">

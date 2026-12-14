@@ -192,22 +192,29 @@ function SplitRow({
             />
           </div>
         ) : null}
-        {chains.length > 1 && !hook ? (
+        {(chains.length > 1 || overridden) && !hook ? (
           <>
             <button
               type="button"
               onClick={() => {
-                if (perChainOpen) onChange({ perChain: {} });
-                setPerChainOpen(!perChainOpen);
+                if (perChainOpen || overridden) onChange({ perChain: {} });
+                setPerChainOpen(!(perChainOpen || overridden));
               }}
               disabled={disabled}
-              aria-expanded={perChainOpen}
+              aria-expanded={perChainOpen || overridden}
               className="text-xs font-medium text-blue-600 hover:text-blue-800"
             >
-              {perChainOpen ? "Same on every chain" : "Set per chain"}
+              {perChainOpen || overridden ? "Same on every chain" : "Set per chain"}
             </button>
-            {perChainOpen
-              ? chains.map((chain) => (
+            {perChainOpen || overridden
+              ? [
+                  ...new Set([
+                    ...chains,
+                    ...Object.entries(split.perChain ?? {})
+                      .filter(([, value]) => value.trim())
+                      .map(([id]) => Number(id) as JBChainId),
+                  ]),
+                ].map((chain) => (
                   <div key={chain} className="flex items-center gap-2">
                     <span className="flex w-36 shrink-0 items-center gap-2 text-xs text-zinc-500">
                       <ChainLogo chainId={chain} width={18} height={18} />

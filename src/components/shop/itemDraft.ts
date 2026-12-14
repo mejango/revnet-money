@@ -226,6 +226,85 @@ export function draftPriceLabel(
   return tierPriceLabel(parseUnits(typed, decimals), units, decimals, symbol);
 }
 
+export type EncodedShopSplit = {
+  percent: number;
+  projectId: bigint;
+  beneficiary: Address;
+  preferAddToBalance: boolean;
+  lockedUntil: number;
+  hook: Address;
+};
+
+/** Validate and encode a shop item's sale splits for one chain, capped at `maxPercent` (default 100). */
+export function encodeShopSplits(
+  rawSplits: readonly DraftSplit[],
+  chainId?: JBChainId,
+  maxPercent = 100,
+  label = "",
+  lockedUntil = 0,
+): { splitPercent: number; totalSplitPct: number; splits: EncodedShopSplit[] } | string {
+  const validSplits = rawSplits.filter(
+    (split) =>
+      split.percent.trim() ||
+      split.beneficiary.trim() ||
+      split.projectId?.trim() ||
+      split.hook?.trim() ||
+      Object.values(split.perChain ?? {}).some((value) => value.trim()),
+  );
+  if (validSplits.length === 0) {
+    return { splitPercent: 0, totalSplitPct: 0, splits: [] };
+  }
+  const splitValues: number[] = [];
+  for (let splitIndex = 0; splitIndex < validSplits.length; splitIndex++) {
+    const split = validSplits[splitIndex];
+    const percent = Number(split.percent);
+    if (!Number.isFinite(percent) || percent <= 0) {
+      return `${label}split ${splitIndex + 1} needs a percentage above 0.`;
+    }
+    const recipient = splitRecipient(split, chainId);
+    if (typeof recipient === "string") return `${label}split ${splitIndex + 1} ${recipient}`;
+    splitValues.push(percent);
+  }
+  const totalSplitPct = splitValues.reduce((total, value) => total + value, 0);
+  if (totalSplitPct > maxPercent + 1e-9) {
+    return maxPercent < 100
+      ? `${label}sales splits can add up to at most ${+maxPercent.toFixed(2)}%.`
+      : `${label}sales splits cannot add up to more than 100%.`;
+  }
+  const splitPercent = Math.round((totalSplitPct / 100) * 1e9);
+  if (splitPercent < 1) {
+    return `${label}the total sales split is too small to encode.`;
+  }
+  if (splitPercent > Math.round((maxPercent / 100) * 1e9)) {
+    return maxPercent < 100
+      ? `${label}sales splits can add up to at most ${+maxPercent.toFixed(2)}%.`
+      : `${label}sales splits cannot add up to more than 100%.`;
+  }
+  // Each row's share of the sales bucket, out of SPLITS_TOTAL_PERCENT (1e9). A row so
+  // small it rounds to zero would be encoded as a split that can never pay anything, so
+  // it is rejected here rather than written into the tier.
+  const roundedShares = splitValues.map((value) => Math.round((value / totalSplitPct) * 1e9));
+  const tooSmall = roundedShares.findIndex((share) => share < 1);
+  if (tooSmall !== -1) {
+    return `${label}split ${tooSmall + 1} is too small a share of the other splits to encode.`;
+  }
+  // `fillSplitPercents` assigns the rounding remainder to the LARGEST row, so the group
+  // sums to exactly 1e9 (JBSplits reverts otherwise) and no row can be driven to zero or
+  // negative — which absorbing the remainder into the last-entered row could do.
+  let splitPercents: number[];
+  try {
+    splitPercents = fillSplitPercents(roundedShares);
+  } catch {
+    return `${label}the sales splits could not be encoded. Check each split's percentage.`;
+  }
+  const splits = validSplits.map((split, splitIndex) => ({
+    percent: splitPercents[splitIndex],
+    ...(splitRecipient(split, chainId) as SplitRecipient),
+    lockedUntil,
+  }));
+  return { splitPercent, totalSplitPct, splits };
+}
+
 export function buildTierConfigs(
   items: DraftItem[],
   decimals: number,
@@ -286,48 +365,9 @@ export function buildTierConfigs(
       return `${label}the discount must be from 0 to 100%, in steps of 0.5.`;
     }
 
-    const validSplits = item.splits.filter(
-      (split) =>
-        split.percent.trim() ||
-        split.beneficiary.trim() ||
-        split.projectId?.trim() ||
-        split.hook?.trim(),
-    );
-    const splitValues: number[] = [];
-    for (let splitIndex = 0; splitIndex < validSplits.length; splitIndex++) {
-      const split = validSplits[splitIndex];
-      const percent = Number(split.percent);
-      if (!Number.isFinite(percent) || percent <= 0) {
-        return `${label}split ${splitIndex + 1} needs a percentage above 0.`;
-      }
-      const recipient = splitRecipient(split, chainId);
-      if (typeof recipient === "string") return `${label}split ${splitIndex + 1} ${recipient}`;
-      splitValues.push(percent);
-    }
-    const totalSplitPct = splitValues.reduce((total, value) => total + value, 0);
-    if (totalSplitPct > 100) return `${label}sales splits cannot add up to more than 100%.`;
-    // Each row's share of the sales bucket, out of SPLITS_TOTAL_PERCENT (1e9). A row so
-    // small it rounds to zero would be encoded as a split that can never pay anything, so
-    // it is rejected here rather than written into the tier.
-    const roundedShares = splitValues.map((value) => Math.round((value / totalSplitPct) * 1e9));
-    const tooSmall = roundedShares.findIndex((share) => share < 1);
-    if (tooSmall !== -1) {
-      return `${label}split ${tooSmall + 1} is too small a share of the other splits to encode.`;
-    }
-    // `fillSplitPercents` assigns the rounding remainder to the LARGEST row, so the group
-    // sums to exactly 1e9 (JBSplits reverts otherwise) and no row can be driven to zero or
-    // negative — which absorbing the remainder into the last-entered row could do.
-    let splitPercents: number[];
-    try {
-      splitPercents = fillSplitPercents(roundedShares);
-    } catch {
-      return `${label}the sales splits could not be encoded — check each split's percentage.`;
-    }
-    const splits = validSplits.map((split, splitIndex) => ({
-      percent: splitPercents[splitIndex],
-      ...(splitRecipient(split, chainId) as SplitRecipient),
-      lockedUntil: 0,
-    }));
+    const encodedSplits = encodeShopSplits(item.splits, chainId, 100, label);
+    if (typeof encodedSplits === "string") return encodedSplits;
+    const { splitPercent, splits } = encodedSplits;
 
     let encodedIpfsUri: Hex = ZERO_BYTES32;
     const uri = item.uri.trim();
@@ -362,7 +402,7 @@ export function buildTierConfigs(
         cantIncreaseDiscountPercent: !item.operatorCanEditDiscount,
         cantBuyWithCredits: !item.allowCredits,
       },
-      splitPercent: Math.round((totalSplitPct / 100) * 1e9),
+      splitPercent,
       splits,
     });
   }
