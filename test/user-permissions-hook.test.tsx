@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   readContract: vi.fn(),
   indexedQuery: vi.fn(),
   description: "Project description",
+  infoUri: undefined as string | undefined,
 }));
 
 vi.mock("@/hooks/useViewedAccount", () => ({
@@ -35,7 +36,7 @@ vi.mock("@/hooks/useViewedAccount", () => ({
 }));
 vi.mock("@/lib/nana/project", () => ({
   useJBProjectMetadataContext: () => ({
-    metadata: { data: { description: mocks.description } },
+    metadata: { data: { description: mocks.description, infoUri: mocks.infoUri } },
   }),
   useJBChainId: () => mocks.chainId,
   useJBContractContext: () => ({ projectId: mocks.projectId }),
@@ -240,14 +241,16 @@ describe("metadata permission availability", () => {
     return client;
   }
 
-  it("says nothing is written yet when the project has no About content", () => {
+  it("says nothing is written yet when the project has no About content, even when links are set", () => {
     mocks.description = "";
+    mocks.infoUri = "https://example.com";
     try {
       renderDescription();
       expect(screen.getByText("Nothing written yet")).toBeVisible();
       expect(screen.queryByText("Project description")).toBeNull();
     } finally {
       mocks.description = "Project description";
+      mocks.infoUri = undefined;
     }
   });
 
