@@ -1,5 +1,6 @@
 import { chainDisplayName } from "@/app/constants";
 import type { ActivityEventsQuery, EventToken } from "@/lib/bendystraw/types";
+import { CROPTOP_DEFAULT_MEMO, CT_PUBLISHER } from "@/lib/community-items";
 import type { JBChainId } from "@/lib/nana/types";
 import { commaNumber, exactNumber, formatCompact, prettyNumber } from "@/lib/number";
 import { routerEntriesFor } from "@/lib/protocol-rollout";
@@ -109,6 +110,9 @@ function payAttribution(
     };
   }
   if (!caller) return { recipient, issued };
+  if (caller.toLowerCase() === CT_PUBLISHER.toLowerCase()) {
+    return { lead: { kind: "croptop", address: caller }, recipient, issued };
+  }
   if (routerEntriesFor(chainId, [caller]).length) {
     return { lead: { kind: "router", address: caller }, recipient, issued };
   }
@@ -430,6 +434,13 @@ export function mapActivityEvents(
       );
       const payTotal = payTotalsByTx.get(txKey);
       const fanOut = !!payTotal && payTotal.count > 1;
+      const fromCroptop =
+        knownAddress(event.payEvent.caller)?.toLowerCase() === CT_PUBLISHER.toLowerCase();
+      const rawMemo = event.payEvent.memo?.trim();
+      const memo =
+        rawMemo && !(fromCroptop && rawMemo === CROPTOP_DEFAULT_MEMO)
+          ? (event.payEvent.memo ?? undefined)
+          : undefined;
       // A payment of nothing is a signal: support shown with a note, never money in.
       if (!fanOut && event.payEvent.amount === "0") {
         events.push({
@@ -440,7 +451,7 @@ export function mapActivityEvents(
           beneficiary: event.payEvent.beneficiary as Address,
           chainId,
           tokenCount,
-          memo: event.payEvent.memo || undefined,
+          memo,
         });
         continue;
       }
@@ -457,7 +468,7 @@ export function mapActivityEvents(
           : flowAmount(event.payEvent.amount, event.payEvent.amountUsd, event.payEvent)),
         attribution: payAttribution(event.payEvent, chainId),
         tokenCount,
-        memo: event.payEvent.memo || undefined,
+        memo,
       });
     } else if (event.bridgeToOutboxEvent) {
       const send = event.bridgeToOutboxEvent;

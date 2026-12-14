@@ -572,6 +572,34 @@
           1
         ],
         [
+          "reviewed-action-hook",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "PostCommunityItemModal",
+          "useReviewedAction",
+          1
+        ],
+        [
+          "reviewed-action",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "handleConfirm",
+          "run",
+          1
+        ],
+        [
+          "reviewed-action-hook",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "CommunitySettingsModal",
+          "useReviewedAction",
+          1
+        ],
+        [
+          "reviewed-action",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "submit",
+          "run",
+          1
+        ],
+        [
           "reviewed-multichain-hook",
           "src/app/[slug]/components/v6/shop/EditItemMediaModal.tsx",
           "EditItemMediaModal",
@@ -801,6 +829,12 @@
         "test/payouts-card.test.tsx",
         "test/payout-receipts.test.ts"
       ]
+    },
+    {
+      "id": "community-items",
+      "risk": "money",
+      "files": ["src/app/[slug]/components/v6/shop/CommunityItemModals.tsx"],
+      "tests": ["test/community-items.test.ts"]
     },
     {
       "id": "markee-rent",

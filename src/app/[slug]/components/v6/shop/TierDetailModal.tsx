@@ -10,6 +10,11 @@ import { LinkIcon } from "@/components/ui/icons";
 import { SkeletonLines } from "@/components/ui/skeleton";
 import { queryBendystrawFromBrowser } from "@/lib/bendystraw/client";
 import { TierCreationEventOperation } from "@/lib/bendystraw/operations";
+import {
+  COMMUNITY_CATEGORY,
+  communityItemContribution,
+  communityItemPaidCopies,
+} from "@/lib/community-items";
 import { isStickyHook } from "@/lib/sticky";
 import {
   getJBContractAddress,
@@ -78,6 +83,7 @@ export function TierDetailModal({
   chainId,
   projects,
   tier,
+  communityRank,
   media,
   sharePath,
   onMint,
@@ -88,6 +94,7 @@ export function TierDetailModal({
   chainId: JBChainId;
   projects: ProjectItem[];
   tier: ShopTier;
+  communityRank?: number;
   media: TierMedia | undefined;
   sharePath: string;
   onMint?: () => void;
@@ -105,6 +112,9 @@ export function TierDetailModal({
   const cap = tier.unlimited ? 99 : tier.remaining;
   const discounted = tier.discountPercent > 0;
   const effective = effectiveTierPrice(tier.price, tier.discountPercent);
+  const isCommunity = tier.category === COMMUNITY_CATEGORY;
+  const communityRaised = isCommunity ? communityItemContribution(tier) : 0n;
+  const communitySold = isCommunity ? communityItemPaidCopies(tier) : 0;
 
   const votingEvidence = useQuery({
     queryKey: ["v6TierVotingMode", chainId, shop.hook, tier.id],
@@ -131,6 +141,7 @@ export function TierDetailModal({
   // failures stay local so one flaky RPC never hides the chains that read.
   const supply = useQuery({
     queryKey: ["v6Shop721TierSupply", tier.id, projects.map((p) => `${p.chainId}:${p.projectId}`)],
+    enabled: !isCommunity,
     staleTime: 30_000,
     retry: 1,
     queryFn: async () =>
@@ -203,7 +214,28 @@ export function TierDetailModal({
           </div>
 
           <div className="bg-melon-50 p-5">
+            {isCommunity ? (
+              <p className="mb-1 pr-8 text-xs font-medium tabular-nums text-zinc-600">
+                {communityRank != null ? `#${communityRank} in Community added` : "Community added"}
+              </p>
+            ) : null}
             <DialogTitle className="pr-8 text-xl font-medium text-zinc-900">{name}</DialogTitle>
+            {isCommunity && communityRaised > 0n ? (
+              <div className="mt-3 border border-zinc-200 bg-white px-3.5 py-2.5">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                  Contributed to revnet
+                </p>
+                <p className="mt-0.5 text-lg font-medium tabular-nums text-zinc-900">
+                  {formatShopAmount(communityRaised, shop.pricing.decimals)} {shop.pricing.symbol}
+                  {communitySold > 0 ? (
+                    <span className="ml-2 text-xs font-normal text-zinc-500">
+                      from {communitySold.toLocaleString("en-US")}{" "}
+                      {communitySold === 1 ? "sale" : "sales"}
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+            ) : null}
             <button
               type="button"
               aria-label="Share"
@@ -276,10 +308,22 @@ export function TierDetailModal({
 
             <div className="mt-5 border-t border-zinc-200 pt-4">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Supply by chain
+                {isCommunity ? "Supply" : "Supply by chain"}
               </p>
               <div className="mt-2 space-y-1.5">
-                {supply.isLoading ? (
+                {isCommunity ? (
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-zinc-600">
+                      <ChainLogo chainId={chainId} width={15} height={15} />
+                      {chainDisplayName(chainId)}
+                    </span>
+                    <span className="tabular-nums text-zinc-900">
+                      {tier.initial >= TIER_UNLIMITED_SUPPLY
+                        ? "Unlimited"
+                        : `${tier.remaining.toLocaleString("en-US")} / ${tier.initial.toLocaleString("en-US")} left`}
+                    </span>
+                  </div>
+                ) : supply.isLoading ? (
                   <SkeletonLines lines={Math.max(projects.length, 2)} />
                 ) : (
                   supply.data?.map((row) => (

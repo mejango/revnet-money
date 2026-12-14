@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { COMMUNITY_CATEGORY } from "@/lib/community-items";
 import { useFormContext } from "@/lib/forms";
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { sortChains } from "@/lib/utils";
@@ -124,7 +125,8 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
   // Categories are just numbers onchain; their names ride along in each item's metadata, which
   // is where the shop reads its labels from.
   const addCategory = (name: string) => {
-    const id = storeRef.current.categories.reduce((max, c) => Math.max(max, c.id), 0) + 1;
+    const next = storeRef.current.categories.reduce((max, c) => Math.max(max, c.id), 0) + 1;
+    const id = next === COMMUNITY_CATEGORY ? next + 1 : next;
     setStore({ categories: [...storeRef.current.categories, { id, name }] });
     return id;
   };

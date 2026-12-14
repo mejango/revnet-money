@@ -91,6 +91,8 @@ export interface ShopTier {
   /** Full (undiscounted) price in the shop's pricing units. */
   price: bigint;
   remaining: number;
+  /** Reserves already minted for this tier when read from the store. */
+  reservesMinted?: number;
   /** Public mints the store can fulfill after setting aside reserve entitlements. */
   availableForPurchase: number | null;
   initial: number;
@@ -394,6 +396,7 @@ export async function loadShopInventory(
       id: tier.id,
       price: tier.price,
       remaining: tier.remainingSupply,
+      reservesMinted: mintedReserves.get(tier.id),
       availableForPurchase: publicStock(tier, mintedReserves.get(tier.id)),
       initial: tier.initialSupply,
       unlimited: tier.initialSupply >= TIER_UNLIMITED_SUPPLY,

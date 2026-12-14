@@ -971,12 +971,17 @@ export function V6PayCard() {
         throw new Error("Couldn't confirm this chain belongs to this project. Nothing was sent.");
       }
       if (cartBudgetProblem) throw new Error(cartBudgetProblem);
-      const cartRows = chainCartItems.map((item) => ({
-        tierId: Number(item.tierId),
-        quantity: item.quantity,
-        name: item.name ?? `Item #${item.tierId}`,
-        imageUri: item.imageUri,
-      }));
+      const cartRows = chainCartItems.map((item) => {
+        const tier = shop?.tiers.find((t) => t.id === Number(item.tierId));
+        return {
+          tierId: Number(item.tierId),
+          quantity: item.quantity,
+          name: item.name ?? `Item #${item.tierId}`,
+          imageUri: item.imageUri,
+          category: tier?.category ?? 0,
+          splitPercent: tier?.splitPercent ?? 0,
+        };
+      });
 
       let next: PreparedV6Pay;
       if (signal) {
@@ -1100,6 +1105,7 @@ export function V6PayCard() {
           tokenApprovalComplete: false,
           ...authorization,
           cartRows,
+          ...(shopCreditApplied > 0n ? { shopCreditApplied } : {}),
           ...(keepTypedAmount && cartCount > 0 ? { additionalPayment } : {}),
           request: {
             address: request.address,
