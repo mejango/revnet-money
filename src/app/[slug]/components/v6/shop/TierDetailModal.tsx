@@ -497,11 +497,18 @@ function TierSaleRouting({
                 <dt className="min-w-0 text-zinc-900">
                   {isStickyHook(split.hook, chainId) ? (
                     <StickyRecipient split={split} chainId={chainId} />
+                  ) : toHook ? (
+                    <EthereumAddress
+                      address={split.hook}
+                      chain={JB_CHAINS[chainId].chain}
+                      short
+                      withEnsName
+                    />
                   ) : toProject ? (
                     `Project #${split.projectId.toString()}`
                   ) : (
                     <EthereumAddress
-                      address={toHook ? split.hook : split.beneficiary}
+                      address={split.beneficiary}
                       chain={JB_CHAINS[chainId].chain}
                       short
                       withEnsName

@@ -1,6 +1,7 @@
 import { mapActivityEvents } from "@/app/[slug]/components/ActivityFeed/mapActivityEvents";
 import { payRoles } from "@/app/[slug]/components/ActivityFeed/payRoles";
 import { payContext } from "@/app/[slug]/components/v6/pay/payContext";
+import { encodeShopSplits } from "@/components/shop/itemDraft";
 import {
   COMMUNITY_CATEGORY,
   communityItemContribution,
@@ -448,5 +449,58 @@ describe("community items", () => {
         },
       ]).supplyConflict,
     ).toBe(true);
+  });
+
+  it("encodes full multi-recipient project and address splits with per-chain project ID overrides for mintFrom", () => {
+    const projectSplits = [
+      {
+        percent: "15",
+        kind: "address" as const,
+        beneficiary: poster,
+      },
+      {
+        percent: "25",
+        kind: "project" as const,
+        projectId: "1",
+        beneficiary: owner,
+        perChain: { 8453: "77" },
+      },
+    ];
+    expect(encodeShopSplits(projectSplits, 1, 30)).toContain("at most 30%");
+    const ethEncoded = encodeShopSplits(projectSplits, 1, 50);
+    const baseEncoded = encodeShopSplits(projectSplits, 8453, 50);
+    expect(typeof ethEncoded).toBe("object");
+    expect(typeof baseEncoded).toBe("object");
+    if (typeof ethEncoded === "string" || typeof baseEncoded === "string") return;
+
+    expect(ethEncoded.splitPercent).toBe(400_000_000);
+    expect(ethEncoded.splits.reduce((s, r) => s + r.percent, 0)).toBe(1_000_000_000);
+    expect(ethEncoded.splits[1]).toMatchObject({
+      projectId: 1n,
+      beneficiary: owner,
+      preferAddToBalance: false,
+    });
+    expect(baseEncoded.splits[1]).toMatchObject({
+      projectId: 77n,
+      beneficiary: owner,
+      preferAddToBalance: false,
+    });
+
+    const req = buildPostItemRequest({
+      chainId: 8453,
+      hook,
+      poster,
+      encodedIpfsUri: uri,
+      price: 5n * 10n ** 15n,
+      supply: 10,
+      splitPercent: baseEncoded.splitPercent,
+      splits: baseEncoded.splits,
+      value: 525n * 10n ** 13n,
+    });
+    const decoded = decodeFunctionData({ abi: ctPublisherAbi, data: encodeFunctionData(req) });
+    expect(decoded.functionName).toBe("mintFrom");
+    if (decoded.functionName !== "mintFrom") throw new Error("unexpected function");
+    expect(decoded.args[1][0].splitPercent).toBe(400_000_000);
+    expect(decoded.args[1][0].splits[1].projectId).toBe(77n);
   });
 });
