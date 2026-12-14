@@ -1,7 +1,9 @@
 "use client";
 
-import { chainDisplayName } from "@/app/constants";
+import { chainDisplayName, chainIdToLogo } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { ChainLogo } from "@/components/ChainLogo";
+import { MAX_MEDIA_BYTES } from "@/components/shop/itemDraft";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,12 +44,12 @@ import {
   snapshotPostDuplicatePrecondition,
   type PostQuote,
 } from "@/lib/community-items-calls";
-import { jbCenterIpfs } from "@/lib/jbcenter-ipfs";
+import { JBCENTER_MAX_IMAGE_BYTES, jbCenterIpfs } from "@/lib/jbcenter-ipfs";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { isSafeConnection } from "@/lib/safe-connector";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   encodeFunctionData,
   formatUnits,
@@ -114,6 +116,31 @@ function postPaymentSummary(quote: PostQuote) {
   return `${exactEth(quote.value)} (${parts.join(", ")})`;
 }
 
+const SHOP_MEDIA_ACCEPT = "image/*,video/*,audio/*,application/pdf,text/*,.md,.markdown";
+
+function mediaAllowed(file: File): boolean {
+  const type = file.type.trim().toLowerCase().split(";")[0];
+  if (
+    type.startsWith("image/") ||
+    type.startsWith("video/") ||
+    type.startsWith("audio/") ||
+    type === "application/pdf" ||
+    type.startsWith("text/")
+  ) {
+    return true;
+  }
+  if (!type || type === "application/octet-stream" || type === "binary/octet-stream") {
+    return /\.(md|markdown|txt)$/i.test(file.name);
+  }
+  return false;
+}
+
+function mediaEmoji(type: string): string {
+  if (type.startsWith("video/")) return "🎬";
+  if (type.startsWith("audio/")) return "🎵";
+  return "📄";
+}
+
 type CommunityPostTarget = {
   chainId: JBChainId;
   projectId: bigint;
@@ -121,6 +148,14 @@ type CommunityPostTarget = {
   pricing: Pricing;
   preventOverspending: boolean;
   status: CommunityStatus;
+};
+
+type PeerUnavailableReason = "closed" | "incompatible" | "no-shop" | "unavailable";
+type PeerEntry = {
+  key: string;
+  chainId: JBChainId;
+  projectId: bigint;
+  reason?: PeerUnavailableReason;
 };
 
 type PostReviewEntry = {
@@ -162,60 +197,173 @@ export function PostCommunityItemModal({
     [chainId, projectId, hook, pricing, preventOverspending, status],
   );
   const peers = useShopDestinations(projects, chainId, projectId);
-  const peerCandidates = useMemo(
+  const targetKey = (target: Pick<CommunityPostTarget, "chainId" | "projectId">) =>
+    `${target.chainId}:${target.projectId}`;
+  const currentKey = targetKey(currentTarget);
+  const safeConnected = isSafeConnection(config);
+  const otherDestinations = useMemo(
     () =>
       peers.destinations.filter(
+        (destination) => destination.chainId !== chainId || destination.projectId !== projectId,
+      ),
+    [peers.destinations, chainId, projectId],
+  );
+  const peerCandidates = useMemo(
+    () =>
+      otherDestinations.filter(
         (destination) =>
-          (destination.chainId !== chainId || destination.projectId !== projectId) &&
           destination.shop.suggestionsEnabled &&
           destination.shop.pricing.currency === pricing.currency &&
           destination.shop.pricing.decimals === pricing.decimals,
       ),
-    [peers.destinations, chainId, projectId, pricing.currency, pricing.decimals],
+    [otherDestinations, pricing.currency, pricing.decimals],
   );
   const peerKey = peerCandidates
     .map(
       (destination) => `${destination.chainId}:${destination.projectId}:${destination.shop.hook}`,
     )
     .join(",");
-  const { data: peerTargets = [] } = useQuery({
+  const { data: peerResolution, isPending: loadingPeerStatus } = useQuery({
     queryKey: [COMMUNITY_STATUS_KEY, "post-targets", chainId, projectId.toString(), hook, peerKey],
-    enabled: peerCandidates.length > 0,
+    enabled: !safeConnected && peerCandidates.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
       const resolved = await Promise.all(
-        peerCandidates.map(async (destination): Promise<CommunityPostTarget | null> => {
-          try {
-            const peerStatus = await readCommunityStatus(clientForChain(destination.chainId), {
-              chainId: destination.chainId,
-              projectId: destination.projectId,
-              hook: destination.shop.hook,
-            });
-            if (!communityOpen(peerStatus)) return null;
-            return {
-              chainId: destination.chainId,
-              projectId: destination.projectId,
-              hook: destination.shop.hook,
-              pricing: destination.shop.pricing,
-              preventOverspending: !!destination.shop.configFlags?.preventOverspending,
-              status: peerStatus,
-            };
-          } catch {
-            return null;
-          }
-        }),
+        peerCandidates.map(
+          async (
+            destination,
+          ): Promise<
+            | { kind: "target"; target: CommunityPostTarget }
+            | { kind: "unavailable"; entry: PeerEntry }
+          > => {
+            try {
+              const peerStatus = await readCommunityStatus(clientForChain(destination.chainId), {
+                chainId: destination.chainId,
+                projectId: destination.projectId,
+                hook: destination.shop.hook,
+              });
+              if (!communityOpen(peerStatus)) {
+                return {
+                  kind: "unavailable",
+                  entry: {
+                    key: targetKey(destination),
+                    chainId: destination.chainId,
+                    projectId: destination.projectId,
+                    reason: "closed",
+                  },
+                };
+              }
+              return {
+                kind: "target",
+                target: {
+                  chainId: destination.chainId,
+                  projectId: destination.projectId,
+                  hook: destination.shop.hook,
+                  pricing: destination.shop.pricing,
+                  preventOverspending: !!destination.shop.configFlags?.preventOverspending,
+                  status: peerStatus,
+                },
+              };
+            } catch {
+              return {
+                kind: "unavailable",
+                entry: {
+                  key: targetKey(destination),
+                  chainId: destination.chainId,
+                  projectId: destination.projectId,
+                  reason: "unavailable",
+                },
+              };
+            }
+          },
+        ),
       );
-      return resolved.filter((entry): entry is CommunityPostTarget => entry !== null);
+      return {
+        targets: resolved
+          .filter(
+            (entry): entry is { kind: "target"; target: CommunityPostTarget } =>
+              entry.kind === "target",
+          )
+          .map((entry) => entry.target),
+        unavailable: resolved
+          .filter(
+            (entry): entry is { kind: "unavailable"; entry: PeerEntry } =>
+              entry.kind === "unavailable",
+          )
+          .map((entry) => entry.entry),
+      };
     },
   });
-  const targetKey = (target: Pick<CommunityPostTarget, "chainId" | "projectId">) =>
-    `${target.chainId}:${target.projectId}`;
-  const currentKey = targetKey(currentTarget);
-  const safeConnected = isSafeConnection(config);
+  const peerTargets = useMemo(() => peerResolution?.targets ?? [], [peerResolution]);
   const availableTargets = useMemo(
     () => (safeConnected ? [currentTarget] : [currentTarget, ...peerTargets]),
     [safeConnected, currentTarget, peerTargets],
   );
+  const allLinkedEntries = useMemo<PeerEntry[]>(() => {
+    const entries: PeerEntry[] = [{ key: currentKey, chainId, projectId }];
+    const seen = new Set([currentKey]);
+    for (const destination of otherDestinations) {
+      const key = targetKey(destination);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let reason: PeerUnavailableReason | undefined;
+      if (!destination.shop.suggestionsEnabled) {
+        reason = "closed";
+      } else if (
+        destination.shop.pricing.currency !== pricing.currency ||
+        destination.shop.pricing.decimals !== pricing.decimals
+      ) {
+        reason = "incompatible";
+      } else {
+        reason = peerResolution?.unavailable.find((entry) => entry.key === key)?.reason;
+      }
+      entries.push({
+        key,
+        chainId: destination.chainId,
+        projectId: destination.projectId,
+        reason,
+      });
+    }
+    for (const missing of peers.unavailable) {
+      const key = targetKey(missing);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({
+        key,
+        chainId: missing.chainId,
+        projectId: missing.projectId,
+        reason: "unavailable",
+      });
+    }
+    for (const project of projects) {
+      const peerChainId = project.chainId as JBChainId;
+      const peerProjectId = BigInt(project.projectId);
+      const key = targetKey({ chainId: peerChainId, projectId: peerProjectId });
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({
+        key,
+        chainId: peerChainId,
+        projectId: peerProjectId,
+        reason: peers.isLoading ? undefined : "no-shop",
+      });
+    }
+    return entries;
+  }, [
+    currentKey,
+    chainId,
+    projectId,
+    otherDestinations,
+    pricing.currency,
+    pricing.decimals,
+    peerResolution,
+    peers.unavailable,
+    peers.isLoading,
+    projects,
+  ]);
+  const checkingPeers =
+    !safeConnected &&
+    (peers.isLoading || (peerCandidates.length > 0 && loadingPeerStatus && !peerResolution));
   const [selectedKeys, setSelectedKeys] = useState<string[]>([currentKey]);
   const chosenTargets = useMemo(
     () => availableTargets.filter((target) => selectedKeys.includes(targetKey(target))),
@@ -281,6 +429,11 @@ export function PostCommunityItemModal({
     [preview],
   );
 
+  // Safe wallets post one chain at a time; reconcile selection if a Safe connects after picking peers.
+  useEffect(() => {
+    if (safeConnected) setSelectedKeys([currentKey]);
+  }, [safeConnected, currentKey]);
+
   const toggleTarget = (key: string) => {
     if (busy || review || savedBatch) return;
     setSelectedKeys((current) => {
@@ -292,12 +445,17 @@ export function PostCommunityItemModal({
     setMessage(null);
   };
 
+  const hasStaleSelection = selectedKeys.some(
+    (key) => !availableTargets.some((target) => targetKey(target) === key),
+  );
   const allOpenSelected =
     availableTargets.length > 1 &&
     availableTargets.every((target) => selectedKeys.includes(targetKey(target)));
   const toggleAllTargets = () => {
     if (busy || review || savedBatch) return;
-    setSelectedKeys(allOpenSelected ? [currentKey] : availableTargets.map(targetKey));
+    setSelectedKeys(
+      allOpenSelected || hasStaleSelection ? [currentKey] : availableTargets.map(targetKey),
+    );
     setMessage(null);
   };
 
@@ -343,7 +501,7 @@ export function PostCommunityItemModal({
     }
     if (encodedUri && (await readPostedTierId(liveClient, target.hook, encodedUri))) {
       throw new ReviewRefusal(
-        `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or picture.`,
+        `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or media.`,
       );
     }
     const liveQuote = await quoteTarget(target, parsedPrice);
@@ -373,7 +531,7 @@ export function PostCommunityItemModal({
       return;
     }
     if (!file) {
-      setMessage("Choose a picture.");
+      setMessage("Choose media.");
       return;
     }
     if (!name.trim()) {
@@ -480,10 +638,11 @@ export function PostCommunityItemModal({
     setPhase("uploading");
     try {
       if (!pinned.current) {
-        const media = file!.type.startsWith("image/")
-          ? await jbCenterIpfs.pinImage(file!)
-          : await jbCenterIpfs.pinMedia(file!);
         const isImage = file!.type.startsWith("image/");
+        const media =
+          isImage && file!.size <= JBCENTER_MAX_IMAGE_BYTES
+            ? await jbCenterIpfs.pinImage(file!)
+            : await jbCenterIpfs.pinMedia(file!);
         const metadata = await jbCenterIpfs.pinJson({
           name: name.trim(),
           description: description.trim() || undefined,
@@ -501,15 +660,15 @@ export function PostCommunityItemModal({
           ) {
             throw new Error(
               review.entries.length > 1
-                ? `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or picture.`
-                : "This exact item is already in the shop. Change its name or picture.",
+                ? `This exact item is already in the shop on ${chainDisplayName(target.chainId)}. Change its name or media.`
+                : "This exact item is already in the shop. Change its name or media.",
             );
           }
         }),
       );
     } catch (error) {
       setPhase("form");
-      setFailure(shortError(error, "Could not upload the picture."));
+      setFailure(shortError(error, "Could not upload media."));
       return;
     }
 
@@ -723,13 +882,60 @@ export function PostCommunityItemModal({
     }
   };
 
+  const handleMediaChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const chosen = event.target.files?.[0] ?? null;
+    if (!chosen) {
+      setFile(null);
+      setPreview(null);
+      setMessage(null);
+      return;
+    }
+    if (chosen.size === 0) {
+      event.target.value = "";
+      setFile(null);
+      setPreview(null);
+      setMessage("This file is empty. Choose another file.");
+      return;
+    }
+    if (!mediaAllowed(chosen)) {
+      event.target.value = "";
+      setFile(null);
+      setPreview(null);
+      setMessage("Choose an image, video, audio, PDF, or text file.");
+      return;
+    }
+    if (chosen.size > MAX_MEDIA_BYTES) {
+      event.target.value = "";
+      setFile(null);
+      setPreview(null);
+      setMessage(`Media must be ${Math.round(MAX_MEDIA_BYTES / (1024 * 1024))} MB or smaller.`);
+      return;
+    }
+    setFile(chosen);
+    setPreview(chosen.type.startsWith("image/") ? URL.createObjectURL(chosen) : null);
+    setMessage(null);
+  };
+
+  const closedChains = allLinkedEntries
+    .filter((entry) => entry.reason === "closed")
+    .map((entry) => chainDisplayName(entry.chainId));
+  const noShopChains = allLinkedEntries
+    .filter((entry) => entry.reason === "no-shop")
+    .map((entry) => chainDisplayName(entry.chainId));
+  const incompatibleChains = allLinkedEntries
+    .filter((entry) => entry.reason === "incompatible")
+    .map((entry) => chainDisplayName(entry.chainId));
+  const unreadableChains = allLinkedEntries
+    .filter((entry) => entry.reason === "unavailable")
+    .map((entry) => chainDisplayName(entry.chainId));
+
   const totalEthValue = review
     ? review.entries.reduce((sum, entry) => sum + entry.quote.value, 0n)
     : 0n;
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add an item</DialogTitle>
           <DialogDescription>
@@ -737,7 +943,7 @@ export function PostCommunityItemModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           {savedBatch ? (
             <div className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="font-medium">
@@ -759,162 +965,236 @@ export function PostCommunityItemModal({
             </div>
           ) : null}
 
-          {availableTargets.length > 1 ? (
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <Label>Chains</Label>
+          <div className="space-y-4 border border-melon-300 p-4 sm:p-5">
+            <div className="flex flex-col gap-4 sm:flex-row">
+              <div className="flex shrink-0 flex-col items-start gap-2">
+                {preview ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local preview before upload
+                  <img
+                    src={preview}
+                    alt=""
+                    className="h-20 w-20 border border-zinc-200 object-cover"
+                  />
+                ) : file ? (
+                  <span className="flex h-20 w-20 flex-col items-center justify-center gap-1 overflow-hidden border border-zinc-200 bg-white px-1 text-center">
+                    <span className="text-2xl">{mediaEmoji(file.type)}</span>
+                    <span className="w-full truncate text-[10px] text-zinc-600">{file.name}</span>
+                  </span>
+                ) : (
+                  <span className="flex h-20 w-20 items-center justify-center border border-dashed border-zinc-300 bg-white text-2xl">
+                    🖼️
+                  </span>
+                )}
+                <label className="relative cursor-pointer border border-zinc-300 bg-white px-3 py-2 text-xs font-medium hover:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-500">
+                  {file ? "Change media" : "Upload media"}
+                  <input
+                    id="community-item-media"
+                    type="file"
+                    accept={SHOP_MEDIA_ACCEPT}
+                    disabled={busy}
+                    className="sr-only"
+                    onChange={handleMediaChange}
+                  />
+                </label>
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-3">
+                <Input
+                  id="community-item-name"
+                  aria-label="Item name"
+                  placeholder="Item name"
+                  value={name}
+                  maxLength={80}
+                  disabled={busy}
+                  className="h-11 bg-white"
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setMessage(null);
+                  }}
+                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <Label htmlFor="community-item-price" className="text-xs">
+                      Price ({pricing.symbol})
+                    </Label>
+                    <Input
+                      id="community-item-price"
+                      inputMode="decimal"
+                      value={price}
+                      placeholder={
+                        rules.minimumPrice > 1n
+                          ? formatShopAmount(rules.minimumPrice, pricing.decimals)
+                          : "0.01"
+                      }
+                      disabled={busy}
+                      className="mt-1 h-11 bg-white tabular-nums"
+                      onChange={(event) => {
+                        setPrice(event.target.value.slice(0, 32));
+                        setMessage(null);
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="community-item-supply" className="text-xs">
+                      Supply
+                    </Label>
+                    <Input
+                      id="community-item-supply"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={supply}
+                      disabled={busy}
+                      className="mt-1 h-11 bg-white tabular-nums"
+                      onChange={(event) => {
+                        setSupply(event.target.value.slice(0, 9));
+                        setMessage(null);
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="community-item-share" className="text-xs">
+                      Your share (%)
+                    </Label>
+                    <Input
+                      id="community-item-share"
+                      inputMode="decimal"
+                      value={maxShare === 0 ? "" : share}
+                      placeholder="0"
+                      disabled={busy || maxShare === 0}
+                      className="mt-1 h-11 bg-white tabular-nums"
+                      onChange={(event) => {
+                        setShare(event.target.value.slice(0, 6));
+                        setMessage(null);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <textarea
+              id="community-item-description"
+              aria-label="Short description (optional)"
+              placeholder="Short description (optional)"
+              value={description}
+              maxLength={500}
+              rows={2}
+              disabled={busy}
+              onChange={(event) => setDescription(event.target.value)}
+              className="w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+            />
+
+            <p className="text-xs text-zinc-600">
+              Up to {pct(rules.maximumSplitPercent)} of each sale can come back to you.
+              {chosenTargets.every((target) => target.projectId === 2n)
+                ? ""
+                : " Croptop adds a 5% fee."}
+            </p>
+          </div>
+
+          <div className="border-t border-zinc-200 pt-5">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs">Add on</Label>
+              {availableTargets.length > 1 || hasStaleSelection ? (
                 <button
                   type="button"
                   disabled={busy || !!review || !!savedBatch}
                   onClick={toggleAllTargets}
                   className="text-xs font-medium text-teal-700 underline decoration-teal-400 underline-offset-4 hover:text-teal-900 disabled:opacity-50"
                 >
-                  {allOpenSelected ? `Only ${chainDisplayName(chainId)}` : "All open chains"}
+                  {allOpenSelected || hasStaleSelection
+                    ? `Only ${chainDisplayName(chainId)}`
+                    : "All open chains"}
                 </button>
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {availableTargets.map((target) => {
-                  const key = targetKey(target);
-                  const active = selectedKeys.includes(key);
-                  const sameChainCount = availableTargets.filter(
-                    (item) => item.chainId === target.chainId,
-                  ).length;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      disabled={busy || !!review || !!savedBatch}
-                      onClick={() => toggleTarget(key)}
-                      className={`border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
-                        active
-                          ? "border-teal-600 bg-teal-50 text-teal-900"
-                          : "border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400"
-                      }`}
-                    >
-                      {chainDisplayName(target.chainId)}
-                      {sameChainCount > 1 ? ` #${target.projectId}` : ""}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-1.5 text-xs text-zinc-600">
+              ) : null}
+            </div>
+            <div
+              role="group"
+              aria-label="Chains to add item on"
+              className="mt-2.5 flex flex-wrap gap-2"
+            >
+              {allLinkedEntries.map((entry) => {
+                const isOpen = availableTargets.some((target) => targetKey(target) === entry.key);
+                const staleSelected = !isOpen && selectedKeys.includes(entry.key);
+                const active = (isOpen || staleSelected) && selectedKeys.includes(entry.key);
+                const sameChainCount = allLinkedEntries.filter(
+                  (item) => item.chainId === entry.chainId,
+                ).length;
+                const hasLogo = entry.chainId in chainIdToLogo;
+                const title = isOpen
+                  ? undefined
+                  : staleSelected
+                    ? `${chainDisplayName(entry.chainId)} is no longer open. Click to remove.`
+                    : safeConnected
+                      ? "Safe wallets add items one chain at a time."
+                      : checkingPeers
+                        ? `Checking ${chainDisplayName(entry.chainId)}…`
+                        : entry.reason === "closed"
+                          ? `Community items are not open on ${chainDisplayName(entry.chainId)}.`
+                          : entry.reason === "no-shop"
+                            ? `No compatible shop on ${chainDisplayName(entry.chainId)}.`
+                            : entry.reason === "incompatible"
+                              ? `${chainDisplayName(entry.chainId)} uses a different shop currency.`
+                              : `Couldn’t read the shop on ${chainDisplayName(entry.chainId)}.`;
+                return (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    aria-pressed={active}
+                    title={title}
+                    disabled={(!isOpen && !staleSelected) || busy || !!review || !!savedBatch}
+                    onClick={() => toggleTarget(entry.key)}
+                    className={`inline-flex min-h-[44px] items-center gap-2 border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      active
+                        ? "border-teal-600 bg-teal-50 text-teal-900"
+                        : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500"
+                    }`}
+                  >
+                    {hasLogo ? <ChainLogo chainId={entry.chainId} width={20} height={20} /> : null}
+                    <span>
+                      {chainDisplayName(entry.chainId)}
+                      {sameChainCount > 1 ? ` #${entry.projectId}` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {availableTargets.length > 1 ? (
+              <p className="mt-2.5 text-xs text-zinc-600">
                 You must buy the first copy on each chain you choose.
                 {chosenTargets.length > 1 ? " Multi-chain items settle from one payment." : ""}
               </p>
-            </div>
-          ) : null}
-
-          <div>
-            <Label htmlFor="community-item-picture">Picture</Label>
-            <input
-              id="community-item-picture"
-              type="file"
-              accept="image/*"
-              disabled={busy}
-              className="mt-1.5 block w-full text-sm"
-              onChange={(event) => {
-                const chosen = event.target.files?.[0] ?? null;
-                setFile(chosen);
-                setPreview(chosen ? URL.createObjectURL(chosen) : null);
-                setMessage(null);
-              }}
-            />
-            {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element -- local preview before upload
-              <img
-                src={preview}
-                alt=""
-                className="mt-2 max-h-40 max-w-full border border-zinc-200"
-              />
+            ) : null}
+            {safeConnected && allLinkedEntries.length > 1 ? (
+              <p className="mt-2 text-xs text-zinc-600">
+                Safe wallets add items one chain at a time.
+              </p>
+            ) : null}
+            {checkingPeers ? (
+              <p className="mt-2 text-xs text-zinc-600">Checking other chains…</p>
+            ) : null}
+            {closedChains.length > 0 ? (
+              <p className="mt-2 text-xs text-zinc-600">
+                Community items are not open on {closedChains.join(", ")}.
+              </p>
+            ) : null}
+            {noShopChains.length > 0 ? (
+              <p className="mt-2 text-xs text-zinc-600">
+                No compatible shop on {noShopChains.join(", ")}.
+              </p>
+            ) : null}
+            {incompatibleChains.length > 0 ? (
+              <p className="mt-2 text-xs text-zinc-600">
+                Different shop currency on {incompatibleChains.join(", ")}.
+              </p>
+            ) : null}
+            {unreadableChains.length > 0 ? (
+              <p className="mt-2 text-xs text-zinc-600">
+                Couldn’t read the shop on {unreadableChains.join(", ")}.
+              </p>
             ) : null}
           </div>
-
-          <div>
-            <Label htmlFor="community-item-name">Name</Label>
-            <Input
-              id="community-item-name"
-              value={name}
-              maxLength={80}
-              disabled={busy}
-              onChange={(event) => {
-                setName(event.target.value);
-                setMessage(null);
-              }}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="community-item-description">Description (optional)</Label>
-            <textarea
-              id="community-item-description"
-              value={description}
-              maxLength={500}
-              rows={2}
-              disabled={busy}
-              onChange={(event) => setDescription(event.target.value)}
-              className="mt-1 w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <Label htmlFor="community-item-price">Price ({pricing.symbol})</Label>
-              <Input
-                id="community-item-price"
-                inputMode="decimal"
-                value={price}
-                placeholder={
-                  rules.minimumPrice > 1n
-                    ? formatShopAmount(rules.minimumPrice, pricing.decimals)
-                    : "0.01"
-                }
-                disabled={busy}
-                className="tabular-nums"
-                onChange={(event) => {
-                  setPrice(event.target.value.slice(0, 32));
-                  setMessage(null);
-                }}
-              />
-            </div>
-            <div>
-              <Label htmlFor="community-item-supply">Supply</Label>
-              <Input
-                id="community-item-supply"
-                type="number"
-                min={1}
-                step={1}
-                value={supply}
-                disabled={busy}
-                className="tabular-nums"
-                onChange={(event) => {
-                  setSupply(event.target.value.slice(0, 9));
-                  setMessage(null);
-                }}
-              />
-            </div>
-            <div>
-              <Label htmlFor="community-item-share">Your share (%)</Label>
-              <Input
-                id="community-item-share"
-                inputMode="decimal"
-                value={share}
-                placeholder="0"
-                disabled={busy || maxShare === 0}
-                className="tabular-nums"
-                onChange={(event) => {
-                  setShare(event.target.value.slice(0, 6));
-                  setMessage(null);
-                }}
-              />
-            </div>
-          </div>
-
-          <p className="text-xs text-zinc-500">
-            Up to {pct(rules.maximumSplitPercent)} of each sale can come back to you.
-            {chosenTargets.every((target) => target.projectId === 2n)
-              ? ""
-              : " Croptop adds a 5% fee."}
-          </p>
 
           {message && !review ? <TxError error={message} /> : null}
         </div>
@@ -996,7 +1276,7 @@ export function PostCommunityItemModal({
             start={() => void handleConfirm()}
             busy={busy}
             complete={settled}
-            status={batchProgress ?? (phase === "uploading" ? "Uploading the picture…" : undefined)}
+            status={batchProgress ?? (phase === "uploading" ? "Uploading media…" : undefined)}
             error={failure}
             onClose={() => {
               if (busy) return;
@@ -1035,7 +1315,7 @@ export function PostCommunityItemModal({
             complete={settled}
             status={
               phase === "uploading"
-                ? "Uploading the picture…"
+                ? "Uploading media…"
                 : phase === "confirming"
                   ? "Waiting for confirmation…"
                   : undefined
