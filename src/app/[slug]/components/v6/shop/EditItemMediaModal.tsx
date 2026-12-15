@@ -2,6 +2,7 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import { mediaProblem, SHOP_MEDIA_ACCEPT } from "@/components/shop/itemDraft";
@@ -143,7 +144,7 @@ export function EditItemMediaModal({
   const { address } = useAccount();
   const peers = useShopDestinations(projects, chainId, projectId);
   const queryClient = useQueryClient();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const copy = COPY[mode];
   const scope = `shop-${mode}:${chainId}:${projectId}:${tier.id}`;
@@ -321,6 +322,19 @@ export function EditItemMediaModal({
                 <Button disabled={busy || gate.blocked} onClick={() => void submit(true)}>
                   {copy.resumeSaved}
                 </Button>
+                <BatchStartOver
+                  saved={pending}
+                  startOver={startOverBatch}
+                  hidden={busy}
+                  onDone={() => {
+                    setPrepared(null);
+                    setReviewing(false);
+                    setPhase("form");
+                    setError(null);
+                    setProgress(null);
+                    setCallProgress([]);
+                  }}
+                />
               </div>
             ) : null}
             <fieldset disabled={frozen} className="space-y-3">

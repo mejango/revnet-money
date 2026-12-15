@@ -114,7 +114,8 @@ const routes = [
   // 690 -> 691: activity share links and the link icon in the feed. Measured 690.1.
   // 691 -> 692: a chain's independent calls in one Relayr entry (SDK batch helpers in the shared relay hook). Measured 691.4.
   // 692 -> 693: ENS names in recipient fields and the shared Relayr payment picker. Measured 692.3.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 693 },
+  // 693 -> 694: Start over for saved multichain batches. Measured 693.8.
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 694 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:
@@ -124,7 +125,8 @@ const routes = [
   // 643 -> 644: activity share links and the link icon in the feed. Measured 643.6.
   // 644 -> 648: the header share link adds about 0.4 KiB to each revnet route and regroups shared chunks:
   // owners gains 4.6 KiB (measured 647.3) while extras loses 5.1.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 648 },
+  // 648 -> 649: Start over for saved multichain batches. Measured 648.4.
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 649 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.

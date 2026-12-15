@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName } from "@/app/constants";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { BatchTxProgress } from "@/components/ui/BatchTxProgress";
 import { LoadingText } from "@/components/ui/LoadingText";
@@ -43,7 +44,8 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
   const hydrated = useHydrated();
   const { address, chainId } = useAccount();
   const queryClient = useQueryClient();
-  const { runBatch, getPendingBatch, recheckPendingRoutingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, recheckPendingRoutingBatch, startOverBatch } =
+    useMultichainBatch();
   const identities = projects.filter((project) => project.version === 6);
   const projectKey = identities
     .map((project) => `${project.chainId}:${project.projectId}`)
@@ -454,6 +456,17 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
                 {checkingSaved ? "Checking saved status…" : "Re-check saved status"}
               </button>
             ) : null}
+            <BatchStartOver
+              saved={resume}
+              startOver={startOverBatch}
+              hidden={busy || checkingSaved}
+              onDone={() => {
+                setOpen(false);
+                setSource(null);
+                setSavedCheck(null);
+                setError(null);
+              }}
+            />
             {ready.length < payments.length && !resume ? (
               <p className="mt-1 text-xs text-zinc-500">Payments in cooldown must wait.</p>
             ) : null}

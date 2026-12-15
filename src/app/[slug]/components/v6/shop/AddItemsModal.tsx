@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName } from "@/app/constants";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import {
@@ -63,7 +64,7 @@ export function AddItemsModal({
 }) {
   const queryClient = useQueryClient();
   const { address } = useAccount();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const scope = `shop-add:${chainId}:${projectId}`;
   const saved = getPendingBatch(scope);
@@ -364,6 +365,18 @@ export function AddItemsModal({
                 <Button disabled={busy || gate.blocked} onClick={() => void submit(true)}>
                   Resume
                 </Button>
+                <BatchStartOver
+                  saved={saved}
+                  startOver={startOverBatch}
+                  hidden={busy}
+                  onDone={() => {
+                    setPrepared(null);
+                    setReviewing(false);
+                    setError(null);
+                    setProgress(null);
+                    setCallProgress([]);
+                  }}
+                />
               </div>
             ) : null}
             <div className="flex flex-col gap-5">

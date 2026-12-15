@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName } from "@/app/constants";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import { CopyButton } from "@/components/CopyButton";
@@ -81,7 +82,7 @@ export function PayerDeployForm({
   tokenSymbol?: string;
 }) {
   const { address } = useAccount();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const { toast } = useToast();
   const scope = `project-payers:${rows
@@ -407,6 +408,17 @@ export function PayerDeployForm({
           >
             Resume
           </ButtonWithWallet>
+          <BatchStartOver
+            saved={pendingBatch}
+            startOver={startOverBatch}
+            hidden={busy}
+            onDone={() => {
+              setReview(null);
+              setError(null);
+              setStatus(null);
+              setCallProgress([]);
+            }}
+          />
           {unverifiedLine(unverifiedResume) ? (
             <p className="mt-2 text-sm text-zinc-600">{unverifiedLine(unverifiedResume)}</p>
           ) : null}

@@ -66,14 +66,21 @@
     },
     {
       "file": "src/hooks/useMultichainBatch.ts",
-      "line": 431,
+      "line": 488,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/multichain-batch.test.tsx"
     },
     {
       "file": "src/hooks/useMultichainBatch.ts",
-      "line": 1197,
+      "line": 464,
+      "api": "request",
+      "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
+      "test": "test/multichain-batch.test.tsx"
+    },
+    {
+      "file": "src/hooks/useMultichainBatch.ts",
+      "line": 1273,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/multichain-batch.test.tsx"
@@ -87,7 +94,7 @@
     },
     {
       "file": "src/hooks/useReviewedRelayr.ts",
-      "line": 2976,
+      "line": 3051,
       "api": "request",
       "boundary": "navigator.locks.request (Web Locks) for cross-tab coordination, never a wallet RPC.",
       "test": "test/reviewed-relayr-hooks.test.tsx"

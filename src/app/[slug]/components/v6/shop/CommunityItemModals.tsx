@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName, chainIdToLogo } from "@/app/constants";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import {
@@ -405,7 +406,7 @@ export function PostCommunityItemModal({
     () => chosenTargets.filter((target) => targetKey(target) !== currentKey),
     [chosenTargets, currentKey],
   );
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const batchScope = `community-post:${chainId}:${projectId}`;
   const savedBatch = getPendingBatch(batchScope);
   const gate = useGroupWriteGate(
@@ -1045,6 +1046,18 @@ export function PostCommunityItemModal({
               >
                 Resume ({savedBatch.completed}/{savedBatch.total})
               </Button>
+              <BatchStartOver
+                saved={savedBatch}
+                startOver={startOverBatch}
+                hidden={busy}
+                onDone={() => {
+                  setReview(null);
+                  setResumingSaved(false);
+                  setPhase("form");
+                  setMessage(null);
+                  setFailure(null);
+                }}
+              />
             </div>
           ) : null}
 
@@ -1518,7 +1531,7 @@ export function CommunitySettingsModal({
   const refresh = useRefreshShop();
   const { address } = useAccount();
   const { run } = useReviewedAction();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const [batchProgress, setBatchProgress] = useState<string | null>(null);
   const [resumingSaved, setResumingSaved] = useState(false);
@@ -2226,6 +2239,19 @@ export function CommunitySettingsModal({
                   Resume
                 </Button>
               </div>
+              <BatchStartOver
+                saved={savedBatch}
+                startOver={startOverBatch}
+                hidden={busy}
+                onDone={() => {
+                  setRunPlan(null);
+                  setResumingSaved(false);
+                  setUsingBatch(false);
+                  setPhase("form");
+                  setMessage(null);
+                  setFailure(null);
+                }}
+              />
             </div>
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
