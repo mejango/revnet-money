@@ -10,11 +10,14 @@ export function useCopy() {
     const timer = setTimeout(() => setState("idle"), 1500);
     return () => clearTimeout(timer);
   }, [state]);
-  const copy = (text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => setState("copied"),
-      () => setState("failed"),
-    );
+  const copy = async (text: string) => {
+    try {
+      // Throws too where the browser has no clipboard.
+      await navigator.clipboard.writeText(text);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
   };
   return { state, copy };
 }

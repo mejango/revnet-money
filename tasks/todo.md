@@ -1,3 +1,19 @@
+# Share link in the revnet header (2026-12-15)
+
+jango: the juicebox.money header has a share link; add one to revnets too, with a tap area that works on phones and feedback on tap.
+
+- [x] Link icon at the header's top right on revnets: copies the page's link with the card version, says "Copied" or "Couldn’t copy"
+- [x] `useCopy` handles a browser with no clipboard
+- [x] Component tests for copied, refused and missing clipboard; browser test for the tap area and its alignment
+
+## Plan refinement
+- **Objective:** Anyone on a revnet's page copies its link with one tap on a 44 by 44 px area and sees whether it worked.
+- **System fit:** `projectCardVersion` stays the one owner of the card version, now read by both the card path and the shared link. The link names the URL on screen, handle or chain slug. The card, metadata and activity sharing are unaffected.
+- **Reuse and simplicity:** Reuse `useCopy`, `LinkIcon` and the header slot that holds the audit prompt on projects that are not revnets. One small new component.
+- **Evidence and unknowns:** juicebox.money's header link is the reference; its 24 by 28 px button was measured live as too small. The slot is empty on revnets today.
+- **Verification:** `test/project-header-audit-prompt.test.tsx`, `test/e2e/project-shape.spec.ts`, then `npm run check`.
+- **Resource budget:** One worktree, one commit, one full gate.
+
 # Lean network: ask less often, never twice (2026-11-16)
 
 jango's rule: a page loads what it needs once, then refreshes about every 30 seconds or on a distinct user action; faster only for a short window after the user sends a transaction. Bendystraw allows 100 requests per minute per IP and every browser query shares the server's budget.

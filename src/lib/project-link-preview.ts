@@ -71,14 +71,12 @@ export function projectPreviewSlogan(...values: Array<string | null | undefined>
 const PROJECT_CARD_DESIGN = 5;
 
 /**
- * The project card's path. Scrapers cache og:image by URL, so everything the card
- * can read without querying holders is folded into `v`. An hourly key refreshes
+ * The project card's version. Scrapers cache a card by URL, so everything the card
+ * can read without querying holders is folded in. An hourly key refreshes
  * ownership-only changes without making normal project navigation wait for the
- * participant index. A handle and its resolved numeric link use the same path.
+ * participant index.
  */
-export function projectCardPath(
-  chainId: number,
-  projectId: number | bigint,
+export function projectCardVersion(
   project: Partial<
     Pick<Project, "name" | "projectTagline" | "description" | "logoUri" | "metadataUri">
   >,
@@ -99,7 +97,16 @@ export function projectCardPath(
   for (let index = 0; index < shown.length; index += 1) {
     hash = Math.imul(hash ^ shown.charCodeAt(index), 0x01000193);
   }
-  return `/api/project-og/${chainId}/${projectId}?v=${PROJECT_CARD_DESIGN}-${(hash >>> 0).toString(36)}`;
+  return `${PROJECT_CARD_DESIGN}-${(hash >>> 0).toString(36)}`;
+}
+
+/** The project card's path. A handle and its resolved numeric link use the same path. */
+export function projectCardPath(
+  chainId: number,
+  projectId: number | bigint,
+  ...shown: Parameters<typeof projectCardVersion>
+): string {
+  return `/api/project-og/${chainId}/${projectId}?v=${projectCardVersion(...shown)}`;
 }
 
 /** Keep unlike treasury assets separate instead of presenting a fake total. */

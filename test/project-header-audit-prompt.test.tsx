@@ -34,11 +34,12 @@ const basePrompt = promptFor(8453, 13n);
 const ethPrompt = promptFor(1, 3n);
 
 const operatorPromise = Object.assign(Promise.resolve(null), { status: "fulfilled", value: null });
-const header = (auditPrompt: string | undefined) => (
+const header = (auditPrompt: string | undefined, sharePath?: string) => (
   <Suspense fallback="Loading header">
     <Header
       isRevnet
       auditPrompt={auditPrompt}
+      sharePath={sharePath}
       createdAt={0}
       operatorPromise={operatorPromise}
       projects={[
@@ -172,5 +173,26 @@ describe("project copy audit prompt", () => {
     await act(async () => settle());
     expect(copyButton()).toBeInTheDocument();
     expect(vi.getTimerCount()).toBe(idleTimers);
+  });
+});
+
+describe("project share link", () => {
+  const share = () => screen.getByRole("button", { name: "Share" });
+
+  it("copies this page's versioned link, says so, then resets", async () => {
+    await act(async () => void render(header(undefined, "/base:13?v=5-abc")));
+    await click(share());
+    expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/base:13?v=5-abc`);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(share()).toBeInTheDocument();
+  });
+
+  it.each(["denied", "missing"])("says the copy failed when the clipboard is %s", async (kind) => {
+    if (kind === "missing") Reflect.deleteProperty(navigator, "clipboard");
+    else writeText.mockRejectedValueOnce(new Error("denied"));
+    await act(async () => void render(header(undefined, "/base:13?v=5-abc")));
+    await click(share());
+    expect(screen.getByRole("button", { name: "Couldn’t copy" })).toBeInTheDocument();
   });
 });

@@ -100,6 +100,48 @@ test("fixture project renders its contract-hydrated production shape", async ({
     expect(menuBox!.x).toBeGreaterThanOrEqual(sidebarBox!.x + sidebarBox!.width);
   }
 
+  // The share link is a full-size tap area whose icon stays inside the header's right edge, clear of the title.
+  const share = page.locator("header").getByRole("button", { name: "Share", exact: true });
+  const placement = await share.evaluate((button) => {
+    const area = button.getBoundingClientRect();
+    const icon = button.querySelector("svg")!.getBoundingClientRect();
+    const header = button.closest("header")!;
+    const title = document.createRange();
+    title.selectNodeContents(header.querySelector("h1")!);
+    return {
+      width: area.width,
+      height: area.height,
+      iconInset: header.getBoundingClientRect().right - icon.right,
+      overlapsTitle: [...title.getClientRects()].some(
+        (rect) =>
+          rect.left < area.right &&
+          area.left < rect.right &&
+          rect.top < area.bottom &&
+          area.top < rect.bottom,
+      ),
+    };
+  });
+  expect(placement.width).toBeGreaterThanOrEqual(44);
+  expect(placement.height).toBeGreaterThanOrEqual(44);
+  expect(placement.iconInset).toBeGreaterThanOrEqual(0);
+  expect(placement.iconInset).toBeLessThanOrEqual(4);
+  expect(placement.overlapsTitle).toBe(false);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => void Reflect.set(window, "copiedLink", value),
+      },
+    });
+  });
+  await share.click();
+  await expect(
+    page.locator("header").getByRole("button", { name: "Copied", exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "copiedLink"))).toMatch(
+    /\/eth:1\?v=\d+-[a-z0-9]+$/u,
+  );
+
   const about = page.getByRole("heading", { name: "About", exact: true });
   if ((viewport?.width ?? 0) <= 800) {
     await expect(about).toBeHidden();
