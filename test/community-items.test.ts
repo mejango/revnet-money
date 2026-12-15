@@ -21,6 +21,7 @@ import {
   quotePost,
   readCommunityStatus,
   readPostedTierId,
+  snapshotCommunitySettingsPreconditions,
 } from "@/lib/community-items-calls";
 import { ctPublisherAbi } from "@/lib/ct-publisher-abi";
 import { jbPermissionsAbi, NATIVE_TOKEN } from "@bananapus/nana-sdk-core";
@@ -502,5 +503,42 @@ describe("community items", () => {
     if (decoded.functionName !== "mintFrom") throw new Error("unexpected function");
     expect(decoded.args[1][0].splitPercent).toBe(400_000_000);
     expect(decoded.args[1][0].splits[1].projectId).toBe(77n);
+  });
+
+  it("snapshots the owner, rules and publisher row a settings write depends on", async () => {
+    const asked: { to: string; data: string }[] = [];
+    const client = {
+      call: async (request: { to: string; data: string }) => {
+        asked.push(request);
+        return { data: `0x0${asked.length}` };
+      },
+    } as unknown as PublicClient;
+    const conditions = await snapshotCommunitySettingsPreconditions(client, {
+      chainId: 8453,
+      projectId: 13n,
+      hook,
+      owner,
+    });
+    expect(conditions.owner.address).toBe(hook);
+    expect(conditions.rules.address).toBe(CT_PUBLISHER);
+    expect(conditions.rules.data).toBe(
+      encodeFunctionData({
+        abi: ctPublisherAbi,
+        functionName: "allowanceFor",
+        args: [hook, BigInt(COMMUNITY_CATEGORY)],
+      }),
+    );
+    expect(conditions.permissions.data).toBe(
+      encodeFunctionData({
+        abi: jbPermissionsAbi,
+        functionName: "permissionsOf",
+        args: [CT_PUBLISHER, owner, 13n],
+      }),
+    );
+    // Each condition keeps the exact bytes its own read returned.
+    for (const condition of Object.values(conditions)) {
+      const index = asked.findIndex((request) => request.data === condition.data);
+      expect(condition.expected).toBe(`0x0${index + 1}`);
+    }
   });
 });

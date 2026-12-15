@@ -471,6 +471,47 @@ export async function snapshotPostDuplicatePrecondition(
   return { address: CT_PUBLISHER, data, expected: result.data ?? "0x" };
 }
 
+/**
+ * Snapshot what a settings write depends on: the shop's owner, the category's rules (the criteria
+ * call rewrites its supply bounds) and the publisher's permission row (the grant replaces it whole).
+ * A saved call is refused at signing and on resume once any of them has changed.
+ */
+export async function snapshotCommunitySettingsPreconditions(
+  client: PublicClient,
+  {
+    chainId,
+    projectId,
+    hook,
+    owner,
+  }: { chainId: JBChainId; projectId: bigint; hook: Address; owner: Address },
+) {
+  const snapshot = async (address: Address, data: Hex) => ({
+    address,
+    data,
+    expected: (await client.call({ to: address, data })).data ?? ("0x" as Hex),
+  });
+  const [ownerOf, rules, permissions] = await Promise.all([
+    snapshot(hook, encodeFunctionData({ abi: jb721TiersHookAbi, functionName: "owner" })),
+    snapshot(
+      CT_PUBLISHER,
+      encodeFunctionData({
+        abi: ctPublisherAbi,
+        functionName: "allowanceFor",
+        args: [hook, BigInt(COMMUNITY_CATEGORY)],
+      }),
+    ),
+    snapshot(
+      getJBContractAddress(JBCoreContracts.JBPermissions, 6, chainId),
+      encodeFunctionData({
+        abi: jbPermissionsAbi,
+        functionName: "permissionsOf",
+        args: [CT_PUBLISHER, owner, projectId],
+      }),
+    ),
+  ]);
+  return { owner: ownerOf, rules, permissions };
+}
+
 /** Open the community category to everyone, or close it again; either keeps the owner's settings readable. */
 export function buildCommunityCriteriaRequest({
   chainId,

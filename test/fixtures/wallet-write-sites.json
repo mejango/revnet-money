@@ -604,7 +604,7 @@
           "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
           "handleResumeSaved",
           "runBatch",
-          1
+          2
         ],
         [
           "reviewed-action-hook",
@@ -614,10 +614,24 @@
           1
         ],
         [
+          "reviewed-multichain-hook",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "CommunitySettingsModal",
+          "useMultichainBatch",
+          1
+        ],
+        [
           "reviewed-action",
           "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
           "submit",
           "run",
+          1
+        ],
+        [
+          "reviewed-multichain-batch",
+          "src/app/[slug]/components/v6/shop/CommunityItemModals.tsx",
+          "submit",
+          "runBatch",
           1
         ],
         [
