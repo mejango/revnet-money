@@ -699,7 +699,10 @@ export function AddStageDialog({
                                                       <div className="min-w-0 flex-1">
                                                         <input
                                                           aria-label={`${chainDisplayName(chainId)} recipient`}
-                                                          className={cn(perChainInputClassName, "w-full")}
+                                                          className={cn(
+                                                            perChainInputClassName,
+                                                            "w-full",
+                                                          )}
                                                           placeholder="ENS name or 0x…"
                                                           value={
                                                             entry?.address ??
