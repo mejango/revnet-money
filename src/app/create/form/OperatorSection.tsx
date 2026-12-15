@@ -1,5 +1,6 @@
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import { useFormContext } from "@/lib/forms";
 import { OPERATOR_LIMITS, OPERATOR_POWERS } from "@/lib/protocolConcepts";
 import { sortChains } from "@/lib/utils";
@@ -188,7 +189,7 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
               id="operatorAddress"
               aria-label="Revnet operator address"
               className={inputClassName}
-              placeholder="0x"
+              placeholder="ENS name or 0x…"
               disabled={disabled}
               value={perChain ? "" : (entryFor(sortedChains[0])?.address ?? "")}
               // One address is the common case; the per-chain rows below are the exception, so
@@ -196,6 +197,12 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
               onChange={(event) => setEveryAddress(event.target.value)}
               hidden={perChain}
             />
+            {perChain ? null : (
+              <EnsNameLookup
+                value={entryFor(sortedChains[0])?.address ?? ""}
+                onResolved={setEveryAddress}
+              />
+            )}
             {sortedChains.length > 1 ? (
               <label
                 className="mt-2 flex w-fit items-center gap-2 text-md italic text-zinc-400"
@@ -224,14 +231,20 @@ export function OperatorSection({ disabled = false }: { disabled?: boolean }) {
                       <ChainLogo chainId={chain} width={20} height={20} />
                       <span className="text-zinc-400">{chainDisplayName(chain)}</span>
                     </div>
-                    <input
-                      aria-label={`${chainDisplayName(chain)} operator address`}
-                      className={inputClassName}
-                      placeholder="0x"
-                      disabled={disabled}
-                      value={entryFor(chain)?.address ?? ""}
-                      onChange={(event) => setAddress(chain, event.target.value)}
-                    />
+                    <div className="min-w-0 flex-1">
+                      <input
+                        aria-label={`${chainDisplayName(chain)} operator address`}
+                        className={inputClassName}
+                        placeholder="ENS name or 0x…"
+                        disabled={disabled}
+                        value={entryFor(chain)?.address ?? ""}
+                        onChange={(event) => setAddress(chain, event.target.value)}
+                      />
+                      <EnsNameLookup
+                        value={entryFor(chain)?.address ?? ""}
+                        onResolved={(to) => setAddress(chain, to)}
+                      />
+                    </div>
                   </div>
                 ))
               : null}

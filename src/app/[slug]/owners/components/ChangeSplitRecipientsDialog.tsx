@@ -3,6 +3,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { Field } from "@/app/create/form/Fields";
 import { ChainLogo } from "@/components/ChainLogo";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import { PermissionStatus } from "@/components/PermissionStatus";
 import { StickyGroupFields } from "@/components/sticky/StickyGroupFields";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
@@ -562,35 +563,43 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                       const isHook = split.kind === "hook";
                                       const rowName = `chains.${chainIdx}.splits.${splitIdx}`;
                                       const beneficiaryField = (
-                                        <Field
-                                          name={`${rowName}.beneficiary`}
-                                          type="text"
-                                          aria-label={
-                                            sticky
-                                              ? "Sticky token"
-                                              : rowKind === "project"
-                                                ? "Token beneficiary"
-                                                : rowKind === "custom"
-                                                  ? "Hook recipient"
-                                                  : undefined
-                                          }
-                                          className="h-9"
-                                          width={
-                                            rowKind === "address"
-                                              ? "min-w-40 flex-1"
-                                              : "w-full min-w-0"
-                                          }
-                                          placeholder={
-                                            sticky
-                                              ? "0x… (Sticky token)"
-                                              : rowKind === "project"
-                                                ? "0x… (gets its tokens)"
-                                                : rowKind === "custom"
-                                                  ? "0x… (recipient, optional)"
-                                                  : "0x..."
-                                          }
-                                          required={rowKind !== "custom"}
-                                        />
+                                        <>
+                                          <Field
+                                            name={`${rowName}.beneficiary`}
+                                            type="text"
+                                            aria-label={
+                                              sticky
+                                                ? "Sticky token"
+                                                : rowKind === "project"
+                                                  ? "Token beneficiary"
+                                                  : rowKind === "custom"
+                                                    ? "Hook recipient"
+                                                    : undefined
+                                            }
+                                            className="h-9"
+                                            width={
+                                              rowKind === "address"
+                                                ? "min-w-40 flex-1"
+                                                : "w-full min-w-0"
+                                            }
+                                            placeholder={
+                                              sticky
+                                                ? "0x… (Sticky token)"
+                                                : rowKind === "project"
+                                                  ? "0x… (gets its tokens)"
+                                                  : rowKind === "custom"
+                                                    ? "0x… (recipient, optional)"
+                                                    : "ENS name or 0x…"
+                                            }
+                                            required={rowKind !== "custom"}
+                                          />
+                                          <EnsNameLookup
+                                            value={split.beneficiary ?? ""}
+                                            onResolved={(to) =>
+                                              setFieldValue(`${rowName}.beneficiary`, to)
+                                            }
+                                          />
+                                        </>
                                       );
                                       return (
                                         <div

@@ -4,6 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import { CopyButton } from "@/components/CopyButton";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Input } from "@/components/ui/input";
 import {
@@ -470,7 +471,14 @@ export function PayerDeployForm({
                       invalidate();
                     }}
                     disabled={busy}
-                    placeholder="0x…"
+                    placeholder="ENS name or 0x…"
+                  />
+                  <EnsNameLookup
+                    value={beneficiary}
+                    onResolved={(to) => {
+                      setBeneficiary(to);
+                      invalidate();
+                    }}
                   />
                   <PerChainOverrides
                     label="beneficiary"
@@ -558,7 +566,14 @@ export function PayerDeployForm({
                     invalidate();
                   }}
                   disabled={busy}
-                  placeholder="0x…"
+                  placeholder="ENS name or 0x…"
+                />
+                <EnsNameLookup
+                  value={admin}
+                  onResolved={(to) => {
+                    setAdmin(to);
+                    invalidate();
+                  }}
                 />
                 <PerChainOverrides
                   label="admin"
@@ -787,7 +802,11 @@ function PerChainOverrides({
                 value={values[row.chainId] ?? ""}
                 onChange={(e) => onChange({ ...values, [row.chainId]: e.target.value })}
                 disabled={disabled}
-                placeholder={fallback || "0x…"}
+                placeholder={fallback || "ENS name or 0x…"}
+              />
+              <EnsNameLookup
+                value={values[row.chainId] ?? ""}
+                onResolved={(to) => onChange({ ...values, [row.chainId]: to })}
               />
             </label>
           ))}
