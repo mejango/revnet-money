@@ -232,7 +232,7 @@ describe("reachable selected-chain payouts", () => {
       total: 2,
     });
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved payouts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await waitFor(() =>
       expect(mocks.runBatch).toHaveBeenCalledWith(
         expect.objectContaining({ scope: "payouts:42161:99,8453:42", calls: [] }),

@@ -228,7 +228,7 @@ export function ProjectDiagnosticsProvider({
                 void query.refetch();
               }}
             >
-              Retry checks
+              Try again
             </button>
             <button
               type="button"
@@ -291,7 +291,7 @@ export function ProjectDataNotice({
             });
           }}
         >
-          {pending ? "Retrying…" : "Retry"}
+          {pending ? "Retrying…" : "Try again"}
         </button>
         <CheckDeploymentButton />
       </div>

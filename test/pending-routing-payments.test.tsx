@@ -278,7 +278,7 @@ describe("payment recovery", () => {
     );
     const rendered = setup();
     await screen.findByText("14 payments ready to retry.");
-    expect(screen.queryByRole("button", { name: "Resume saved batch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Re-check saved status" })).toBeNull();
     expect(screen.queryByText(/Saved batch:/)).toBeNull();
     expect(screen.queryByText(/A wallet submission has an unknown result/)).toBeNull();
@@ -340,7 +340,7 @@ describe("payment recovery", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(14);
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Resume saved batch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(mocks.prepare).toHaveBeenCalledTimes(28);
   });
 
@@ -425,7 +425,7 @@ describe("payment recovery", () => {
         .getAllByRole("button", { name: "Retry payment" })
         .every((button) => button.hasAttribute("disabled")),
     ).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved batch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(within(await screen.findByRole("dialog")).queryByRole("checkbox")).toBeNull();
     expect(mocks.prepare).not.toHaveBeenCalled();
   });
@@ -453,7 +453,7 @@ describe("payment recovery", () => {
       total: 2,
     });
     setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Resume saved batch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
     await waitFor(() =>
       expect(mocks.batch).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -490,7 +490,7 @@ describe("payment recovery", () => {
     setup();
     expect(await screen.findByText("7 payments need processing.")).toBeTruthy();
     expect(screen.getAllByText("Checking payment amount")).toHaveLength(7);
-    expect(screen.getByRole("button", { name: "Resume saved batch" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
     expect(screen.getByText(/Saved batch: 0 of 3 attempts handled/)).toBeTruthy();
     expect(mocks.prepare).not.toHaveBeenCalled();
     finish();
@@ -539,7 +539,7 @@ describe("payment recovery", () => {
     const rendered = setup();
     const release = holdPreparation();
     fireEvent.click(await screen.findByRole("button", { name: "Retry all payments" }));
-    expect(screen.queryByRole("button", { name: "Resume saved batch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(screen.queryByText(/Saved batch:/)).toBeNull();
     // A later journal update must not silently change the selection under review.
     await waitFor(() => expect(mocks.prepare).toHaveBeenCalled());
@@ -605,7 +605,7 @@ describe("payment recovery", () => {
       state: "submitting",
     });
     setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Resume saved batch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByText("The previous wallet submission has an unknown result."),
@@ -634,7 +634,7 @@ describe("payment recovery", () => {
     );
     setup();
     expect(await screen.findByRole("button", { name: "Retry all payments" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Resume saved batch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
     expect(mocks.recheck).toHaveBeenCalledTimes(1);
     expect(mocks.batch).not.toHaveBeenCalled();
     expect(mocks.prepare).not.toHaveBeenCalled();
@@ -652,7 +652,7 @@ describe("payment recovery", () => {
     mocks.batch.mockResolvedValueOnce({ status: "pending", hashes: [] });
     setup();
     await waitFor(() => expect(mocks.recheck).toHaveBeenCalledTimes(1));
-    fireEvent.click(await screen.findByRole("button", { name: "Resume saved batch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
     await screen.findByRole("button", { name: "Try again" });
     mocks.recheck.mockResolvedValue({ ...first, id: "other", scope: "other-scope" });
     fireEvent.click(screen.getByRole("button", { name: "Re-check saved status" }));
@@ -684,7 +684,7 @@ describe("payment recovery", () => {
       mocks.batch.mock.calls[0][0].onBeforePayment();
       mocks.batch.mock.calls[0][0].onProgress("Checking payment and 1 transaction result…");
     });
-    expect(screen.getByRole("button", { name: "Resume saved batch" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
     expect(mocks.recheck).not.toHaveBeenCalled();
     expect(screen.queryByText(/Another multichain batch/)).toBeNull();
 
@@ -772,7 +772,7 @@ describe("payment recovery", () => {
     expect(close).toBeDisabled();
     expect(within(dialog).getByRole("status")).toHaveTextContent("Preparing routing…");
     expect(within(dialog).queryByRole("button", { name: "Cancel" })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
     fireEvent.click(close);
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.pointerDown(dialog);
@@ -938,7 +938,7 @@ describe("payment recovery", () => {
     expect(items[0]).toHaveAttribute("data-state", "pending");
     expect(items[1]).toHaveAttribute("data-state", "active");
     expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
-    expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
 
     act(() => {
       options.onProgress("13 of 14 results checked. 12 confirmed; 1 reverted; 1 waiting.");
@@ -996,7 +996,7 @@ describe("payment recovery", () => {
 
     const done = await within(dialog).findByRole("button", { name: "Done" });
     expect(dialog).toHaveTextContent(/Routing review complete/);
-    expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Cancel" })).toBeNull();
     const routed = within(dialog).getAllByRole("listitem");
     expect(routed).toHaveLength(1);

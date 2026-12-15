@@ -252,7 +252,7 @@ function PoolReadFailed({
         disabled={retrying}
         onClick={onRetry}
       >
-        {retrying ? "Retrying…" : "Retry"}
+        {retrying ? "Retrying…" : "Try again"}
       </button>
     </p>
   );
@@ -1393,7 +1393,7 @@ function MovableLiquidity({
       <p role="status" className="mt-2 text-xs text-red-600">
         Could not check for liquidity left in the old pool.{" "}
         <button type="button" className="underline" onClick={() => void movable.refetch()}>
-          Retry
+          Try again
         </button>
       </p>
     );

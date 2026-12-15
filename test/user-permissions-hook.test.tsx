@@ -267,7 +267,7 @@ describe("metadata permission availability", () => {
     });
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Retry permissions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit metadata" })).toBeNull();
   });
 
@@ -285,7 +285,7 @@ describe("metadata permission availability", () => {
         resolve = done;
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry permissions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Checking permissions");
     expect(screen.queryByRole("button", { name: "Edit metadata" })).toBeNull();
     await act(async () => {
@@ -311,7 +311,7 @@ describe("metadata permission availability", () => {
         resolve = done;
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry permissions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Checking permissions…" })).toBeDisabled(),
     );

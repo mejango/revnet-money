@@ -202,6 +202,6 @@ describe("loan source display", () => {
     const row = screen.getByRole("button", { name: "Repay" }).closest("tr")!;
     expect(within(row).getByText("Unavailable")).toBeTruthy();
     expect(within(row).queryByText("0 ETH")).toBeNull();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

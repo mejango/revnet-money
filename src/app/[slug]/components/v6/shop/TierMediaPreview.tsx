@@ -54,7 +54,7 @@ export function TierMediaPreview({
           onClick={() => setFailedSource(null)}
           className="relative z-10 rounded-sm px-1 font-medium underline underline-offset-2"
         >
-          Retry
+          Try again
         </button>
       </div>
     );

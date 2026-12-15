@@ -157,9 +157,9 @@ export function OwnerDistributionBatchButton({
         onClick={() => void review()}
       >
         {saved
-          ? `Resume saved batch (${saved.completed}/${saved.total} confirmed)`
+          ? `Resume (${saved.completed}/${saved.total} confirmed)`
           : pending
-            ? `Continue ${label.toLowerCase()}`
+            ? "Resume"
             : label}
       </ButtonWithWallet>
       {gate.line ? <p className="text-xs text-zinc-600">{gate.line}</p> : null}

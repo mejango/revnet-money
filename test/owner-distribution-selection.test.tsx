@@ -241,7 +241,7 @@ describe("owner distribution batch", () => {
         prepare={prepare}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved batch (2/3 confirmed)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume (2/3 confirmed)" }));
     await waitFor(() =>
       expect(state.runBatch).toHaveBeenCalledWith(
         expect.objectContaining({ calls: [], scope: "test" }),
@@ -266,9 +266,7 @@ describe("owner distribution batch", () => {
         prepare={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Resume saved batch (2/3 confirmed)" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Resume (2/3 confirmed)" })).toBeDisabled();
     expect(screen.getByText("A project listed here isn't linked onchain.")).toBeInTheDocument();
     expect(state.runBatch).not.toHaveBeenCalled();
   });
@@ -476,8 +474,6 @@ describe("selected owner action destinations", () => {
     state.unavailable = true;
     state.getPendingBatch.mockReturnValue({ label: "Auto issue", total: 2, completed: 1 });
     render(<V6AutoIssuanceSubtab projects={[{ chainId: 10, projectId: 91 }] as ProjectItem[]} />);
-    expect(
-      screen.getByRole("button", { name: "Resume saved batch (1/2 confirmed)" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Resume (1/2 confirmed)" })).toBeEnabled();
   });
 });

@@ -359,7 +359,7 @@ export function AddItemsModal({
                   again.
                 </p>
                 <Button disabled={busy || gate.blocked} onClick={() => void submit(true)}>
-                  Resume saved shop update
+                  Resume
                 </Button>
               </div>
             ) : null}
@@ -504,7 +504,7 @@ export function AddItemsModal({
                 connectWalletText="Connect Wallet"
                 className="bg-teal-500 text-melon-950 hover:bg-teal-600"
               >
-                {prepared ? "Continue reviewed update" : "Add items"}
+                {prepared ? "Resume" : "Add items"}
               </ButtonWithWallet>
             </div>
           </>

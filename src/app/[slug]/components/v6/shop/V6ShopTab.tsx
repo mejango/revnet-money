@@ -119,7 +119,7 @@ function ShopTabInner({ projects }: { projects: ProjectItem[] }) {
                   void media.retryFailed().finally(() => setRetryingMedia(false));
                 }}
               >
-                {retryingMedia || media.isFetching ? "Retrying details…" : "Retry details"}
+                {retryingMedia || media.isFetching ? "Retrying…" : "Try again"}
               </button>
             </p>
           ) : null}

@@ -189,7 +189,7 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
             className="mt-2"
             onClick={() => void submit(true)}
           >
-            Resume saved payouts
+            Resume
           </ButtonWithWallet>
         </div>
       ) : null}

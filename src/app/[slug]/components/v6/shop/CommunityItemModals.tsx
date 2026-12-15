@@ -1072,7 +1072,7 @@ export function PostCommunityItemModal({
                 disabled={busy}
                 onClick={() => void handleResumeSaved()}
               >
-                Resume saved submission ({savedBatch.completed}/{savedBatch.total})
+                Resume ({savedBatch.completed}/{savedBatch.total})
               </Button>
             </div>
           ) : null}
@@ -2256,7 +2256,7 @@ export function CommunitySettingsModal({
                   onClick={() => void handleResumeSaved()}
                   disabled={busy}
                 >
-                  Resume saved update
+                  Resume
                 </Button>
               </div>
             </div>
@@ -2422,7 +2422,7 @@ export function CommunitySettingsModal({
               disabled={busy}
             >
               {savedBatch
-                ? "Resume saved update"
+                ? "Resume"
                 : allSelectedOpen
                   ? "Save"
                   : anySelectedOpen

@@ -422,7 +422,7 @@ describe("the Safe queue's execute-all confirm", () => {
   it("allows retrying failed checks without a wallet request", async () => {
     mocks.quote.mockRejectedValueOnce(new Error("Quote temporarily unavailable"));
     const confirm = await openBatch();
-    fireEvent.click(await within(confirm).findByRole("button", { name: "Retry checks" }));
+    fireEvent.click(await within(confirm).findByRole("button", { name: "Try again" }));
     await within(confirm).findByRole("button", { name: "Pay" });
     expect(mocks.quote).toHaveBeenCalledTimes(2);
     expect(mocks.pay).not.toHaveBeenCalled();
@@ -438,7 +438,7 @@ describe("the Safe queue's execute-all confirm", () => {
     expect(
       await within(confirm).findByText("Transaction simulation failed on chain 1: GS013"),
     ).toBeVisible();
-    expect(within(confirm).getByRole("button", { name: "Retry checks" })).toBeEnabled();
+    expect(within(confirm).getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(confirm).not.toHaveTextContent(/Relayr|nothing was (?:sent|paid)|no payment was sent/i);
     expect(failure.message).toBe("Relayr HTTP 406: SimulationReverted on chain 1: GS013");
     expect(failure.cause).toBe(cause);
@@ -475,7 +475,7 @@ describe("the Safe queue's execute-all confirm", () => {
     mocks.quote.mockRejectedValue(new RelayrRecoveryError(activity));
     const confirm = await openBatch();
     const check = await within(confirm).findByRole("button", { name: "Check status" });
-    expect(within(confirm).queryByRole("button", { name: "Retry checks" })).toBeNull();
+    expect(within(confirm).queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(confirm).getByText("saved-bundle")).toBeVisible();
     fireEvent.click(check);
     await waitFor(() =>

@@ -1048,7 +1048,7 @@ export function SafeQueueCard({
             : "Check Safe nonces"
           : batch.quote
             ? "Pay"
-            : "Retry checks"
+            : "Try again"
     : null;
 
   return (
@@ -1125,7 +1125,7 @@ export function SafeQueueCard({
                     aria-label={`Retry ${chainName(row.chainId)} queue`}
                     onClick={() => void retryQueue(row)}
                   >
-                    Retry queue checks
+                    Try again
                   </button>
                 ) : null}
               </div>
@@ -1143,7 +1143,7 @@ export function SafeQueueCard({
                   aria-label={`Retry ${chainName(row.chainId)} queue`}
                   onClick={() => void retryQueue(row)}
                 >
-                  Retry queue checks
+                  Try again
                 </button>
               </p>
             ) : row.transactions.length === 0 ? (

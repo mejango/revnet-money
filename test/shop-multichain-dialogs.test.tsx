@@ -202,8 +202,8 @@ describe("selected-chain shop dialogs", () => {
   });
 
   it.each([
-    { kind: "add" as const, resume: "Resume saved shop update" },
-    { kind: "media" as const, resume: "Resume saved media update" },
+    { kind: "add" as const, resume: "Resume" },
+    { kind: "media" as const, resume: "Resume" },
   ])(
     "wallet-action:shop-items holds a saved $kind update while inventories load and a group pair is not linked onchain",
     ({ kind, resume }) => {
@@ -245,7 +245,7 @@ describe("selected-chain shop dialogs", () => {
     mocks.saved = true;
     mocks.destinations = [];
     mount("add");
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved shop update" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await waitFor(() =>
       expect(mocks.runBatch).toHaveBeenLastCalledWith(
         expect.objectContaining({ scope: "shop-add:1:7", calls: [] }),
@@ -356,7 +356,7 @@ describe("selected-chain shop dialogs", () => {
     mocks.saved = true;
     mocks.destinations = [];
     mount("media");
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved media update" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await waitFor(() =>
       expect(mocks.runBatch).toHaveBeenCalledWith(
         expect.objectContaining({

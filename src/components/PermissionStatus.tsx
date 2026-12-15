@@ -18,7 +18,7 @@ export function PermissionStatus({ isLoading, isError, isFetching, refetch, deni
       <div className="space-y-2 text-sm">
         <p role="alert">Could not verify your project permissions.</p>
         <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-          {isFetching ? "Checking permissions…" : "Retry permissions"}
+          {isFetching ? "Checking permissions…" : "Try again"}
         </Button>
       </div>
     );
