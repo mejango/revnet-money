@@ -86,8 +86,7 @@ function component() {
 }
 
 async function confirmPayment() {
-  fireEvent.click(screen.getByRole("combobox"));
-  fireEvent.click(screen.getByRole("option", { name: "Ethereum (1 ETH)" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Pay and launch" }));
   await waitFor(() => expect(mocks.sendRelayrTx).toHaveBeenCalledTimes(1));
 }
@@ -122,7 +121,7 @@ describe("PayAndDeploy settlement", () => {
           revnetTokenSymbol="REV"
         />,
       );
-      expect(screen.getByRole("combobox")).toHaveTextContent("Select chain");
+      expect(screen.getByRole("combobox")).toHaveDisplayValue("Choose a chain");
       expect(screen.getByRole("button", { name: "Pay and launch" })).toBeDisabled();
     },
   );
@@ -137,8 +136,7 @@ describe("PayAndDeploy settlement", () => {
         rebuildStaleQuote={rebuild}
       />,
     );
-    fireEvent.click(screen.getByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Ethereum (1 ETH)" }));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay and launch" }));
     await waitFor(() => expect(rebuild).toHaveBeenCalledOnce());
     await waitFor(() =>

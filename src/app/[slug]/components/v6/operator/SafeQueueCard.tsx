@@ -1,5 +1,6 @@
 "use client";
 
+import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import {
   sameSafeRelayrIntents,
@@ -1338,35 +1339,14 @@ export function SafeQueueCard({
             batch.done ? null : (
               <div className="space-y-3">
                 {batch.quote && !batch.done ? (
-                  <label className="block text-sm">
-                    Pay network fee on
-                    <select
-                      className="mt-2 block w-fit max-w-full border border-melon-300 bg-white p-2 pr-10"
-                      value={batch.paymentChainId ?? ""}
-                      disabled={batch.running}
-                      onChange={(event) =>
-                        setBatch((current) =>
-                          current
-                            ? {
-                                ...current,
-                                paymentChainId: event.target.value
-                                  ? Number(event.target.value)
-                                  : null,
-                              }
-                            : current,
-                        )
-                      }
-                    >
-                      <option value="" disabled>
-                        Select a payment chain
-                      </option>
-                      {relayrPaymentOptions(batch.quote.payment_info).map((option) => (
-                        <option key={option.chainId} value={option.chainId}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <RelayrPaymentSelect
+                    options={relayrPaymentOptions(batch.quote.payment_info)}
+                    value={batch.paymentChainId ?? null}
+                    onValueChange={(paymentChainId) =>
+                      setBatch((current) => (current ? { ...current, paymentChainId } : current))
+                    }
+                    disabled={batch.running}
+                  />
                 ) : null}
                 {batchAction ? (
                   <div className="flex justify-end">
