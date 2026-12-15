@@ -2,6 +2,7 @@ import { chainDisplayName } from "@/app/constants";
 import type { SplitDraft } from "@/app/create/types";
 import { ChainLogo } from "@/components/ChainLogo";
 import { ChainSelector } from "@/components/ChainSelector";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import { StickyGroupFields } from "@/components/sticky/StickyGroupFields";
 import { StickyTokenStatus } from "@/components/sticky/StickyTokenStatus";
 import { Button } from "@/components/ui/button";
@@ -391,34 +392,44 @@ export function AddStageDialog({
                                 const rowKind = splitRowKind(split);
                                 const isHook = split.kind === "hook";
                                 const beneficiaryField = (
-                                  <Field
-                                    id={`splits.${index}.defaultBeneficiary`}
-                                    name={`splits.${index}.defaultBeneficiary`}
-                                    aria-label={
-                                      rowKind === "sticky"
-                                        ? "Sticky token"
-                                        : rowKind === "project"
-                                          ? "Token beneficiary"
-                                          : rowKind === "custom"
-                                            ? "Hook recipient"
-                                            : undefined
-                                    }
-                                    className="h-9"
-                                    width={
-                                      rowKind === "address" ? "min-w-40 flex-1" : "w-full min-w-0"
-                                    }
-                                    placeholder={
-                                      rowKind === "sticky"
-                                        ? "0x… (Sticky token)"
-                                        : rowKind === "project"
-                                          ? "0x… (gets its tokens)"
-                                          : rowKind === "custom"
-                                            ? "0x… (recipient, optional)"
-                                            : "0x"
-                                    }
-                                    required={rowKind !== "custom"}
-                                    defaultValue={rowKind === "address" ? namedOperator : undefined}
-                                  />
+                                  <>
+                                    <Field
+                                      id={`splits.${index}.defaultBeneficiary`}
+                                      name={`splits.${index}.defaultBeneficiary`}
+                                      aria-label={
+                                        rowKind === "sticky"
+                                          ? "Sticky token"
+                                          : rowKind === "project"
+                                            ? "Token beneficiary"
+                                            : rowKind === "custom"
+                                              ? "Hook recipient"
+                                              : undefined
+                                      }
+                                      className="h-9"
+                                      width={
+                                        rowKind === "address" ? "min-w-40 flex-1" : "w-full min-w-0"
+                                      }
+                                      placeholder={
+                                        rowKind === "sticky"
+                                          ? "0x… (Sticky token)"
+                                          : rowKind === "project"
+                                            ? "0x… (gets its tokens)"
+                                            : rowKind === "custom"
+                                              ? "0x… (recipient, optional)"
+                                              : "ENS name or 0x…"
+                                      }
+                                      required={rowKind !== "custom"}
+                                      defaultValue={
+                                        rowKind === "address" ? namedOperator : undefined
+                                      }
+                                    />
+                                    <EnsNameLookup
+                                      value={split.defaultBeneficiary ?? ""}
+                                      onResolved={(to) =>
+                                        setFieldValue(`splits.${index}.defaultBeneficiary`, to)
+                                      }
+                                    />
+                                  </>
                                 );
                                 return (
                                   <div
@@ -685,21 +696,37 @@ export function AddStageDialog({
                                                     {!(entry
                                                       ? entry.caller
                                                       : rowKind === "caller") && (
-                                                      <input
-                                                        aria-label={`${chainDisplayName(chainId)} recipient`}
-                                                        className={perChainInputClassName}
-                                                        placeholder="0x"
-                                                        value={
-                                                          entry?.address ?? split.defaultBeneficiary
-                                                        }
-                                                        onChange={(e) =>
-                                                          setSplitChainBeneficiary(
-                                                            index,
-                                                            chainId,
-                                                            e.target.value,
-                                                          )
-                                                        }
-                                                      />
+                                                      <div className="min-w-0 flex-1">
+                                                        <input
+                                                          aria-label={`${chainDisplayName(chainId)} recipient`}
+                                                          className={cn(perChainInputClassName, "w-full")}
+                                                          placeholder="ENS name or 0x…"
+                                                          value={
+                                                            entry?.address ??
+                                                            split.defaultBeneficiary
+                                                          }
+                                                          onChange={(e) =>
+                                                            setSplitChainBeneficiary(
+                                                              index,
+                                                              chainId,
+                                                              e.target.value,
+                                                            )
+                                                          }
+                                                        />
+                                                        <EnsNameLookup
+                                                          value={
+                                                            entry?.address ??
+                                                            split.defaultBeneficiary
+                                                          }
+                                                          onResolved={(to) =>
+                                                            setSplitChainBeneficiary(
+                                                              index,
+                                                              chainId,
+                                                              to,
+                                                            )
+                                                          }
+                                                        />
+                                                      </div>
                                                     )}
                                                   </div>
                                                 );
@@ -833,8 +860,14 @@ export function AddStageDialog({
                                     id={`autoIssuance.${index}.beneficiary`}
                                     name={`autoIssuance.${index}.beneficiary`}
                                     className="h-9 w-full min-w-0"
-                                    placeholder="0x"
+                                    placeholder="ENS name or 0x…"
                                     required
+                                  />
+                                  <EnsNameLookup
+                                    value={autoissuance.beneficiary ?? ""}
+                                    onResolved={(to) =>
+                                      setFieldValue(`autoIssuance.${index}.beneficiary`, to)
+                                    }
                                   />
                                   {chainIds.length > 1 && (
                                     <div className="flex items-center gap-2 self-end">

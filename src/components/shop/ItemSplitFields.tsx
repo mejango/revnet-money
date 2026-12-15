@@ -2,6 +2,7 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import type { DraftSplit } from "@/components/shop/itemDraft";
 import { Input } from "@/components/ui/input";
 import { type JBChainId } from "@bananapus/nana-sdk-core";
@@ -121,14 +122,20 @@ function SplitRow({
             className="h-10 bg-white"
           />
         ) : (
-          <Input
-            aria-label={`Split ${index + 1} beneficiary`}
-            value={split.beneficiary}
-            onChange={(e) => onChange({ beneficiary: e.target.value })}
-            placeholder="0x… beneficiary"
-            disabled={disabled}
-            className="h-10 bg-white font-mono text-xs"
-          />
+          <div className="min-w-0 flex-1">
+            <Input
+              aria-label={`Split ${index + 1} beneficiary`}
+              value={split.beneficiary}
+              onChange={(e) => onChange({ beneficiary: e.target.value })}
+              placeholder="0x… beneficiary"
+              disabled={disabled}
+              className="h-10 bg-white font-mono text-xs"
+            />
+            <EnsNameLookup
+              value={split.beneficiary}
+              onResolved={(beneficiary) => onChange({ beneficiary })}
+            />
+          </div>
         )}
         <button
           type="button"
@@ -160,14 +167,20 @@ function SplitRow({
               <option value="balance">Add to balance</option>
             </select>
             {split.addToBalance ? null : (
-              <Input
-                aria-label={`Split ${index + 1} token beneficiary`}
-                value={split.beneficiary}
-                onChange={(e) => onChange({ beneficiary: e.target.value })}
-                placeholder="0x… gets its tokens"
-                disabled={disabled}
-                className="h-10 bg-white font-mono text-xs"
-              />
+              <div className="min-w-0 flex-1">
+                <Input
+                  aria-label={`Split ${index + 1} token beneficiary`}
+                  value={split.beneficiary}
+                  onChange={(e) => onChange({ beneficiary: e.target.value })}
+                  placeholder="0x… gets its tokens"
+                  disabled={disabled}
+                  className="h-10 bg-white font-mono text-xs"
+                />
+                <EnsNameLookup
+                  value={split.beneficiary}
+                  onResolved={(beneficiary) => onChange({ beneficiary })}
+                />
+              </div>
             )}
           </div>
         ) : null}
@@ -182,14 +195,20 @@ function SplitRow({
               disabled={disabled}
               className="h-10 bg-white"
             />
-            <Input
-              aria-label={`Split ${index + 1} hook recipient`}
-              value={split.beneficiary}
-              onChange={(e) => onChange({ beneficiary: e.target.value })}
-              placeholder="0x… recipient (optional)"
-              disabled={disabled}
-              className="h-10 bg-white font-mono text-xs"
-            />
+            <div className="min-w-0 flex-1">
+              <Input
+                aria-label={`Split ${index + 1} hook recipient`}
+                value={split.beneficiary}
+                onChange={(e) => onChange({ beneficiary: e.target.value })}
+                placeholder="0x… recipient (optional)"
+                disabled={disabled}
+                className="h-10 bg-white font-mono text-xs"
+              />
+              <EnsNameLookup
+                value={split.beneficiary}
+                onResolved={(beneficiary) => onChange({ beneficiary })}
+              />
+            </div>
           </div>
         ) : null}
         {(chains.length > 1 || overridden) && !hook ? (
@@ -220,17 +239,27 @@ function SplitRow({
                       <ChainLogo chainId={chain} width={18} height={18} />
                       {chainDisplayName(chain)}
                     </span>
-                    <Input
-                      aria-label={`Split ${index + 1} ${recipient} on ${chainDisplayName(chain)}`}
-                      value={split.perChain?.[chain] ?? ""}
-                      onChange={(e) =>
-                        onChange({ perChain: { ...split.perChain, [chain]: e.target.value } })
-                      }
-                      // Blank falls back to the recipient above.
-                      placeholder={(project ? split.projectId : split.beneficiary) || recipient}
-                      disabled={disabled}
-                      className={`h-10 bg-white ${project ? "" : "font-mono text-xs"}`}
-                    />
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        aria-label={`Split ${index + 1} ${recipient} on ${chainDisplayName(chain)}`}
+                        value={split.perChain?.[chain] ?? ""}
+                        onChange={(e) =>
+                          onChange({ perChain: { ...split.perChain, [chain]: e.target.value } })
+                        }
+                        // Blank falls back to the recipient above.
+                        placeholder={(project ? split.projectId : split.beneficiary) || recipient}
+                        disabled={disabled}
+                        className={`h-10 bg-white ${project ? "" : "font-mono text-xs"}`}
+                      />
+                      {project ? null : (
+                        <EnsNameLookup
+                          value={split.perChain?.[chain] ?? ""}
+                          onResolved={(to) =>
+                            onChange({ perChain: { ...split.perChain, [chain]: to } })
+                          }
+                        />
+                      )}
+                    </div>
                   </div>
                 ))
               : null}

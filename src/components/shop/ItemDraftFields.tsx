@@ -2,6 +2,7 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
+import { EnsNameLookup } from "@/components/EnsNameLookup";
 import type { DraftItem } from "@/components/shop/itemDraft";
 import { SHOP_MEDIA_ACCEPT } from "@/components/shop/itemDraft";
 import { ItemSplitFields } from "@/components/shop/ItemSplitFields";
@@ -361,6 +362,10 @@ export function ItemDraftFields({
                   placeholder="0x… beneficiary"
                   disabled={disabled}
                   className="h-10 min-w-52 flex-1 bg-white font-mono text-xs"
+                />
+                <EnsNameLookup
+                  value={item.reserveBeneficiary}
+                  onResolved={(reserveBeneficiary) => onChange({ reserveBeneficiary })}
                 />
               </div>
             )}
