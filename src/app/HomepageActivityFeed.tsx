@@ -46,7 +46,7 @@ export function HomepageActivityFeed({
   if (!events.length)
     return (
       <p className="flex min-h-[420px] items-center justify-center px-6 text-center text-sm text-zinc-500">
-        No recent activity yet.
+        No activity yet
       </p>
     );
   return (

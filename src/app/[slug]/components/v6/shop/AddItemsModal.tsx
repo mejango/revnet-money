@@ -6,7 +6,7 @@ import { ChainLogo } from "@/components/ChainLogo";
 import {
   draftPriceLabel,
   itemSplitHooks,
-  MAX_MEDIA_BYTES,
+  mediaProblem,
   newDraftItem,
   pinDraftItems,
   type DraftItem,
@@ -121,8 +121,9 @@ export function AddItemsModal({
   };
 
   const selectMedia = (index: number, file: File | null) => {
-    if (file && file.size > MAX_MEDIA_BYTES) {
-      setError("Media must be 500 MB or smaller.");
+    const problem = file ? mediaProblem(file) : null;
+    if (problem) {
+      setError(problem);
       return;
     }
     const previous = items[index]?.mediaPreview;

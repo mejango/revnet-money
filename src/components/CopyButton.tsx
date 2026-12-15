@@ -1,23 +1,19 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useCopy } from "@/hooks/useCopy";
 
 export function CopyButton({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
       className="h-6 px-2 text-[11px]"
-      onClick={() => {
-        void navigator.clipboard.writeText(value);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1400);
-      }}
+      onClick={() => copy(value)}
     >
-      {copied ? "Copied" : "Copy"}
+      {state === "copied" ? "Copied" : state === "failed" ? "Couldn’t copy" : "Copy"}
     </Button>
   );
 }

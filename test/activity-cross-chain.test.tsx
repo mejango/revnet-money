@@ -274,6 +274,6 @@ describe("project cross-chain pool activity", () => {
     render(<ActivityFeed suckerGroupId="revnet-network" projects={projects} />);
     expect(screen.getAllByText("set the buyback pool")).toHaveLength(1);
     expect(screen.getAllByRole("link", { name: /View transaction on/ })).toHaveLength(4);
-    expect(screen.queryByRole("button", { name: "more" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More activity" })).not.toBeInTheDocument();
   });
 });

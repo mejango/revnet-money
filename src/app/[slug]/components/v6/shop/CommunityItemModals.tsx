@@ -5,7 +5,8 @@ import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import {
   encodeShopSplits,
-  MAX_MEDIA_BYTES,
+  mediaProblem,
+  SHOP_MEDIA_ACCEPT,
   type DraftSplit,
   type EncodedShopSplit,
 } from "@/components/shop/itemDraft";
@@ -60,6 +61,7 @@ import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
+import { SHOP_ITEM_DESCRIPTION_MAX, SHOP_ITEM_NAME_MAX } from "@bananapus/nana-sdk-core/v6";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
@@ -114,25 +116,6 @@ function postPaymentSummary(quote: PostQuote) {
   const parts = [`first copy ${exactEth(quote.price)}`, `Croptop fee ${exactEth(quote.fee)}`];
   if (margin > 0n) parts.push(`price buffer ${exactEth(margin)}`);
   return `${exactEth(quote.value)} (${parts.join(", ")})`;
-}
-
-const SHOP_MEDIA_ACCEPT = "image/*,video/*,audio/*,application/pdf,text/*,.md,.markdown";
-
-function mediaAllowed(file: File): boolean {
-  const type = file.type.trim().toLowerCase().split(";")[0];
-  if (
-    type.startsWith("image/") ||
-    type.startsWith("video/") ||
-    type.startsWith("audio/") ||
-    type === "application/pdf" ||
-    type.startsWith("text/")
-  ) {
-    return true;
-  }
-  if (!type || type === "application/octet-stream" || type === "binary/octet-stream") {
-    return /\.(md|markdown|txt)$/i.test(file.name);
-  }
-  return false;
 }
 
 function mediaEmoji(type: string): string {
@@ -995,25 +978,12 @@ export function PostCommunityItemModal({
       setMessage(null);
       return;
     }
-    if (chosen.size === 0) {
+    const problem = mediaProblem(chosen);
+    if (problem) {
       event.target.value = "";
       setFile(null);
       setPreview(null);
-      setMessage("This file is empty. Choose another file.");
-      return;
-    }
-    if (!mediaAllowed(chosen)) {
-      event.target.value = "";
-      setFile(null);
-      setPreview(null);
-      setMessage("Choose an image, video, audio, PDF, or text file.");
-      return;
-    }
-    if (chosen.size > MAX_MEDIA_BYTES) {
-      event.target.value = "";
-      setFile(null);
-      setPreview(null);
-      setMessage(`Media must be ${Math.round(MAX_MEDIA_BYTES / (1024 * 1024))} MB or smaller.`);
+      setMessage(problem);
       return;
     }
     setFile(chosen);
@@ -1117,7 +1087,7 @@ export function PostCommunityItemModal({
                   aria-label="Item name"
                   placeholder="Item name"
                   value={name}
-                  maxLength={80}
+                  maxLength={SHOP_ITEM_NAME_MAX}
                   disabled={busy}
                   className="h-11 bg-white"
                   onChange={(event) => {
@@ -1190,7 +1160,7 @@ export function PostCommunityItemModal({
               aria-label="Short description (optional)"
               placeholder="Short description (optional)"
               value={description}
-              maxLength={500}
+              maxLength={SHOP_ITEM_DESCRIPTION_MAX}
               rows={2}
               disabled={busy}
               onChange={(event) => setDescription(event.target.value)}

@@ -99,8 +99,35 @@ export function newDraftItem(): DraftItem {
 }
 
 const MAX_UINT104 = (1n << 104n) - 1n;
-/** Pinning service ceiling; the editors refuse a larger file before upload. */
-export const MAX_MEDIA_BYTES = JBCENTER_MAX_MEDIA_BYTES;
+export const SHOP_MEDIA_ACCEPT = "image/*,video/*,audio/*,application/pdf,text/*,.md,.markdown";
+
+function mediaAllowed(file: File): boolean {
+  const type = file.type.trim().toLowerCase().split(";")[0];
+  if (
+    type.startsWith("image/") ||
+    type.startsWith("video/") ||
+    type.startsWith("audio/") ||
+    type === "application/pdf" ||
+    type.startsWith("text/")
+  ) {
+    return true;
+  }
+  if (!type || type === "application/octet-stream" || type === "binary/octet-stream") {
+    return /\.(md|markdown|txt)$/i.test(file.name);
+  }
+  return false;
+}
+
+/** Why a chosen file cannot be an item's media, or null when it can. */
+export function mediaProblem(file: File): string | null {
+  if (!file.size) return "This file is empty. Choose another file.";
+  if (!mediaAllowed(file)) return "Choose an image, video, audio, PDF, or text file.";
+  if (file.size > JBCENTER_MAX_MEDIA_BYTES) {
+    return `Media must be ${JBCENTER_MAX_MEDIA_BYTES / (1024 * 1024)} MB or smaller.`;
+  }
+  return null;
+}
+
 const ZERO_BYTES32 = `0x${"0".repeat(64)}` as Hex;
 
 type TierConfig = {

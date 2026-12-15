@@ -115,7 +115,7 @@ export function AccountActivity({ address }: { address: Address }) {
             onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_COUNT)}
             className="mt-3 w-full rounded-md border border-zinc-200 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
           >
-            Load more
+            More activity
           </button>
         ) : null}
       </ProfilesProvider>

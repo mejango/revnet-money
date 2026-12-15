@@ -2,7 +2,7 @@ import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ItemDraftFields } from "@/components/shop/ItemDraftFields";
 import {
   draftPriceLabel,
-  MAX_MEDIA_BYTES,
+  mediaProblem,
   newDraftItem,
   type DraftItem,
 } from "@/components/shop/itemDraft";
@@ -71,8 +71,9 @@ export function StoreSection({ disabled = false }: { disabled?: boolean }) {
     });
   };
   const selectMedia = (index: number, file: File | null) => {
-    if (file && file.size > MAX_MEDIA_BYTES) {
-      setMediaError("Media must be 500 MB or smaller.");
+    const problem = file ? mediaProblem(file) : null;
+    if (problem) {
+      setMediaError(problem);
       return;
     }
     setMediaError(null);

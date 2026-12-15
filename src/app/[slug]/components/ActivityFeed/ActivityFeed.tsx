@@ -351,7 +351,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
             onClick={showMore}
             className="mt-3 min-h-8 self-start text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900 max-[800px]:invisible"
           >
-            more
+            More activity
           </button>
         )}
       </ProfilesProvider>
