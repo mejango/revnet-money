@@ -7,6 +7,7 @@ import type { RelayrSigningProgress } from "@/hooks/useReviewedRelayr";
 import { hasErrors } from "@/lib/forms";
 import type { JBChainId } from "@/lib/nana/types";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { useSafeConnection } from "@/lib/safe-connector";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import { stageSplitHooks } from "@/lib/split-recipient";
@@ -198,11 +199,7 @@ export function DeploySection({
                     title: `Sign the authorization for ${chainDisplayName(chainId)}`,
                   }))
             }
-            stepsIntro={
-              singleChain
-                ? undefined
-                : `Your wallet will ask for ${values.chainIds.length} signatures. The relay payment comes after the quote.`
-            }
+            stepsIntro={singleChain ? undefined : RELAYR_SIGNING_INTRO}
             activeIndex={singleChain && isSubmitting ? 0 : -1}
             start={() => {
               void submitForm().finally(() => setReview(false));

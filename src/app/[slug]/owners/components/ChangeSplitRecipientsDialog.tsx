@@ -25,6 +25,7 @@ import { FieldArray, Form, FormProvider } from "@/lib/forms";
 import { withSchema } from "@/lib/formValidation";
 import { hasSuckerPair, isPairCheckPending, unverifiedPairLine } from "@/lib/nana/suckers";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { SAFE_PROPOSAL_UNCONFIRMED_LINE } from "@/lib/reviewed-call";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import {
@@ -398,6 +399,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                   title: `Update the recipients on ${chainNameOf(chain.chainId)}`,
                 }))
           }
+          stepsIntro={relayed ? RELAYR_SIGNING_INTRO : undefined}
           activeIndex={writing && !proposed ? 0 : -1}
           start={() => void confirmSubmit()}
           busy={writing && !proposed}

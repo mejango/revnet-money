@@ -61,7 +61,7 @@ const ZERO_HASH = `0x${"0".repeat(64)}`;
  */
 export function SuckerExtensionCard({ rows }: { rows: ChainProjectRow[] }) {
   const { address } = useAccount();
-  const { runWrites } = useOperatorWrites();
+  const { runWrites, stepsIntro } = useOperatorWrites();
   const { operatorByChain } = useLiveRevnetOperators(rows);
   const { toast } = useToast();
 
@@ -350,6 +350,7 @@ export function SuckerExtensionCard({ rows }: { rows: ChainProjectRow[] }) {
                     detail: `One transaction on ${chainName(Number(targetChainId))} and one on each existing chain, bundled together when the networks are all supported mainnets or all supported testnets. Safe and other networks need each chain deployed and confirmed separately.`,
                   },
                 ]}
+                stepsIntro={stepsIntro}
                 activeIndex={busy ? 0 : -1}
                 start={() => void submit()}
                 busy={busy}

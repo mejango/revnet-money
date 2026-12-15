@@ -4,6 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { TxProgress } from "@/components/ui/TxProgress";
 import { destinationStepStates } from "@/components/ui/TxSteps";
 import type { BatchCallProgress } from "@/hooks/useMultichainBatch";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { etherscanLink } from "@/lib/utils";
 import { useState, type ComponentProps } from "react";
 
@@ -58,7 +59,11 @@ export function BatchTxProgress({
   );
   return (
     <TxProgress
-      stepsIntro="Each transaction has its own result."
+      stepsIntro={
+        calls.some(({ status }) => status === "signing" || status === "signed")
+          ? RELAYR_SIGNING_INTRO
+          : "Each transaction has its own result."
+      }
       {...props}
       rows={[...(rows ?? []), ...funding]}
       activeIndex={-1}
