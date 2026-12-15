@@ -2,7 +2,7 @@ import { applyNanaFee, netCashOutValue } from "@/lib/feeHelpers";
 import { describe, expect, it } from "vitest";
 
 describe("cash-out display fee math (mirrors JBMultiTerminal._cashOutTokensOf)", () => {
-  it("charges floor(reclaim / 40) on the whole reclaim when the cash-out tax is nonzero", () => {
+  it("charges floor(reclaim / 40) on the whole reclaim when the cash out tax is nonzero", () => {
     // 1-wei-sensitive case: floor(1001 / 40) = 25 -> net 976, while the old
     // x975/1000 approximation floors to 975.
     expect(netCashOutValue({ reclaimAmount: 1_001n, cashOutTaxRate: 1n, feeFreeSurplus: 0n })).toBe(
@@ -16,7 +16,7 @@ describe("cash-out display fee math (mirrors JBMultiTerminal._cashOutTokensOf)",
     ).toBe(39n);
   });
 
-  it("charges the fee only up to feeFreeSurplusOf when the cash-out tax is zero", () => {
+  it("charges the fee only up to feeFreeSurplusOf when the cash out tax is zero", () => {
     // feeFreeSurplus < reclaim: fee = floor(400 / 40) = 10.
     expect(
       netCashOutValue({ reclaimAmount: 1_000n, cashOutTaxRate: 0n, feeFreeSurplus: 400n }),

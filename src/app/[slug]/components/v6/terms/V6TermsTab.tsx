@@ -65,7 +65,7 @@ export function V6TermsTab({ rulesets }: { rulesets: Ruleset[] }) {
         <h3 className="text-base font-semibold text-zinc-700">Stages</h3>
         <p className="mt-2 text-sm text-zinc-500">
           Each stage is a period with terms set at launch. Splits set aside tokens for named
-          recipients; auto issuance creates a fixed number without payment. The cash-out tax setting
+          recipients; auto issuance creates a fixed number without payment. The cash out tax setting
           controls how much stays for other holders when someone cashes out.{" "}
           <Link href="/learn#glossary" className="underline">
             Read the glossary

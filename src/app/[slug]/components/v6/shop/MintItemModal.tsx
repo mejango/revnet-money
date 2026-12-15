@@ -22,6 +22,7 @@ import {
   ReviewRefusal,
   useReviewedAction,
 } from "@/hooks/useReviewedAction";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { jb721TiersHookAbi, type JBChainId } from "@bananapus/nana-sdk-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -201,7 +202,7 @@ export function MintItemModal({
       : phase === "sending"
         ? "Confirm in wallet…"
         : phase === "confirming"
-          ? "Confirming…"
+          ? RECEIPT_PENDING_LINE
           : null;
 
   return (

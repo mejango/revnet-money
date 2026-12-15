@@ -23,7 +23,7 @@ describe("cash out tax is a 0 to 1 value", () => {
   it("states tax changes as 0 to 1", () => {
     const base = { balance: 100n, tokenSupply: 100n, cashOutTax: 2_000, price: 1 };
     expect(explainCashOutChange(base, { ...base, cashOutTax: 3_000 })).toContain(
-      "cash-out tax changed from 0.2 to 0.3",
+      "cash out tax changed from 0.2 to 0.3",
     );
   });
 

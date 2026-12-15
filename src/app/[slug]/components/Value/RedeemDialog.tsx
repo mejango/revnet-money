@@ -58,6 +58,7 @@ import {
 } from "@/lib/nana/suckers";
 import type { JBChainId } from "@/lib/nana/types";
 import { formatDecimals } from "@/lib/number";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { SAFE_PROPOSAL_PENDING_LINE, SAFE_PROPOSAL_UNCONFIRMED_LINE } from "@/lib/reviewed-call";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { swapDeadline } from "@/lib/safe-service-config";
@@ -835,7 +836,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                     </div>
                   ) : null}
 
-                  {isTxLoading ? <div>Transaction submitted, awaiting confirmation...</div> : null}
+                  {isTxLoading ? <div>{RECEIPT_PENDING_LINE}</div> : null}
                   {isTxUnconfirmed ? <div>{SAFE_PROPOSAL_UNCONFIRMED_LINE}</div> : null}
                 </>
               )}

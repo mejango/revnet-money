@@ -8,8 +8,8 @@ test("a submitted direct payment can be closed and inspected while the receipt i
   await page.goto("/eth:1/transaction-progress-proof");
   await page.getByRole("button", { name: "Track submitted payment" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm payment" });
-  await expect(dialog.getByText("Transaction submitted, awaiting confirmation…")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "View the transaction" })).toHaveAttribute(
+  await expect(dialog.getByText("Waiting for onchain confirmation…")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "View transaction" })).toHaveAttribute(
     "href",
     `https://etherscan.io/tx/0x${"ab".repeat(32)}`,
   );

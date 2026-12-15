@@ -56,6 +56,7 @@ import {
 } from "@/lib/community-items-calls";
 import { JBCENTER_MAX_IMAGE_BYTES, jbCenterIpfs } from "@/lib/jbcenter-ipfs";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
@@ -1488,7 +1489,7 @@ export function PostCommunityItemModal({
               phase === "uploading"
                 ? "Uploading media…"
                 : phase === "confirming"
-                  ? "Waiting for confirmation…"
+                  ? RECEIPT_PENDING_LINE
                   : undefined
             }
             error={failure}

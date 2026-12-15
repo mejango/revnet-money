@@ -411,7 +411,7 @@ describe("the confirm dialog once the payment is confirmed", () => {
     const added = screen.getByRole("dialog", { name: "Added to the balance" });
     within(added).getByText("The balance grew. No tokens were minted.");
     expect(within(added).queryByText(/You supported/)).toBeNull();
-    within(added).getByRole("link", { name: "View the transaction" });
+    within(added).getByRole("link", { name: "View transaction" });
     within(added).getByRole("button", { name: "Done" });
   });
 });

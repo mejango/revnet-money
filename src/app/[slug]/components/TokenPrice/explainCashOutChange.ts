@@ -44,7 +44,7 @@ export function explainCashOutChange(
   }
   if (current.cashOutTax !== previous.cashOutTax) {
     causes.push(
-      `the cash-out tax changed from ${new CashOutTaxRate(previous.cashOutTax).format()} to ${new CashOutTaxRate(current.cashOutTax).format()}`,
+      `the cash out tax changed from ${new CashOutTaxRate(previous.cashOutTax).format()} to ${new CashOutTaxRate(current.cashOutTax).format()}`,
     );
   }
 

@@ -899,7 +899,7 @@ export function AddStageDialog({
                       while keeping an option on their {revnetTokenSymbol}.
                     </p>
                     <p className="text-md text-zinc-500 mt-3">
-                      A cash-out tax leaves some of that share in the revnet for remaining holders.
+                      A cash out tax leaves some of that share in the revnet for remaining holders.
                       A higher tax leaves more behind and reduces how much holders can cash out or
                       borrow.
                     </p>
@@ -931,7 +931,7 @@ export function AddStageDialog({
                           step={5}
                           name="priceFloorTaxIntensity"
                           className="h-2 w-full cursor-pointer appearance-none bg-gray-200 px-0 accent-teal-500"
-                          aria-label="Cash-out tax"
+                          aria-label="Cash out tax"
                         />
                       </div>
                     </div>
@@ -945,13 +945,13 @@ export function AddStageDialog({
                         <ul className="list-disc list-inside space-y-2">
                           <li className="flex">
                             <span className="mr-2">•</span>
-                            The cash-out tax stays in the revnet, increasing {
+                            The cash out tax stays in the revnet, increasing {
                               revnetTokenSymbol
                             }{" "}
                             value for everyone else.
                           </li>
                           <li className="flex">
-                            <span className="mr-2">•</span>A higher cash-out tax reduces access to
+                            <span className="mr-2">•</span>A higher cash out tax reduces access to
                             the balance sheet, including loan capacity.
                           </li>
                           <li className="flex">
@@ -997,7 +997,7 @@ export function AddStageDialog({
                                   ["a", "the revnet's available balance"],
                                   ["x", "the tokens being cashed out"],
                                   ["s", "the total token supply"],
-                                  ["r", "the cash-out tax rate, from 0 to 1"],
+                                  ["r", "the cash out tax rate, from 0 to 1"],
                                 ].map(([name, meaning]) => (
                                   <Fragment key={name}>
                                     <dt>

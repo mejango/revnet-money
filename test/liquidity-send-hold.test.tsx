@@ -433,7 +433,7 @@ describe("liquidity flows hold their dialog while a send is in flight", () => {
 
     await within(confirm).findByText(
       (_, element) =>
-        element?.tagName === "P" && element.textContent === "Waiting for confirmation…",
+        element?.tagName === "P" && element.textContent === "Waiting for onchain confirmation…",
     );
     // The sent removal cannot be sent again while it confirms.
     expect(within(confirm).queryByRole("button", { name: "Try again" })).toBeNull();
