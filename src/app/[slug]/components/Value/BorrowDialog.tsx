@@ -175,7 +175,7 @@ export function BorrowDialog(props: PropsWithChildren<Props>) {
   const statusText = BORROW_STATUS_TEXT[borrowStatus];
   const amountEntered = !!collateralAmount && Number(collateralAmount) > 0;
   const blockedLine = !cashOutChainId
-    ? "Choose a network."
+    ? "Choose a chain."
     : !amountEntered
       ? "Enter an amount."
       : borrowQuoteError
@@ -268,7 +268,7 @@ export function BorrowDialog(props: PropsWithChildren<Props>) {
               ) : (
                 <Select onValueChange={handleChainSelect} value={cashOutChainId || ""}>
                   <SelectTrigger className="w-fit gap-2">
-                    <SelectValue placeholder="Choose network">
+                    <SelectValue placeholder="Choose chain…">
                       {cashOutChainId && (
                         <div className="flex items-center gap-2">
                           <ChainLogo chainId={Number(cashOutChainId) as JBChainId} />
@@ -350,7 +350,7 @@ export function BorrowDialog(props: PropsWithChildren<Props>) {
                     if (!cashOutChainId) {
                       return toast({
                         variant: "warning",
-                        description: "Choose a network first.",
+                        description: "Choose a chain first.",
                       });
                     }
                     setCollateralAmount(

@@ -1530,7 +1530,7 @@ describe("a payment bound to the account it was prepared for", () => {
       value: "700 REV",
       note: PAY_QUOTE_FAILED_MESSAGE,
     });
-    await waitFor(() => expect(confirm.querySelector(".text-red-600")).not.toBeNull());
+    await waitFor(() => expect(confirm.querySelector(".text-red-700")).not.toBeNull());
     expect(within(confirm).queryByText(PAY_QUOTE_FAILED_MESSAGE)).toBeNull();
     fireEvent.click(within(confirm).getByRole("button", { name: "Pay" }));
 

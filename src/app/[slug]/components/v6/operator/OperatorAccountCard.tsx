@@ -2,9 +2,9 @@
 
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
+import { EnsAddressInput } from "@/components/EnsAddressInput";
 import { EthereumAddress } from "@/components/EthereumAddress";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/TxError";
 import { TxProgress } from "@/components/ui/TxProgress";
 import { useToast } from "@/components/ui/use-toast";
@@ -241,7 +241,9 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
   const { toast } = useToast();
 
   const [open, setOpen] = useState(false);
-  const [destination, setDestination] = useState("");
+  const [destinationInput, setDestinationInput] = useState("");
+  const [resolvedDestination, setResolvedDestination] = useState<Address | null>(null);
+  const destination = resolvedDestination ?? "";
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   // The rows come from the server sucker-group list: only chain-verified pairs are written.
@@ -254,12 +256,12 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
 
   const isCurrentOperator =
     !!address && !!group.operator && address.toLowerCase() === group.operator.toLowerCase();
-  const relinquishing = destination.trim().toLowerCase() === zeroAddress;
+  const relinquishing = destination.toLowerCase() === zeroAddress;
   const chains = group.rows.map((row) => chainName(row.chainId)).join(", ");
   const context = [
     {
       label: "Operator becomes",
-      value: relinquishing ? "No one (relinquished)" : destination.trim(),
+      value: relinquishing ? "No one (relinquished)" : destination,
       mono: !relinquishing,
       strong: true,
     },
@@ -269,7 +271,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
 
   const beginReview = () => {
     if (busy || !ack) return;
-    if (!isAddress(destination.trim())) {
+    if (!isAddress(destination)) {
       setError("Enter a valid destination address.");
       return;
     }
@@ -280,7 +282,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
   };
 
   const buildWrites = (): ChainWrite[] => {
-    const to = destination.trim();
+    const to = destination;
     if (!isAddress(to)) throw new Error("Enter a valid destination address.");
     gate.assertVerified(group.rows);
     return group.rows.map((row) => {
@@ -316,7 +318,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
 
   const submit = async () => {
     if (busy || !address) return;
-    if (!isAddress(destination.trim())) {
+    if (!isAddress(destination)) {
       setError("Enter a valid destination address.");
       return;
     }
@@ -354,7 +356,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
       else if (isSafeProposalPendingError(e)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });
@@ -402,16 +404,16 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
       ) : null}
       <label className="mt-2 block text-xs text-zinc-600">
         New revnet operator
-        <Input
-          value={destination}
-          onChange={(e) => {
-            setDestination(e.target.value);
+        <EnsAddressInput
+          value={destinationInput}
+          onChange={(value) => {
+            setDestinationInput(value);
             setError(null);
           }}
+          onResolved={setResolvedDestination}
           disabled={busy}
-          placeholder="0x…"
-          aria-label="New revnet operator"
-          className="mt-1"
+          placeholder="ENS name or 0x…"
+          ariaLabel="New revnet operator"
         />
       </label>
       <p className="text-xs text-zinc-500 mt-1">
@@ -437,7 +439,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
           variant="secondary"
           size="sm"
           className="h-11"
-          disabled={busy || gate.blocked || !destination.trim()}
+          disabled={busy || gate.blocked || !destination}
           onClick={addToBatch}
         >
           Add to batch
@@ -446,7 +448,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
           targetChainId={group.rows[0]?.chainId}
           connectWalletText="Connect wallet to transfer"
           loading={busy || gate.pending}
-          disabled={busy || gate.blocked || !ack || !destination.trim()}
+          disabled={busy || gate.blocked || !ack || !destination}
           onClick={beginReview}
           className="bg-teal-500 text-melon-950 hover:bg-teal-600"
         >

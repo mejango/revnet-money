@@ -575,7 +575,7 @@ export function RepayDialog({
     if (result?.status === "done") refreshLoansAfterWrite(queryClient);
     if (result?.status === "proposed") {
       setRepayStatus("proposed");
-      toast({ title: "Safe proposal submitted", description: SAFE_PROPOSAL_PENDING_LINE });
+      toast({ title: "Proposed to Safe", description: SAFE_PROPOSAL_PENDING_LINE });
     }
     return result;
   };
@@ -912,7 +912,7 @@ export function RepayDialog({
               placeholder="Enter tokens to recover"
               className={collateralError ? "border-red-500" : ""}
             />
-            {collateralError && <p className="text-xs text-red-500 mt-1">{collateralError}</p>}
+            {collateralError && <p className="text-xs text-red-700 mt-1">{collateralError}</p>}
 
             {renderPercentageButtons()}
           </div>
@@ -959,7 +959,7 @@ export function RepayDialog({
                   <p className="text-sm text-zinc-500 mt-2">Checking repayment amounts...</p>
                 )}
                 {simulationError && shouldRunSimulation && (
-                  <p className="text-sm text-red-500 mt-2">
+                  <p className="text-sm text-red-700 mt-2">
                     Couldn&apos;t check this repayment. {formatWalletError(simulationError)}
                   </p>
                 )}
@@ -968,7 +968,7 @@ export function RepayDialog({
                   amountToPayNow === undefined &&
                   !hasSufficientAllowance &&
                   isNativeBase === false && (
-                    <p className="text-sm text-red-500 mt-2">
+                    <p className="text-sm text-red-700 mt-2">
                       Approve token use to check the repayment amount
                     </p>
                   )}
@@ -987,7 +987,7 @@ export function RepayDialog({
               <div className="flex items-start gap-3">
                 <div className="flex-1">
                   <p className="text-sm text-red-700 font-medium mb-2">Token approval needed</p>
-                  <p className="text-sm text-red-600 mb-3">{allowanceError}</p>
+                  <p className="text-sm text-red-700 mb-3">{allowanceError}</p>
                   <ButtonWithWallet
                     targetChainId={chainId as JBChainId}
                     loading={repayStatus === "approving"}

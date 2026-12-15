@@ -189,7 +189,7 @@ function BurnChainRow({ row, tokenSymbol }: { row: BurnRow; tokenSymbol: string 
       if (result?.status === "failed") throw new ReviewRefusal(failedLine(result));
       if (result?.status === "done") setSuccess(true);
       if (result?.status === "proposed")
-        toast({ title: "Safe proposal submitted", description: SAFE_PROPOSAL_PENDING_LINE });
+        toast({ title: "Proposed to Safe", description: SAFE_PROPOSAL_PENDING_LINE });
     } catch (cause) {
       setError(formatWalletError(cause));
     } finally {

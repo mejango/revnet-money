@@ -342,7 +342,7 @@ describe("liquidity flows hold their dialog while a send is in flight", () => {
     tryEveryWayOut("Market liquidity", seen);
 
     answer(HASH);
-    await screen.findByText("Liquidity added.");
+    await screen.findByText(/^Liquidity added\./);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(seen).toEqual([false]);
   });

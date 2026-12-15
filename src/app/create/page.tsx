@@ -398,7 +398,7 @@ export default function Page() {
       }
       if (result.status === "proposed") {
         toast({
-          title: "Safe proposal submitted",
+          title: "Proposed to Safe",
           description:
             "Approve and carry out the launch proposal in your Safe. Your revnet exists once the chain confirms that transaction.",
         });

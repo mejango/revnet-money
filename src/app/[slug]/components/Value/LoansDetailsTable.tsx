@@ -258,7 +258,7 @@ export function LoanDetailsTable({
             <Table containerClassName="max-h-96">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-left px-3 py-2">Network</TableHead>
+                  <TableHead className="text-left px-3 py-2">Chain</TableHead>
                   <TableHead className="text-left px-3 py-2">Borrowed</TableHead>
                   <TableHead className="text-left px-3 py-2">Tokens backing loan</TableHead>
                   <TableHead className="text-left px-3 py-2">Extra borrowing capacity</TableHead>

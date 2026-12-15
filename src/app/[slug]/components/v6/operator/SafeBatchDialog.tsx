@@ -207,7 +207,7 @@ export function SafeBatchDialog({
       else if (isSafeProposalPendingError(cause)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });
@@ -384,7 +384,7 @@ export function SafeBatchDialog({
                 </div>
                 <DecodedCall step={step} />
                 {problem ? (
-                  <p role="alert" className="mt-2 text-red-600">
+                  <p role="alert" className="mt-2 text-red-700">
                     {problem.message}
                   </p>
                 ) : null}

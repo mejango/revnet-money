@@ -81,7 +81,7 @@ export function FieldGroup(
       </label>
       {description ? <p className="text-md text-zinc-600 mb-3">{description}</p> : null}
       <Field {...fieldProps} />
-      {showError && <p className="text-red-500 mt-1 mb-1.5 text-sm">{meta.error}</p>}
+      {showError && <p className="text-red-700 mt-1 mb-1.5 text-sm">{meta.error}</p>}
     </div>
   );
 }

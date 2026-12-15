@@ -914,7 +914,7 @@ describe("value flows hold their dialog while a send is in flight", () => {
   it("bridge", async () => {
     await confirmBridge();
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
-    tryEveryWayOut("Move between networks");
+    tryEveryWayOut("Move between chains");
   });
 
   it("borrow, from Confirm through the fresh quote read before the wallet prompt", async () => {

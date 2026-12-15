@@ -86,7 +86,7 @@ export function SafeBatchPresetDialog({
         {resolution.isLoading ? (
           <SkeletonLines lines={4} />
         ) : resolution.isError ? (
-          <p className="text-sm text-red-600">Could not read the project's hook and gateway.</p>
+          <p className="text-sm text-red-700">Could not read the project's hook and gateway.</p>
         ) : (
           <div className="divide-y divide-melon-200">
             {resolved.map(({ row, result }) => (
@@ -130,7 +130,7 @@ export function SafeBatchPresetDialog({
             ))}
           </div>
         )}
-        {error ? <p className="text-xs text-red-600">{error}</p> : null}
+        {error ? <p className="text-xs text-red-700">{error}</p> : null}
         <div className="flex justify-end">
           <Button variant="secondary" size="sm" disabled={count === 0} onClick={add}>
             Add {count} step{count === 1 ? "" : "s"} to batch

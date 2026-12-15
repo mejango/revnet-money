@@ -60,13 +60,13 @@ export function StickyTokenStatus({
         </p>
       )}
       {reason ? (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-red-700">
           {reason}
         </p>
       ) : check.isPending ? (
         <p className="text-zinc-500">Checking the Sticky token…</p>
       ) : check.isError ? (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-red-700">
           Could not check the Sticky token.
         </p>
       ) : null}

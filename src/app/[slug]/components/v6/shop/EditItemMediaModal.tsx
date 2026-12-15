@@ -3,6 +3,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { ChainLogo } from "@/components/ChainLogo";
 import { MAX_MEDIA_BYTES } from "@/components/shop/itemDraft";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
@@ -344,6 +345,7 @@ export function EditItemMediaModal({
                         }
                         className="h-4 w-4"
                       />
+                      <ChainLogo chainId={destination.chainId} width={16} height={16} />
                       {chainDisplayName(destination.chainId)}
                     </label>
                     {selected ? (

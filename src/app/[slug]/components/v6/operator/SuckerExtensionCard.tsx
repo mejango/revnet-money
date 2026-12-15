@@ -224,7 +224,7 @@ export function SuckerExtensionCard({ rows }: { rows: ChainProjectRow[] }) {
       else if (isSafeProposalPendingError(e)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });

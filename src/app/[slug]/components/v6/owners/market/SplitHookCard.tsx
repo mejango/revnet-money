@@ -127,7 +127,7 @@ function HookActionButton({
             }
             if (result.status === "proposed") {
               toast({
-                title: "Safe proposal submitted",
+                title: "Proposed to Safe",
                 description: `${label} is awaiting Safe approvals and execution on ${chainName(state.chainId)}.`,
               });
               setReview(false);

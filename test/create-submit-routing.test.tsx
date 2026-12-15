@@ -250,7 +250,7 @@ describe("creation submit routing", () => {
     expect(mocks.quote).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: route === "Safe" ? "Safe proposal submitted" : "Revnet deployment submitted",
+        title: route === "Safe" ? "Proposed to Safe" : "Revnet deployment submitted",
       }),
     );
     // The normal path, as on main: one submit, one wallet send, and no recovery notice.

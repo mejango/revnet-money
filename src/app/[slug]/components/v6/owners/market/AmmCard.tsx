@@ -1004,9 +1004,7 @@ export function AddLiquidityForm({
       }
       setStepIndex(steps.length);
       setMinted(result.hashes.at(-1) ?? null);
-      setReviewed(null);
-      setPairText("");
-      setTokenText("");
+      setStatus(null);
       // The position list below this form is a sibling query: without this it
       // keeps claiming the wallet owns nothing right after a successful mint.
       await Promise.all([
@@ -1202,7 +1200,13 @@ export function AddLiquidityForm({
       {review || (busy && !review) ? (
         <TxProgress
           open
-          onClose={() => setReviewed(null)}
+          onClose={() => {
+            setReviewed(null);
+            if (!minted) return;
+            setMinted(null);
+            setPairText("");
+            setTokenText("");
+          }}
           title={mode === "market" ? "Confirm market" : "Confirm liquidity"}
           preparing={!review}
           steps={reviewSteps}
@@ -1210,27 +1214,27 @@ export function AddLiquidityForm({
           stepsIntro={viaSafe && reviewSteps.length > 1 ? safeBatchIntro(reviewSteps) : undefined}
           start={() => void execute()}
           busy={disabled}
-          status={status}
+          complete={!!minted}
+          status={
+            minted ? (
+              <>
+                Liquidity added. The position is listed under &ldquo;Your liquidity&rdquo;.{" "}
+                {explorerBaseUrl(chainId) ? (
+                  <ExternalLink
+                    className="underline"
+                    href={`${explorerBaseUrl(chainId)}/tx/${minted}`}
+                  >
+                    View transaction
+                  </ExternalLink>
+                ) : null}
+              </>
+            ) : (
+              status
+            )
+          }
           error={failure}
           rows={reviewContext}
         />
-      ) : null}
-      {minted ? (
-        <div className="mt-2 border border-teal-300 p-2 text-xs" role="status">
-          <p className="font-medium text-teal-800">Liquidity added.</p>
-          <p className="mt-1 text-[11px] text-zinc-600">
-            The position is yours and now earns fees. It is listed under &ldquo;Your
-            liquidity&rdquo;.
-          </p>
-          {explorerBaseUrl(chainId) ? (
-            <ExternalLink
-              className="mt-1 inline-block text-[11px] underline"
-              href={`${explorerBaseUrl(chainId)}/tx/${minted}`}
-            >
-              View transaction
-            </ExternalLink>
-          ) : null}
-        </div>
       ) : null}
       {status && !review ? (
         <p className="mt-2 wrap-anywhere text-xs text-zinc-500" role="status">
@@ -1391,7 +1395,7 @@ function MovableLiquidity({
   // A failed scan is not "nothing to move".
   if (movable.isError) {
     return (
-      <p role="status" className="mt-2 text-xs text-red-600">
+      <p role="status" className="mt-2 text-xs text-red-700">
         Could not check for liquidity left in the old pool.{" "}
         <button type="button" className="underline" onClick={() => void movable.refetch()}>
           Try again
@@ -1863,7 +1867,7 @@ function ChainPositionRows({
     return (
       <TableRow className={STACKED_ROW}>
         {chainCell}
-        <TableCell colSpan={5} className={`text-xs text-red-600 ${STACKED_CELL}`}>
+        <TableCell colSpan={5} className={`text-xs text-red-700 ${STACKED_CELL}`}>
           Could not verify the complete position history. Nothing has been hidden as an empty
           result.
         </TableCell>

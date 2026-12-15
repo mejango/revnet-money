@@ -466,7 +466,7 @@ describe("reserved token split routing", () => {
       });
     });
     expect(mocks.toast).toHaveBeenCalledWith({
-      title: "Safe proposal submitted",
+      title: "Proposed to Safe",
       description: message,
     });
     expect(mocks.toast).not.toHaveBeenCalledWith(

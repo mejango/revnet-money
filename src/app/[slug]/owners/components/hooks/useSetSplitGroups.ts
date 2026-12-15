@@ -161,7 +161,7 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
         if (reviewClosed(e)) return { success: false, closed: true };
         // A chain's write went to the Safe as a proposal, and the later chains wait on it.
         if (isSafeProposalPendingError(e)) {
-          toast({ title: "Safe proposal submitted", description: formatWalletError(e) });
+          toast({ title: "Proposed to Safe", description: formatWalletError(e) });
           return { success: false, proposal: formatWalletError(e) };
         }
         const error = formatWalletError(e, "Failed to update splits");

@@ -1652,7 +1652,7 @@ export function V6PayCard() {
                   <Skeleton className="h-3 w-36" />
                 </div>
               ) : supportedShopTokenIndexes.length === 0 ? (
-                <p className="mb-2 text-xs text-red-600">
+                <p className="mb-2 text-xs text-red-700">
                   {shopRouteCheckFailed
                     ? "Couldn't read the prices needed to pay for these items. Try again in a moment."
                     : "None of the accepted payment tokens has a verified price for these items."}
@@ -1960,7 +1960,7 @@ export function V6PayCard() {
             ) : null}
 
             {cartBudgetProblem ? (
-              <p role="status" className="w-full bg-zinc-100 px-4 py-2 text-xs text-red-600">
+              <p role="status" className="w-full bg-zinc-100 px-4 py-2 text-xs text-red-700">
                 {cartBudgetProblem}
               </p>
             ) : null}
@@ -1993,7 +1993,7 @@ export function V6PayCard() {
                 )}
               </p>
             ) : mode === "pay" && previewError && (amountRaw > 0n || cartCount > 0) ? (
-              <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-red-600">
+              <p className="w-full border-b border-zinc-200 bg-zinc-100 px-4 py-2 text-xs text-red-700">
                 Couldn&apos;t check what you will receive. Try again once the preview loads.
               </p>
             ) : null}
@@ -2114,7 +2114,7 @@ export function V6PayCard() {
             ×
           </button>
           {media.error ? (
-            <p role="alert" className="mt-1 text-xs text-red-600">
+            <p role="alert" className="mt-1 text-xs text-red-700">
               {media.error}
             </p>
           ) : !media.uri ? (
@@ -2127,12 +2127,12 @@ export function V6PayCard() {
 
       {/* Notices */}
       {insufficientBalance && selected ? (
-        <p className="mt-2 text-xs text-red-600">
+        <p className="mt-2 text-xs text-red-700">
           You don&apos;t have enough {selected.symbol} on {chainDisplayName(chainId)}.
         </p>
       ) : null}
       {amountTooPrecise && selected ? (
-        <p className="mt-2 text-xs text-red-600" role="alert">
+        <p className="mt-2 text-xs text-red-700" role="alert">
           {selected.symbol} has {decimals} decimal place{decimals === 1 ? "" : "s"}. Enter an amount
           it can hold.
         </p>
@@ -2159,7 +2159,7 @@ export function V6PayCard() {
       ) : null}
       {/* A failed read being read again is still loading: the verdict waits for its answer. */}
       {surfaceError && !surfaceFetching ? (
-        <p className="mt-2 text-sm text-red-600">
+        <p className="mt-2 text-sm text-red-700">
           Couldn&apos;t verify this project&apos;s accepted tokens. Payments are off.{" "}
           <button type="button" className="underline" onClick={() => void refetchSurface()}>
             Try again

@@ -627,8 +627,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
       setActiveStep(-1);
       if (!result || result.status === "proposed") {
         setReview(false);
-        if (result)
-          toast({ title: "Safe proposal submitted", description: SAFE_PROPOSAL_PENDING_LINE });
+        if (result) toast({ title: "Proposed to Safe", description: SAFE_PROPOSAL_PENDING_LINE });
         return;
       }
       if (result.status === "failed") throw new ReviewRefusal(failedLine(result));
@@ -720,7 +719,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                             onValueChange={(v) => setCashOutChainId(v)}
                           >
                             <SelectTrigger className="w-fit gap-2">
-                              <SelectValue placeholder="Choose network" />
+                              <SelectValue placeholder="Choose chain…" />
                             </SelectTrigger>
                             <SelectContent>
                               {cashOutableBalances.map((balance) => (
@@ -759,7 +758,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                                 if (!activeCashOutChainId) {
                                   return toast({
                                     variant: "warning",
-                                    description: "Choose a network first.",
+                                    description: "Choose a chain first.",
                                   });
                                 }
                                 setRedeemAmount(
@@ -779,14 +778,14 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
                   </div>
 
                   {activeCashOutChainId && redeemAmountBN > balance.value ? (
-                    <div className="text-red-500 mt-4">
+                    <div className="text-red-700 mt-4">
                       Not enough {tokenSymbol} on{" "}
                       {chainDisplayName(Number(activeCashOutChainId) as JBChainId)}
                     </div>
                   ) : null}
 
                   {redeemAmount && valid && isQuoteError ? (
-                    <div className="text-red-500 mt-4">
+                    <div className="text-red-700 mt-4">
                       Could not estimate this cash out. If the revnet's opening wait period has not
                       ended, try again afterward.
                     </div>
@@ -847,7 +846,7 @@ export function RedeemDialog(props: PropsWithChildren<Props>) {
               <p className="self-center text-sm text-zinc-600">{pairLine}</p>
             ) : null}
             {!activeCashOutChainId ? (
-              <p className="self-center text-sm text-zinc-600">Choose a network.</p>
+              <p className="self-center text-sm text-zinc-600">Choose a chain.</p>
             ) : redeemAmountBN === 0n ? (
               <p className="self-center text-sm text-zinc-600">Enter an amount.</p>
             ) : null}

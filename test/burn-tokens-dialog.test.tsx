@@ -150,7 +150,7 @@ describe("a burn left open over its own Safe proposal the app can't confirm", ()
     await screen.findByText("Check this proposal in your Safe before sending it again.");
     // The proposal is named as one, never as a burn that happened.
     expect(mocks.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Safe proposal submitted" }),
+      expect.objectContaining({ title: "Proposed to Safe" }),
     );
     expect(mocks.toast).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: "Tokens burned" }),

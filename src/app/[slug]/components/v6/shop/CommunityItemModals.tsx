@@ -935,7 +935,7 @@ export function PostCommunityItemModal({
             label: `${chainDisplayName(target.chainId)} first copy`,
             value: postPaymentSummary(entryQuote),
           })),
-          { label: "Total (before relay fee)", value: exactEth(totalValue), strong: true },
+          { label: "Total (before network fee)", value: exactEth(totalValue), strong: true },
         ],
         calls: batchCalls,
       });
@@ -1221,7 +1221,7 @@ export function PostCommunityItemModal({
                 ) : splits.length > 0 ? (
                   <span
                     className={`text-xs tabular-nums ${
-                      splitTotal > maxShare ? "font-medium text-red-600" : "text-zinc-600"
+                      splitTotal > maxShare ? "font-medium text-red-700" : "text-zinc-600"
                     }`}
                   >
                     {+splitTotal.toFixed(2)}% of {pct(rules.maximumSplitPercent)} max
@@ -1432,7 +1432,7 @@ export function PostCommunityItemModal({
                 value: postPaymentSummary(entryQuote),
               })),
               {
-                label: "Total (before relay fee)",
+                label: "Total (before network fee)",
                 value: exactEth(totalEthValue),
                 strong: true,
               },

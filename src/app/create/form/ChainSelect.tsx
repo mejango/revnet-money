@@ -1,4 +1,5 @@
 import { chainDisplayName, MAINNET_CHAIN_IDS, TESTNET_CHAIN_IDS } from "@/app/constants";
+import { ChainLogo } from "@/components/ChainLogo";
 import {
   Select,
   SelectContent,
@@ -148,6 +149,7 @@ export function ChainSelect({ disabled = false }: { disabled?: boolean }) {
                   handleChainSelect(chain.id as JBChainId, e.target.checked);
                 }}
               />
+              <ChainLogo chainId={chain.id as JBChainId} width={16} height={16} />
               {chainDisplayName(chain.id)}
             </label>
           ))}

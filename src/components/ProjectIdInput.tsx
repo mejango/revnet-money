@@ -76,7 +76,7 @@ export function ProjectIdInput({
         <p
           id={hintId}
           className={`mt-1 px-1 text-xs leading-relaxed ${
-            resolution.kind === "warn" ? "text-red-600" : "text-zinc-500"
+            resolution.kind === "warn" ? "text-red-700" : "text-zinc-500"
           }`}
         >
           {resolution.text}

@@ -263,7 +263,7 @@ export function BuybackRouterCard({
     stateQuery.isLoading ? (
       <SkeletonLines lines={kinds.length} className="mt-3" />
     ) : stateQuery.isError ? (
-      <p className="text-sm text-red-600 mt-3">Could not read the registries.</p>
+      <p className="text-sm text-red-700 mt-3">Could not read the registries.</p>
     ) : (
       <div className="mt-3 divide-y divide-melon-200">
         {kinds.map((kind) => (
@@ -805,7 +805,7 @@ function BuybackActionForm({
       else if (isSafeProposalPendingError(e)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });

@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName } from "@/app/constants";
+import { ChainLogo } from "@/components/ChainLogo";
 import { TokenAmount } from "@/components/TokenAmount";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useJBContractContext } from "@/lib/nana/project";
@@ -56,6 +57,7 @@ export function DistributeReservedTokensButton({
                   setSelection((previous) => ({ ...previous, [key]: event.target.checked }))
                 }
               />
+              <ChainLogo chainId={project.chainId} width={16} height={16} />
               {chainDisplayName(project.chainId)}
               {project.pending !== undefined ? (
                 <span>

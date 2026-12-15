@@ -12,6 +12,9 @@ const HASH = `0x${"cd".repeat(32)}` as Hex;
 
 const mocks = vi.hoisted(() => ({ write: vi.fn(), canMint: vi.fn() }));
 
+vi.mock("@/hooks/ens/useEnsAddress", () => ({
+  useEnsAddress: () => ({ data: null, isLoading: false }),
+}));
 vi.mock("wagmi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("wagmi")>()),
   useAccount: () => ({ address: "0x1111111111111111111111111111111111111111", isConnected: true }),

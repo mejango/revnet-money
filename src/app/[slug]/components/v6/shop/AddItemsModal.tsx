@@ -2,6 +2,7 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { ChainLogo } from "@/components/ChainLogo";
 import {
   draftPriceLabel,
   itemSplitHooks,
@@ -437,6 +438,7 @@ export function AddItemsModal({
                           }
                           className="h-4 w-4"
                         />
+                        <ChainLogo chainId={destination.chainId} width={16} height={16} />
                         {chainDisplayName(destination.chainId)}
                       </label>
                     );

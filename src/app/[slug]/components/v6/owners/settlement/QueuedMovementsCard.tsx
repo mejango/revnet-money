@@ -132,7 +132,7 @@ function ClaimButton({
             if (result.status === "proposed") {
               setReview(false);
               toast({
-                title: "Safe proposal submitted",
+                title: "Proposed to Safe",
                 description: `The claim is awaiting Safe approvals and execution on ${chainName(row.peerChainId)}.`,
               });
               return;
@@ -300,7 +300,7 @@ function ExecuteButton({
               if (result.status === "proposed") {
                 setReview(null);
                 toast({
-                  title: "Safe proposal submitted",
+                  title: "Proposed to Safe",
                   description: `The bridge message is awaiting Safe approvals and execution on ${chainName(row.chainId)}.`,
                 });
                 return;

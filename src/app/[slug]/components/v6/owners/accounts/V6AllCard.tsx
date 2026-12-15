@@ -20,7 +20,7 @@ export function V6AllCard() {
         auto issuance, or traded for them on the market.
       </p>
       {isError ? (
-        <p className="mb-3 text-sm text-red-600">Owner balances are temporarily unavailable.</p>
+        <p className="mb-3 text-sm text-red-700">Owner balances are temporarily unavailable.</p>
       ) : null}
       <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)]">
         <div className="min-w-0">

@@ -600,7 +600,7 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
       !revLoansContractAddress ||
       !resolvedPermissionsAddress
     )
-      throw new Error("This network is unavailable. Nothing was submitted.");
+      throw new Error("This chain is unavailable. Nothing was submitted.");
     // Read live at submission: the indexer can lag a new grant. Loans need BURN_TOKENS (11),
     // never the much broader ROOT permission (1).
     const held = await hasPermissions(publicClient, {
@@ -752,7 +752,7 @@ export function useBorrowDialog({ projectId, selectedLoan, defaultTab }: UseBorr
             const grant = collateralCountToAdd > 0n ? await burnPermissionCall() : null;
 
             if (!publicClient) {
-              throw new Error("This network is unavailable. Nothing was submitted.");
+              throw new Error("This chain is unavailable. Nothing was submitted.");
             }
 
             const newLoanCollateralCount = collateralCountToTransfer + collateralCountToAdd;

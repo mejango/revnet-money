@@ -40,7 +40,7 @@ function ProjectNames({ split, chains }: { split: DraftSplit; chains: JBChainId[
       {refs.map((ref, index) => (
         <span key={ref.chain} className="mr-3 inline-block">
           {chains.length > 1 ? `${chainDisplayName(ref.chain)}: ` : ""}
-          {names.data[index] ?? <span className="text-red-600">no project #{ref.id}</span>}
+          {names.data[index] ?? <span className="text-red-700">no project #{ref.id}</span>}
         </span>
       ))}
     </p>

@@ -391,7 +391,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                     detail: "Sign one exact authorization for each selected chain.",
                   },
                   {
-                    title: "Pay the relay fee",
+                    title: "Pay the network fee",
                     detail: "Choose a funding chain and pay once to update each chain.",
                   },
                 ]
@@ -498,6 +498,11 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                 setFieldValue(`chains.${chainIdx}.selected`, e.target.checked)
                               }
                             />
+                            <ChainLogo
+                              chainId={chain.chainId as JBChainId}
+                              width={16}
+                              height={16}
+                            />
                             {chainDisplayName(chain.chainId)}
                           </label>
                         ))}
@@ -533,7 +538,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                   <div>
                                     {chain.splits.length === 0 &&
                                       (blockMessageFor([chain]) ? (
-                                        <p className="mt-4 text-sm text-red-500">
+                                        <p className="mt-4 text-sm text-red-700">
                                           {blockMessageFor([chain])} Keep at least one recipient, or
                                           clear the default group first.
                                         </p>
@@ -749,7 +754,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                                   {rowKind === "fundmarket" ? (
                                                     <p
                                                       role={marketReason ? "alert" : undefined}
-                                                      className={`text-sm ${marketReason ? "text-red-500" : "text-zinc-500"}`}
+                                                      className={`text-sm ${marketReason ? "text-red-700" : "text-zinc-500"}`}
                                                     >
                                                       {marketReason ??
                                                         "Makes these tokens available to trade on Uniswap V4. Trading fees route back to the revnet."}
@@ -766,7 +771,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                               {sticky && !locked && stickyReason ? (
                                                 <p
                                                   role="alert"
-                                                  className="mt-2 text-sm text-red-500"
+                                                  className="mt-2 text-sm text-red-700"
                                                 >
                                                   {stickyReason}
                                                 </p>
@@ -813,7 +818,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
                                         className={`mt-3 text-sm ${
                                           Math.abs(totalPercentage - 100) < 0.01
                                             ? "text-zinc-500 "
-                                            : "text-red-500"
+                                            : "text-red-700"
                                         }`}
                                       >
                                         Total: {totalPercentage.toFixed(2)}%
@@ -834,7 +839,7 @@ export function ChangeSplitRecipientsDialog(props: Props) {
 
                 {pairLine ? <p className="mt-4 text-sm text-zinc-600">{pairLine}</p> : null}
                 {stickyProblem ? (
-                  <p role="alert" className="mt-4 text-sm text-red-600">
+                  <p role="alert" className="mt-4 text-sm text-red-700">
                     {stickyProblem}
                   </p>
                 ) : null}
