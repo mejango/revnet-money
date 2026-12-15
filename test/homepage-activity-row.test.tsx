@@ -1,4 +1,6 @@
 import { HomepageActivityFeed } from "@/app/HomepageActivityFeed";
+import { readActivityRows } from "@/app/homepageActivityRows";
+import { countHomepageRows } from "@/app/homepageRows";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { render, screen } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
@@ -100,22 +102,23 @@ it("says what a bridge send sends and where", () => {
   expect(document.body.textContent).toMatch(/sending 100\.13 \S+ to Base/);
 });
 
-it("folds a revnet created on several chains into one row, and keeps two revnets apart", () => {
-  const created = (chainId: number, projectId: number, suckerGroupId: string, name: string) =>
-    ({
+const created = (chainId: number, projectId: number, suckerGroupId: string, name: string) =>
+  ({
+    id: `${chainId}:${projectId}`,
+    chainId,
+    txHash: `0x${chainId}`,
+    timestamp: 1_700_000_000,
+    project: { projectId, name, suckerGroupId, tokenSymbol: "ETH", decimals: 18 },
+    projectCreateEvent: {
       id: `${chainId}:${projectId}`,
-      chainId,
       txHash: `0x${chainId}`,
       timestamp: 1_700_000_000,
-      project: { projectId, name, suckerGroupId, tokenSymbol: "ETH", decimals: 18 },
-      projectCreateEvent: {
-        id: `${chainId}:${projectId}`,
-        txHash: `0x${chainId}`,
-        timestamp: 1_700_000_000,
-        from: "0x1111111111111111111111111111111111111111",
-        caller: "0x1111111111111111111111111111111111111111",
-      },
-    }) as unknown as typeof event;
+      from: "0x1111111111111111111111111111111111111111",
+      caller: "0x1111111111111111111111111111111111111111",
+    },
+  }) as unknown as typeof event;
+
+it("folds a revnet created on several chains into one row, and keeps two revnets apart", () => {
   render(
     <TooltipProvider>
       <HomepageActivityFeed
@@ -134,4 +137,16 @@ it("folds a revnet created on several chains into one row, and keeps two revnets
   expect(screen.getAllByText(/View transaction on/).map((label) => label.textContent)).toHaveLength(
     3,
   );
+});
+
+it("fills a page with rows as drawn, not with one action repeated per chain", async () => {
+  const events = [
+    ...[1, 10, 8453, 42161].map((chainId, index) => created(chainId, 14 + index, "a", "Folded")),
+    ...[20, 21, 22].map((projectId) => created(1, projectId, `solo-${projectId}`, "Solo")),
+  ];
+  const read = async (limit: number, offset: number) => events.slice(offset, offset + limit);
+  await expect(readActivityRows(read, 3, 0, countHomepageRows)).resolves.toEqual({
+    events: events.slice(0, 6),
+    hasMore: true,
+  });
 });

@@ -27,6 +27,7 @@ import { HomeCreateLink } from "./HomeCreateLink";
 import { HomepageActivityFeed } from "./HomepageActivityFeed";
 import { readActivityRows } from "./homepageActivityRows";
 import { HomepageDiscoveryLayout } from "./HomepageDiscoveryLayout";
+import { countHomepageRows } from "./homepageRows";
 import { MarkeeAdvertisement } from "./MarkeeAdvertisement";
 import { MarkeePlaceholder } from "./MarkeePlaceholder";
 import { RotatingTagline } from "./RotatingTagline";
@@ -188,7 +189,7 @@ async function ReservesPanel() {
 }
 
 async function ActivityPanel() {
-  const activity = await readActivityRows(getHomepageActivityPage, 8, 0);
+  const activity = await readActivityRows(getHomepageActivityPage, 8, 0, countHomepageRows);
   return <HomepageActivityFeed initialEvents={activity.events} initialHasMore={activity.hasMore} />;
 }
 
