@@ -237,7 +237,7 @@ export function OperatorAccountCard({
 function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: () => void }) {
   const queryClient = useQueryClient();
   const { address } = useAccount();
-  const { runWrites } = useOperatorWrites();
+  const { runWrites, stepsIntro } = useOperatorWrites();
   const { toast } = useToast();
 
   const [open, setOpen] = useState(false);
@@ -472,6 +472,7 @@ function TransferOperatorFlow({ group, onDone }: { group: AccountGroup; onDone: 
                   : "From the operator wallet, or proposed to the operator Safe from a signer.",
             },
           ]}
+          stepsIntro={stepsIntro}
           activeIndex={busy ? 0 : -1}
           start={() => void submit()}
           busy={busy}

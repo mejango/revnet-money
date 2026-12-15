@@ -2,6 +2,7 @@
 
 import { refreshProjectDisplay } from "@/app/[slug]/invalidateProjectDisplay";
 import { chainDisplayName } from "@/app/constants";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 
 import { runSequentialWrites } from "@/app/[slug]/components/v6/operator/operatorLib";
 import { FieldGroup } from "@/app/create/form/Fields";
@@ -742,11 +743,8 @@ export function EditMetadataDialog({
             onClose={() => closeReview()}
             title="Confirm metadata"
             preparing={!reviewed}
-            stepsIntro={
-              relayed
-                ? "Sign the authorizations, then choose a chain to fund the relay."
-                : undefined
-            }
+            stepsIntro={relayed ? RELAYR_SIGNING_INTRO : undefined}
+            awaitsReview={relayed && !relayrQuote}
             steps={
               relayed
                 ? progress.steps(

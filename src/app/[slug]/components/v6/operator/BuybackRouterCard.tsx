@@ -491,7 +491,7 @@ function BuybackActionForm({
 }) {
   const action = ACTIONS[kind];
   const { address } = useAccount();
-  const { runWrites } = useOperatorWrites();
+  const { runWrites, stepsIntro } = useOperatorWrites();
   const { toast } = useToast();
 
   const [selected, setSelected] = useState<Set<number>>(
@@ -990,6 +990,7 @@ function BuybackActionForm({
                   : "From the operator wallet, or proposed to the operator Safe from a signer.",
             },
           ]}
+          stepsIntro={stepsIntro}
           activeIndex={busy ? 0 : -1}
           start={() => void submit()}
           busy={busy}

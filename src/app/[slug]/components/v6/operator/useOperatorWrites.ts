@@ -9,6 +9,7 @@ import {
 } from "@/hooks/useReviewedRelayr";
 import { submittedViaSafe } from "@/lib/held-rows";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { chooseSafeNonce } from "@/lib/safe-nonce-choice";
 import {
@@ -25,6 +26,7 @@ import { chooseRelayrPayment } from "@/lib/transaction-review";
 import { gasWithHeadroom, type ReviewContextRow } from "@bananapus/nana-sdk-core/review";
 import { readAuthorityIdentity, readBoundedSafeNonce } from "@bananapus/nana-sdk-core/safe";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Address, encodeFunctionData, isAddressEqual } from "viem";
 import { useConfig } from "wagmi";
 import {
@@ -78,6 +80,8 @@ export function useOperatorWrites() {
   const { sendRelayrTx } = useSendRelayrTx();
   const { signSafeTransactionAsync } = useSafeTransactionSignature();
   const config = useConfig();
+  // The run in progress goes out as one Relayr bundle: its dialog shows the shared signing line.
+  const [stepsIntro, setStepsIntro] = useState<string>();
   const queryClient = useQueryClient();
 
   const runWrites = async ({
@@ -250,6 +254,7 @@ export function useOperatorWrites() {
       return result;
     }
 
+    setStepsIntro(RELAYR_SIGNING_INTRO);
     const requests = await Promise.all(
       direct.map(async (write) => {
         const name = chainName(write.chainId);
@@ -306,5 +311,11 @@ export function useOperatorWrites() {
     return { ...result, chains: direct.length, viaRelayr: true };
   };
 
-  return { runWrites };
+  return {
+    runWrites: async (input: Parameters<typeof runWrites>[0]) => {
+      setStepsIntro(undefined);
+      return runWrites(input);
+    },
+    stepsIntro,
+  };
 }

@@ -46,6 +46,7 @@ export function TxProgress({
   busy = false,
   complete = false,
   preparing = false,
+  awaitsReview = false,
   status,
   error,
   footerContent,
@@ -65,6 +66,8 @@ export function TxProgress({
   complete?: boolean;
   /** Rows and steps are still being read; `status` says what is happening. */
   preparing?: boolean;
+  /** The write is under way and its review has not been answered yet, though `start` is not offered. */
+  awaitsReview?: boolean;
   status?: ReactNode;
   error?: ReactNode;
   /** Controls under the rows and steps (a Relayr payment choice and its button). */
@@ -75,7 +78,7 @@ export function TxProgress({
   // reopens itself; a new preparation is a new write.
   useStartOnce(open, !!preparing, start, undefined, !!busy || !!complete || !!error);
   const awaitingReview =
-    useAwaitingReview(open) && !!start && !complete && !error && !footerContent;
+    useAwaitingReview(open) && (!!start || awaitsReview) && !complete && !error && !footerContent;
   // Inside a ModalShell already, the confirm replaces that card's content in
   // place: one scrim, one card, and closing brings the form back.
   const host = useEnclosingModalCard();
@@ -122,7 +125,7 @@ export function TxProgress({
             {typeof statusText === "string" ? (
               <LoadingText text={statusText} active />
             ) : (
-              (statusText ?? <LoadingText text="Preparing…" />)
+              (statusText ?? <LoadingText text="Preparing your review…" />)
             )}
           </p>
         ) : (

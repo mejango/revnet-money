@@ -45,6 +45,7 @@ import {
 import type { ChainPayment, JBChainId, RelayrPostBundleResponse } from "@/lib/nana/types";
 import { PERSIST } from "@/lib/query-persist";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
+import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { useSafeConnection } from "@/lib/safe-connector";
 import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatEthAddress, formatHexEther, formatWalletError } from "@/lib/utils";
@@ -611,9 +612,8 @@ function TokenEditDialog({
             setProposed(null);
           }}
           title={deployed ? "Confirm token update" : "Confirm token deployment"}
-          stepsIntro={
-            relayed ? "Sign the authorizations, then choose a chain to fund the relay." : undefined
-          }
+          stepsIntro={relayed ? RELAYR_SIGNING_INTRO : undefined}
+          awaitsReview={relayed && confirming === "submit"}
           steps={confirmSteps}
           activeIndex={confirming === "pay" ? 1 : relayed && busy ? 0 : directWriteIndex}
           start={confirming === "submit" && !relayed ? () => void confirm() : undefined}

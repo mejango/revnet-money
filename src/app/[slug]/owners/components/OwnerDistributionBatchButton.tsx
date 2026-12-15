@@ -176,7 +176,6 @@ export function OwnerDistributionBatchButton({
             title: `Project ${row.projectId} on ${chainDisplayName(row.chainId)}`,
             detail: `${formatUnits(row.amount, 18)} ${tokenSymbol}`,
           }))}
-          stepsIntro="Review every selected transaction. Confirmed steps are retained if execution takes more than one round."
           start={() => void submit()}
           busy={busy}
           error={error}

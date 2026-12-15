@@ -2464,6 +2464,7 @@ export function CommunitySettingsModal({
         ) : runPlan && usingBatch ? (
           <BatchTxProgress
             open
+            awaitsReview={busy}
             progress={callProgress}
             title={
               phase === "safe-proposed"
