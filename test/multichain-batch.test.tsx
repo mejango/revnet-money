@@ -292,6 +292,19 @@ describe("durable multichain batch journal", () => {
       ),
     ).toEqual([[0, 1], [2, 3], [4]]);
   });
+  it("puts a chain's consecutive independent calls in one round, never one that carries value", () => {
+    const same = (chainId: number, id: bigint, value?: bigint) => ({
+      ...call(chainId, id),
+      sameEntry: true,
+      value,
+    });
+    const rounds = (calls: MultichainCall[]) =>
+      makeBatchRounds(calls).map((round) => round.indices);
+    expect(rounds([same(1, 1n), same(1, 2n), same(10, 1n), same(1, 3n)])).toEqual([[0, 1, 2, 3]]);
+    // An unmarked call, and one that carries value, keep the rounds they had.
+    expect(rounds([same(1, 1n), call(1, 2n), same(1, 3n)])).toEqual([[0], [1], [2]]);
+    expect(rounds([same(1, 1n), same(1, 2n, 5n), same(1, 3n)])).toEqual([[0], [1], [2]]);
+  });
   it("restores exact bigint arguments and prevents overlapping changed selections", () => {
     const job = createMultichainBatch(
       ACCOUNT,
@@ -1715,6 +1728,60 @@ describe("reviewed selected-call orchestration", () => {
     expect(mocks.pay).toHaveBeenCalledOnce();
     expect(mocks.write).not.toHaveBeenCalled();
     expect(readMultichainBatches()[0].route).toBe("relayr");
+  });
+
+  it("runs a chain's independent calls under one quote and one payment, sharing their entry's ID", async () => {
+    mocks.choose.mockResolvedValue({ chain: 1 });
+    mocks.quote.mockImplementation(async () => {
+      // The hook posts one entry per chain: both calls on chain 1 share it.
+      recordTransactionActivity({
+        id: "relayr:merged",
+        kind: "relayr-bundle",
+        title: "Open community items",
+        status: "pending",
+        message: "Awaiting funding",
+        bundleUuid: "merged",
+        account: ACCOUNT,
+        relayrExpectedTransactions: [1, 10].map((chainId) => ({
+          chainId,
+          target: TARGET,
+          data: "0x",
+          value: "0",
+          transactionUuid: `entry-${chainId}`,
+        })),
+      });
+      return { bundle_uuid: "merged", payment_info: [{ chain: 1 }] };
+    });
+    mocks.wait.mockResolvedValue({
+      transactions: [1, 10].map((chainId) => ({
+        tx_uuid: `entry-${chainId}`,
+        request: { chain: chainId },
+        status: { data: { hash: HASH } },
+      })),
+    });
+    const { result } = renderHook(() => useMultichainBatch());
+    await act(async () => {
+      const completed = await result.current.runBatch({
+        scope: "merged-settings",
+        label: "Open community items",
+        calls: [call(1, 1n), call(1, 2n), call(10, 1n)].map((item) => ({
+          ...item,
+          sameEntry: true,
+        })),
+      });
+      expect(completed.status).toBe("success");
+      expect(completed.hashes.map((row) => row.callIndex)).toEqual([0, 1, 2]);
+    });
+    expect(mocks.quote).toHaveBeenCalledOnce();
+    expect(
+      mocks.quote.mock.calls[0][0].map((request: MultichainCall) => request.sameEntry),
+    ).toEqual([true, true, true]);
+    expect(mocks.pay).toHaveBeenCalledOnce();
+    expect(readMultichainBatches()[0].rounds[0].transactionUuids).toEqual([
+      "entry-1",
+      "entry-1",
+      "entry-10",
+    ]);
   });
 
   it("offers the Relayr fee on the chain the batch started on after signing switches it", async () => {

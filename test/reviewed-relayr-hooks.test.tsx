@@ -8,6 +8,7 @@ import type { ReviewModel } from "@bananapus/nana-sdk-core/review";
 import { SAVED_ATTEMPT_CHECK_LINE } from "@bananapus/nana-sdk-core/review";
 import {
   RELAYR_PAYMENT_EVENT,
+  relayrForwardRequests,
   RelayrPaymentNotSentError,
 } from "@bananapus/nana-sdk-core/review/relayr";
 import type { SafeRelayrView } from "@bananapus/nana-sdk-core/review/safe-relayr";
@@ -554,7 +555,7 @@ describe("reviewed Relayr authorization hook", () => {
         REQUEST,
         { ...REQUEST, data: { ...REQUEST.data, to: PAYMENT_TARGET } },
       ]),
-    ).rejects.toThrow(/same onchain nonce/i);
+    ).rejects.toThrow(/cannot run in one bundle/i);
     expect(reviewer).not.toHaveBeenCalled();
     expect(mocks.signTypedData).not.toHaveBeenCalled();
   });
@@ -639,6 +640,52 @@ describe("reviewed Relayr authorization hook", () => {
     expect(reviewer).toHaveBeenCalledOnce();
     expect(reviewer.mock.calls[0]![0].context).toEqual(expect.arrayContaining(context));
     expect(reviewer.mock.calls[0]![0].calls.map((call) => call.chainId)).toEqual([1, 10]);
+  });
+
+  it("runs a chain's independent calls as one entry, signed at consecutive nonces, under one quote", async () => {
+    const { review, hooks } = await freshHarness();
+    review.answerReviews(async () => true);
+    vi.stubGlobal("fetch", relayrApi());
+    const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
+    const call = (data: Hex, chainId: 1 | 10 = 1) => ({
+      ...REQUEST,
+      chainId,
+      sameEntry: true,
+      data: { ...REQUEST.data, value: 0n, data },
+    });
+    await act(async () => {
+      await result.current.getRelayrTxQuote([call("0x1234"), call("0x9abc", 10), call("0x5678")]);
+    });
+    const signed = mocks.signTypedData.mock.calls.map(([request]) => [
+      request.domain.chainId,
+      request.message.nonce,
+    ]);
+    const first = signed[0]![1] as bigint;
+    expect(signed).toEqual([
+      [1, first],
+      [10, signed[1]![1]],
+      [1, first + 1n],
+    ]);
+    const posted = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(
+      posted.transactions.map((entry: { chain: number; target: Address; data: Hex }) => [
+        entry.chain,
+        relayrForwardRequests(entry)?.map((request) => request.data),
+      ]),
+    ).toEqual([
+      [1, ["0x1234", "0x5678"]],
+      [10, ["0x9abc"]],
+    ]);
+    // A call that carries value, or that its caller did not mark independent, is refused before signing.
+    mocks.signTypedData.mockClear();
+    for (const other of [
+      { ...call("0x5678"), sameEntry: undefined },
+      { ...call("0x5678"), data: { ...REQUEST.data, value: 1n } },
+    ])
+      await expect(result.current.getRelayrTxQuote([call("0x1234"), other])).rejects.toThrow(
+        /cannot run in one bundle/i,
+      );
+    expect(mocks.signTypedData).not.toHaveBeenCalled();
   });
 
   it("advances four wallet signatures before fetching the fee quote, with an event-loop turn during each wallet wait", async () => {

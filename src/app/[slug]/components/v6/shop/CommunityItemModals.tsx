@@ -1929,8 +1929,13 @@ export function CommunitySettingsModal({
       }
     }
 
-    // Single active chain keeps the existing single-chain reviewed flow.
-    if (activeTargets.length === 1 && targetKey(activeTargets[0]) === currentKey) {
+    // One call on the active chain, or a Safe's one proposal, keeps the single-chain reviewed flow.
+    // A wallet's grant and settings go below as one relayed bundle with one network payment.
+    if (
+      activeTargets.length === 1 &&
+      targetKey(activeTargets[0]) === currentKey &&
+      (isSafe || !turnOn || activeTargets[0].status.publisherAllowed)
+    ) {
       const target = activeTargets[0];
       const grantNeeded = !target.status.publisherAllowed;
       setUsingBatch(false);
@@ -2086,6 +2091,7 @@ export function CommunitySettingsModal({
             args: grant.args,
             value: 0n,
             contractName: "JBPermissions",
+            sameEntry: true,
             recoveryScope: `community-settings-grant:${target.chainId}:${target.hook.toLowerCase()}`,
             preconditions: [conditions.active, conditions.owner, conditions.permissions],
             validate: async () => {
@@ -2125,6 +2131,8 @@ export function CommunitySettingsModal({
           args: criteria.args,
           value: 0n,
           contractName: "CTPublisher",
+          // The owner's criteria call needs no grant to have landed first.
+          sameEntry: true,
           recoveryScope: `community-settings-criteria:${target.chainId}:${target.hook.toLowerCase()}`,
           // Without its own grant, opening relies on the publisher's row staying as reviewed.
           preconditions: grant

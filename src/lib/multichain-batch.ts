@@ -27,6 +27,12 @@ export type MultichainCall = {
   contractName?: string;
   recoveryScope?: string;
   relayrMode?: "raw" | "forwarded";
+  /**
+   * This call does not need an earlier call on its chain to have run first, so
+   * a relayed bundle runs it in the same entry as the chain's call before it
+   * (one quote, one payment) instead of in a later round.
+   */
+  sameEntry?: boolean;
   preconditions?: CallPrecondition[];
   expectedDeployment?: ExpectedPayerDeployment;
   rejectEvents?: RejectedReceiptEvent[];
@@ -336,7 +342,10 @@ export function batchCallKey(calls: readonly MultichainCall[]) {
   );
 }
 
-/** Preserve every selected allocation while using one independent call per chain in each explicit round. */
+/**
+ * Preserve every selected allocation while using one independent call per chain in each explicit
+ * round. Consecutive `sameEntry` calls on a chain share a round: Relayr runs them in order in one entry.
+ */
 export function makeBatchRounds(calls: readonly MultichainCall[]): BatchRound[] {
   if (
     calls.length &&
@@ -345,9 +354,14 @@ export function makeBatchRounds(calls: readonly MultichainCall[]): BatchRound[] 
     return [{ indices: calls.map((_call, index) => index), state: "ready" }];
   const rounds: BatchRound[] = [];
   const occurrences = new Map<number, number>();
+  const last = new Map<number, MultichainCall>();
   calls.forEach((call, index) => {
-    const round = occurrences.get(call.chainId) ?? 0;
+    const next = occurrences.get(call.chainId) ?? 0;
+    // A call that carries value keeps its chain's entry to itself.
+    const joins = (item: MultichainCall) => item.sameEntry && !item.value;
+    const round = next && joins(call) && joins(last.get(call.chainId)!) ? next - 1 : next;
     occurrences.set(call.chainId, round + 1);
+    last.set(call.chainId, call);
     rounds[round] ??= { indices: [], state: "ready" };
     rounds[round].indices.push(index);
   });
