@@ -112,7 +112,8 @@ const routes = [
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
   // 688 -> 690: Signal mode and the note's picture field in the pay card. Measured 689.2.
   // 690 -> 691: activity share links and the link icon in the feed. Measured 690.1.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 691 },
+  // 691 -> 692: a chain's independent calls in one Relayr entry (SDK batch helpers in the shared relay hook). Measured 691.4.
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 692 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:

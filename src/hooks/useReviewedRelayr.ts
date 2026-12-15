@@ -99,8 +99,10 @@ import {
   relayrBundleRequest,
   relayrDeadlinePassed,
   relayrDestinationHash,
+  RelayrDestinationRevertedError,
+  relayrForwardEntry,
   relayrForwarderDeadline,
-  relayrForwardRequest,
+  relayrForwardRequests,
   relayrPaymentAttemptOutcome,
   relayrPaymentDetails,
   RelayrPaymentNotSentError,
@@ -117,7 +119,9 @@ import {
   requireRelayrBundleUnpaid,
   requireRelayrRetry,
   revertedRelayrQuote,
+  simulateRelayrForwardEntry,
   TRUSTED_FORWARDER_ABI,
+  verifyRelayrDestination,
   type RelayrBundle,
   type RelayrDiscardReason,
   type RelayrEntry,
@@ -157,6 +161,8 @@ export type ReviewedRelayrRequest = {
   metadataSource?: MetadataSourceGuard;
   /** "safe-exec" runs a fully signed Safe execTransaction; validated by the shared Safe lifecycle. */
   relayrMode?: "raw" | "forwarded" | "safe-exec";
+  /** It needs no earlier call on its chain to have run first, so it can share that chain's entry. */
+  sameEntry?: boolean;
   expectedSafeExecution?: ExpectedSafeExecution;
   preconditions?: CallPrecondition[];
   expectedDeployment?: ExpectedPayerDeployment;
@@ -684,10 +690,13 @@ async function reservationOf(
  */
 function savedNonces(session: TransactionActivity): Map<number, bigint> {
   const nonces = new Map<number, bigint>();
-  session.relayrExpectedTransactions?.forEach(({ chainId }, index) => {
-    const saved = session.relayrNonces?.[index];
+  // One nonce is saved per request: an entry that batches a chain's requests starts at its first.
+  let next = 0;
+  session.relayrExpectedTransactions?.forEach(({ chainId, target, data }) => {
+    const saved = session.relayrNonces?.[next];
     if (!saved || !/^\d+$/.test(saved)) throw new Error(relayrHeldMessage(0));
     nonces.set(chainId, BigInt(saved));
+    next += relayrForwardRequests({ chain: chainId, target, data })?.length ?? 1;
   });
   return nonces;
 }
@@ -894,6 +903,29 @@ async function requireForwarderNoncesFree(
   }
 }
 
+/**
+ * A forwarded request that can share its chain's entry with others: its caller
+ * marked it `sameEntry`, and its proof is its own success and its
+ * preconditions, with nothing read from a receipt that several calls share.
+ * ponytail: each call is checked alone against live state, so one that needs an
+ * earlier call of the same batch to have run stays in its own round.
+ */
+function batchable(request: ReviewedRelayrRequest): boolean {
+  return (
+    !!request.sameEntry &&
+    // The forwarder sends a failed batched call's value to no one.
+    request.data.value === 0n &&
+    request.relayrMode !== "raw" &&
+    request.relayrMode !== "safe-exec" &&
+    !request.metadataSource &&
+    !request.expectedSafeExecution &&
+    !request.expectedDeployment &&
+    !request.reservedReceipt &&
+    !request.expectedPayout &&
+    !request.expectedRouterPending
+  );
+}
+
 /** Each forwarded request with the client and forwarder of its chain. */
 function forwardedTargets(config: Config, requests: ReviewedRelayrRequest[]) {
   return requests
@@ -941,18 +973,18 @@ async function requireSavedSignaturesRun(
   const now = Math.floor(Date.now() / 1_000);
   let quotable = true;
   for (const transaction of saved.relayrExpectedTransactions ?? []) {
-    const request = relayrForwardRequest({
+    const signed = relayrForwardRequests({
       chain: transaction.chainId,
       target: transaction.target,
       data: transaction.data,
     });
     if (
-      !request ||
-      request.from.toLowerCase() !== account.toLowerCase() ||
-      request.value !== BigInt(transaction.value)
+      !signed ||
+      signed.some((request) => request.from.toLowerCase() !== account.toLowerCase()) ||
+      signed.reduce((total, request) => total + request.value, 0n) !== BigInt(transaction.value)
     )
       throw new Error("The saved authorization can't be quoted again.");
-    if (request.deadline <= now + REQUOTE_MIN_SECONDS) quotable = false;
+    if (signed.some((request) => request.deadline <= now + REQUOTE_MIN_SECONDS)) quotable = false;
   }
   await recheck(forwardedTargets(config, requests), account);
   if (!quotable) return false;
@@ -1446,6 +1478,20 @@ async function revalidateSignedCalls(
       });
       return;
     }
+    const entry = {
+      chain: expected.chainId,
+      target: expected.target,
+      data: expected.data,
+      value: expected.value,
+    };
+    // A batch runs through a failing call without reverting: the SDK reads each call from its logs.
+    if ((relayrForwardRequests(entry)?.length ?? 0) > 1)
+      return simulateRelayrForwardEntry(client, {
+        entry,
+        from: account,
+        gas: BigInt(expected.gas),
+        balance: maxUint256,
+      });
     await client.call({
       account,
       to: expected.target,
@@ -1544,6 +1590,22 @@ async function readDestinationReceipt(
   if (receipt.status === "reverted") return receipt;
   if (receipt.status !== "success")
     throw new RelayrVerificationError("The destination receipt has no verified execution status.");
+  const entry = {
+    chain: identity.chainId,
+    target: identity.target,
+    data: identity.data,
+    value: identity.value,
+  };
+  // A batch's receipt succeeds even when one of its calls failed: the SDK proves each from its logs.
+  if ((relayrForwardRequests(entry)?.length ?? 0) > 1) {
+    try {
+      await verifyRelayrDestination(client, { entry, hash });
+    } catch (cause) {
+      if (cause instanceof RelayrDestinationRevertedError)
+        return { ...receipt, status: "reverted" as const };
+      throw cause;
+    }
+  }
   try {
     await verifyActionReceipt(
       client,
@@ -2012,14 +2074,14 @@ export function useGetRelayrTxQuote() {
           if (request.data.from.toLowerCase() !== address.toLowerCase()) {
             throw new Error("Request sender does not match the connected account.");
           }
+          const onChain = requests.filter((item) => item.chainId === request.chainId);
           if (
             requestChains.has(request.chainId) &&
-            !requests
-              .filter((item) => item.chainId === request.chainId)
-              .every((item) => item.relayrMode === "raw" && item.expectedRouterPending)
+            !onChain.every((item) => item.relayrMode === "raw" && item.expectedRouterPending) &&
+            !onChain.every(batchable)
           ) {
             throw new Error(
-              `Cannot safely sign two requests for account ${address} on chain ${request.chainId} with the same onchain nonce.`,
+              `These calls on chain ${request.chainId} cannot run in one bundle. Send them one at a time.`,
             );
           }
           if (!isRelayrSupportedChain(request.chainId))
@@ -2217,7 +2279,17 @@ export function useGetRelayrTxQuote() {
                 request,
                 client,
                 forwarder,
-                message: { ...request.data, gas, nonce, deadline: relayrForwarderDeadline() },
+                // A chain's requests run in order: each is signed one nonce after the last.
+                message: {
+                  ...request.data,
+                  gas,
+                  nonce:
+                    nonce +
+                    BigInt(
+                      unsigned.filter((item) => item.request.chainId === request.chainId).length,
+                    ),
+                  deadline: relayrForwarderDeadline(),
+                },
               });
             }
             // One review of every call the bundle runs, with the gas each signature commits to;
@@ -2310,23 +2382,58 @@ export function useGetRelayrTxQuote() {
                 value: request.data.value.toString(),
               };
             }
-            expected = (transactions as RelayrEntry[]).map((transaction, index) => ({
-              gas: executionGas[index],
-              metadataSource: requests[index].metadataSource,
-              preconditions: requests[index].preconditions,
-              expectedSafeExecution: requests[index].expectedSafeExecution,
-              expectedDeployment: requests[index].expectedDeployment,
-              rejectEvents: requests[index].rejectEvents,
-              reservedReceipt: requests[index].reservedReceipt,
-              expectedPayout: requests[index].expectedPayout,
-              expectedRouterPending: requests[index].expectedRouterPending,
-              chainId: transaction.chain,
-              target: transaction.target,
-              data: transaction.data,
-              value: transaction.value,
-              transactionUuid: "",
-            }));
-            nonces = signedNonces.length === transactions.length ? signedNonces : undefined;
+            expected = [];
+            /** Where each chain's forwarded entry sits in `expected`, with its requests' nonces. */
+            const batches = new Map<number, { at: number; nonces: string[] }>();
+            for (const [index, transaction] of (transactions as RelayrEntry[]).entries()) {
+              const row = {
+                gas: executionGas[index],
+                metadataSource: requests[index].metadataSource,
+                preconditions: requests[index].preconditions,
+                expectedSafeExecution: requests[index].expectedSafeExecution,
+                expectedDeployment: requests[index].expectedDeployment,
+                rejectEvents: requests[index].rejectEvents,
+                reservedReceipt: requests[index].reservedReceipt,
+                expectedPayout: requests[index].expectedPayout,
+                expectedRouterPending: requests[index].expectedRouterPending,
+                chainId: transaction.chain,
+                target: transaction.target,
+                data: transaction.data,
+                value: transaction.value,
+                transactionUuid: "",
+              };
+              const signed = unsigned.find((item) => item.index === index);
+              const batch = signed && batches.get(transaction.chain);
+              if (!signed || !batch) {
+                if (signed)
+                  batches.set(transaction.chain, {
+                    at: expected.length,
+                    nonces: [signed.message.nonce.toString()],
+                  });
+                expected.push(row);
+                continue;
+              }
+              // A chain's later request joins its entry: one executeBatch, run in signing order.
+              const first = expected[batch.at];
+              const entry = relayrForwardEntry(transaction.chain, [
+                ...relayrForwardRequests({ ...first, chain: first.chainId })!,
+                ...relayrForwardRequests(transaction)!,
+              ]);
+              batch.nonces.push(signed.message.nonce.toString());
+              expected[batch.at] = {
+                ...first,
+                gas: (BigInt(first.gas!) + BigInt(row.gas)).toString(),
+                preconditions: [...(first.preconditions ?? []), ...(row.preconditions ?? [])],
+                rejectEvents: [...(first.rejectEvents ?? []), ...(row.rejectEvents ?? [])],
+                data: entry.data,
+                value: entry.value,
+              };
+            }
+            // One saved nonce per request, in the order the entries hold them.
+            nonces =
+              signedNonces.length === transactions.length
+                ? [...batches.values()].flatMap((batch) => batch.nonces)
+                : undefined;
           }
           const bundleRequest = relayrBundleRequest(
             expected.map(({ chainId, target, data, value }) => ({

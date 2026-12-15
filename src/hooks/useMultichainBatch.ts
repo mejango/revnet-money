@@ -915,6 +915,7 @@ export function useMultichainBatch() {
                     chainId: call.chainId as JBChainId,
                     version: 6 as const,
                     relayrMode: call.relayrMode,
+                    sameEntry: call.sameEntry,
                     recoveryScope: batchCallScope(batch!, call, index),
                     preconditions: call.preconditions,
                     expectedDeployment: call.expectedDeployment,
@@ -959,13 +960,28 @@ export function useMultichainBatch() {
                 const quotedCalls = refreshTransactionActivities().find(
                   (row) => row.bundleUuid === quote.bundle_uuid,
                 )?.relayrExpectedTransactions;
+                // A chain's calls that share one entry share its quote-bound ID.
+                const merged =
+                  quotedCalls &&
+                  quotedCalls.length !== round.indices.length &&
+                  new Set(quotedCalls.map((call) => call.chainId)).size === quotedCalls.length &&
+                  round.indices.every((index) =>
+                    quotedCalls.some((call) => call.chainId === batch!.calls[index].chainId),
+                  );
                 if (
+                  !merged &&
                   (!quotedCalls || quotedCalls.length !== round.indices.length) &&
                   new Set(round.indices.map((index) => batch!.calls[index].chainId)).size !==
                     round.indices.length
                 )
                   throw new Error("The quote has no complete destination identity binding.");
-                round.transactionUuids = quotedCalls?.map((call) => call.transactionUuid);
+                round.transactionUuids = merged
+                  ? round.indices.map(
+                      (index) =>
+                        quotedCalls.find((call) => call.chainId === batch!.calls[index].chainId)!
+                          .transactionUuid,
+                    )
+                  : quotedCalls?.map((call) => call.transactionUuid);
                 round.bundleUuid = quote.bundle_uuid;
                 round.state = "quoted";
                 await saveBatch(batch);
