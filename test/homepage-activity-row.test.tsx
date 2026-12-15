@@ -99,3 +99,39 @@ it("says what a bridge send sends and where", () => {
   );
   expect(document.body.textContent).toMatch(/sending 100\.13 \S+ to Base/);
 });
+
+it("folds a revnet created on several chains into one row, and keeps two revnets apart", () => {
+  const created = (chainId: number, projectId: number, suckerGroupId: string, name: string) =>
+    ({
+      id: `${chainId}:${projectId}`,
+      chainId,
+      txHash: `0x${chainId}`,
+      timestamp: 1_700_000_000,
+      project: { projectId, name, suckerGroupId, tokenSymbol: "ETH", decimals: 18 },
+      projectCreateEvent: {
+        id: `${chainId}:${projectId}`,
+        txHash: `0x${chainId}`,
+        timestamp: 1_700_000_000,
+        from: "0x1111111111111111111111111111111111111111",
+        caller: "0x1111111111111111111111111111111111111111",
+      },
+    }) as unknown as typeof event;
+  render(
+    <TooltipProvider>
+      <HomepageActivityFeed
+        initialEvents={[
+          created(1, 14, "a", "Folded"),
+          created(8453, 9, "b", "Other"),
+          created(10, 16, "a", "Folded"),
+          created(42161, 17, "a", "Folded"),
+        ]}
+        initialHasMore={false}
+      />
+    </TooltipProvider>,
+  );
+  expect(screen.getAllByText("Folded")).toHaveLength(1);
+  expect(screen.getAllByText("Other")).toHaveLength(1);
+  expect(screen.getAllByText(/View transaction on/).map((label) => label.textContent)).toHaveLength(
+    3,
+  );
+});
