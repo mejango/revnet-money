@@ -111,6 +111,7 @@ export function CommunityShopSection<T extends { id: number }>({
           shop={ref}
           status={status}
           isRevnet={isRevnet}
+          projects={projects}
           onClose={() => setDialog(null)}
         />
       ) : null}
