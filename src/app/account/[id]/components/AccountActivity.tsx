@@ -82,7 +82,7 @@ export function AccountActivity({ address }: { address: Address }) {
         {isLoading ? (
           <SkeletonLines lines={6} className="mt-3" />
         ) : isError ? (
-          <p className="py-4 text-sm text-red-600">
+          <p className="py-4 text-sm text-red-700">
             Activity is temporarily unavailable. Try again shortly.
           </p>
         ) : visibleEvents.length === 0 ? (

@@ -212,7 +212,7 @@ function SharedActivity({
             Loading…
           </p>
         ) : status === "failed" ? (
-          <p className="text-sm text-red-600">Could not load this activity. Try again later.</p>
+          <p className="text-sm text-red-700">Could not load this activity. Try again later.</p>
         ) : (
           <p className="text-sm text-zinc-700">This activity isn’t part of this project.</p>
         )}
@@ -316,7 +316,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
         {/* Phones show the feed as the whole Latest tab: it is part of the page and shows more at its end. */}
         <div data-activity-rows className="pr-1 min-[801px]:grow min-[801px]:overflow-y-auto">
           {!suckerGroupId || isError ? (
-            <p className="py-4 text-center text-sm text-red-600">
+            <p className="py-4 text-center text-sm text-red-700">
               Activity is temporarily unavailable. Try again shortly.
             </p>
           ) : visibleEvents.length > 0 ? (

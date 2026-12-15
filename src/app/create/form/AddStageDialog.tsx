@@ -571,7 +571,7 @@ export function AddStageDialog({
                                             </label>
                                           )}
                                         {isStickyRow(split) && stickyReason ? (
-                                          <p role="alert" className="mt-2 text-sm text-red-500">
+                                          <p role="alert" className="mt-2 text-sm text-red-700">
                                             {stickyReason}
                                           </p>
                                         ) : isStickyRow(split) ? (
@@ -599,7 +599,7 @@ export function AddStageDialog({
                                     {rowKind === "fundmarket" ? (
                                       <p
                                         role={marketReason ? "alert" : undefined}
-                                        className={`mt-2 text-sm ${marketReason ? "text-red-500" : "text-zinc-500"}`}
+                                        className={`mt-2 text-sm ${marketReason ? "text-red-700" : "text-zinc-500"}`}
                                       >
                                         {marketReason ??
                                           `Makes these ${revnetTokenSymbol} available to trade on Uniswap V4. Trading fees route back to the revnet.`}
@@ -962,7 +962,7 @@ export function AddStageDialog({
                               <table className="my-2 not-italic tabular-nums">
                                 <thead>
                                   <tr className="text-left">
-                                    <th className="pr-6 font-semibold">Tax rate</th>
+                                    <th className="pr-6 font-semibold">Cash out tax</th>
                                     <th className="font-semibold">You receive</th>
                                   </tr>
                                 </thead>

@@ -7,6 +7,9 @@ import { groupGateState } from "./support/group-write-gate";
 const NEXT = "0x3333333333333333333333333333333333333333";
 
 const mocks = vi.hoisted(() => ({ runWrites: vi.fn() }));
+vi.mock("@/hooks/ens/useEnsAddress", () => ({
+  useEnsAddress: () => ({ data: null, isLoading: false }),
+}));
 vi.mock("@/lib/nana/groupWriteGate", () => import("./support/group-write-gate"));
 
 // The operator and account-type reads need bendystraw and RPC; the card's

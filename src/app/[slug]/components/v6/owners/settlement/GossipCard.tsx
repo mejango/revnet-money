@@ -178,7 +178,7 @@ function SyncButton({
                 setState("sent");
                 setReview(null);
                 toast({
-                  title: "Safe proposal submitted",
+                  title: "Proposed to Safe",
                   description: `The sync is awaiting Safe approvals and execution on ${chainName(peerChainId)}.`,
                 });
                 return;

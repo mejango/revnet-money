@@ -166,7 +166,7 @@ export default function SignInSheet({ onClose }: { onClose: () => void }) {
           </div>
         ) : null}
 
-        {error ? <p className="text-xs text-red-600">{error}</p> : null}
+        {error ? <p className="text-xs text-red-700">{error}</p> : null}
 
         {/* Looking without signing in. Folded away by default: it answers a
             different question from the ways in above. */}

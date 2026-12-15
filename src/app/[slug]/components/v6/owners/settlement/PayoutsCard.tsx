@@ -243,7 +243,7 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
                 {chainName(row.chainId)}
               </label>
               {row.error ? (
-                <p className="mt-1 text-sm text-red-600">Could not verify payouts: {row.error}</p>
+                <p className="mt-1 text-sm text-red-700">Could not verify payouts: {row.error}</p>
               ) : !option ? (
                 <p className="mt-1 text-sm text-zinc-500">No payout allowance is configured.</p>
               ) : (

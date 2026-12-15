@@ -209,7 +209,7 @@ export function ReallocateDialog({
               <SummaryRow label="Loan number to replace">
                 {selectedLoan ? loanNumberOf(selectedLoan.id).toString() : null}
               </SummaryRow>
-              <SummaryRow label="Network">
+              <SummaryRow label="Chain">
                 {selectedLoan ? (
                   <span className="flex items-center gap-2">
                     <ChainLogo chainId={selectedLoan.chainId as JBChainId} />
@@ -224,13 +224,13 @@ export function ReallocateDialog({
           {collateralToTransfer > 0 && (
             <div>
               {Number(borrowableAmountFormatted) > 0 ? null : (
-                <div className="text-sm text-red-600 mb-2">
-                  No extra {tokenSymbol} in your wallet on this network
+                <div className="text-sm text-red-700 mb-2">
+                  No extra {tokenSymbol} in your wallet on this chain
                 </div>
               )}
               <div className="mb-4 grid grid-cols-2 gap-3 border border-melon-300 p-3">
                 {Number(borrowableAmountFormatted) > 0 ? (
-                  <SummaryRow label="Your balance on this network">
+                  <SummaryRow label="Your balance on this chain">
                     {Number(borrowableAmountFormatted).toFixed(6)} {tokenSymbol}
                   </SummaryRow>
                 ) : null}

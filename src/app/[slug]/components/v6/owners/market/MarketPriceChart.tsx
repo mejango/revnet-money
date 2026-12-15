@@ -128,7 +128,7 @@ function PoolChart({
             <p
               className={cn(
                 "text-sm font-medium",
-                change > 0 ? "text-emerald-600" : change < 0 ? "text-red-600" : "text-zinc-500",
+                change > 0 ? "text-emerald-600" : change < 0 ? "text-red-700" : "text-zinc-500",
               )}
             >
               {change >= 0 ? "+" : "−"}

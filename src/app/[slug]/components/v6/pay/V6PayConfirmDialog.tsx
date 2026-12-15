@@ -222,7 +222,7 @@ export function V6PayConfirmDialog({
                   ? "Signal sent"
                   : "Added to the balance"
               : phase === "safe-proposed"
-                ? "Safe proposal submitted"
+                ? "Proposed to Safe"
                 : mode === "pay"
                   ? "Confirm payment"
                   : mode === "signal"
@@ -365,7 +365,7 @@ export function V6PayConfirmDialog({
                           </Button>
                         </div>
                       ) : null}
-                      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+                      {error ? <p className="text-sm text-red-700">{error}</p> : null}
                       {retrySlippage ? (
                         <AllowedDecreaseField
                           className=""
@@ -376,7 +376,7 @@ export function V6PayConfirmDialog({
                       ) : null}
                     </div>
                   ) : error ? (
-                    <p className="py-4 text-sm text-red-600">{error}</p>
+                    <p className="py-4 text-sm text-red-700">{error}</p>
                   ) : null}
 
                   {recovering || (!prepared && phase !== "preparing") ? (

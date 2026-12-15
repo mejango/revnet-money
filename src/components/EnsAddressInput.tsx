@@ -17,6 +17,7 @@ export function EnsAddressInput({
   disabled,
   placeholder,
   ariaLabel,
+  id,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -24,6 +25,7 @@ export function EnsAddressInput({
   disabled?: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  id?: string;
 }) {
   const trimmed = value.trim();
   const typed = isAddress(trimmed) ? trimmed : null;
@@ -38,6 +40,7 @@ export function EnsAddressInput({
   return (
     <div className="grid gap-1">
       <Input
+        id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}

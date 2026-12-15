@@ -142,7 +142,7 @@ export function Stages({ disabled = false }: { disabled?: boolean }) {
                             </dd>
                           </>
                         ) : null}
-                        <dt className="font-medium">Tokens per payment</dt>
+                        <dt className="font-medium">Issuance</dt>
                         <dd>
                           {getResolvedIssuance(stage, index, values.stages)}{" "}
                           {formatTokenSymbol(values.tokenSymbol) ?? "tokens"} /{" "}
@@ -164,7 +164,7 @@ export function Stages({ disabled = false }: { disabled?: boolean }) {
                             return splitSum === 0 ? "" : `, ${splitSum}% set aside`;
                           })()}
                         </dd>
-                        <dt className="font-medium">Tokens at stage start</dt>
+                        <dt className="font-medium">Auto issuance</dt>
                         <dd>
                           {stage.autoIssuance.reduce(
                             (sum, autoIssuance) => sum + (Number(autoIssuance.amount) || 0),

@@ -57,7 +57,7 @@ export function IpfsImageUploader({
       />
       {uploadFile.isPending && <div className="text-md text-gray-500">Uploading...</div>}
       {uploadFile.error && (
-        <div className="text-md text-red-500">Logo upload failed, try again.</div>
+        <div className="text-md text-red-700">Logo upload failed, try again.</div>
       )}
       {previewUri && (
         <div className="mt-3 overflow-hidden">

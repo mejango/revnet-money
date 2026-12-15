@@ -403,7 +403,7 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
           These payments did not have sufficient gas to process automatically.
         </p>
         {unavailable ? (
-          <p role="status" className="mt-2 text-sm text-red-600">
+          <p role="status" className="mt-2 text-sm text-red-700">
             Pending payments could not be refreshed. Review is paused until the current state is
             available.{" "}
             <button className="underline" onClick={() => void refresh()}>
@@ -484,7 +484,7 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
                     <LoadingText text="Checking payment status…" />
                   </p>
                 ) : result.error ? (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs text-red-700">
                     Could not verify payment: {result.error}
                   </p>
                 ) : payment && !payment.ready ? (

@@ -156,7 +156,7 @@ export function TxProgress({
           </>
         )}
         {error ? (
-          <p role="alert" className="wrap-anywhere text-sm text-red-600">
+          <p role="alert" className="wrap-anywhere text-sm text-red-700">
             {errorText}
           </p>
         ) : null}

@@ -159,7 +159,7 @@ export function MarkdownFieldGroup({ groupClassName, ...props }: Parameters<type
         </div>
       ) : null}
       {uploadCount > 0 && <p className="mt-1 text-sm text-zinc-500">Uploading image...</p>}
-      {uploadFailed && <p className="mt-1 text-sm text-red-500">Image upload failed, try again.</p>}
+      {uploadFailed && <p className="mt-1 text-sm text-red-700">Image upload failed, try again.</p>}
     </div>
   );
 }

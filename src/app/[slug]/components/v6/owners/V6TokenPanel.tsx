@@ -201,7 +201,7 @@ export function V6TokenPanel({ projects }: { projects: ProjectItem[] }) {
       {!hydrated || tokenState.isLoading ? (
         <SkeletonLines lines={2} />
       ) : tokenState.isError ? (
-        <p className="text-sm text-red-600">Couldn&apos;t read this project&apos;s token.</p>
+        <p className="text-sm text-red-700">Couldn&apos;t read this project&apos;s token.</p>
       ) : isDeployed && primary?.token ? (
         <div className="overflow-x-clip">
           <div
@@ -426,7 +426,7 @@ function TokenEditDialog({
         // One chain's Safe proposal is the whole action; a batch's waits for its Safe.
         if (states.length === 1 && result?.status === "proposed") {
           toast({
-            title: "Safe proposal submitted",
+            title: "Proposed to Safe",
             description: `The ${deployed ? "token update" : "token deployment"} is awaiting Safe approvals and execution.`,
           });
           return true;
@@ -576,7 +576,7 @@ function TokenEditDialog({
         states.map((state) => state.chainId),
         selectedPayment
           ? `Pay ${formatHexEther(selectedPayment.amount)} ETH on ${chainDisplayName(selectedPayment.chain)}`
-          : "Pay the relay fee",
+          : "Pay the network fee",
         !!quote,
       )
     : states.map((state) => ({

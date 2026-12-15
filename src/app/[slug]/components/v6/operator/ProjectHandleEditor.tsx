@@ -591,7 +591,7 @@ export function ProjectHandleEditor({
       else if (isSafeProposalPendingError(cause)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });
@@ -685,7 +685,7 @@ export function ProjectHandleEditor({
       else if (isSafeProposalPendingError(cause)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });
@@ -786,7 +786,7 @@ export function ProjectHandleEditor({
       else if (isSafeProposalPendingError(cause)) {
         setStatus(message);
         setProposed(true);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
       } else {
         setError(message);
         toast({ variant: "destructive", title: "Error", description: message });
@@ -972,7 +972,7 @@ export function ProjectHandleEditor({
               spellCheck={false}
               className="mt-1"
             />
-            {parsed.error ? <p className="mt-1 text-xs text-red-600">{parsed.error}</p> : null}
+            {parsed.error ? <p className="mt-1 text-xs text-red-700">{parsed.error}</p> : null}
 
             {parsed.handle ? (
               <div className="mt-3 space-y-3 text-xs">
@@ -992,7 +992,7 @@ export function ProjectHandleEditor({
                 {setupQuery.isLoading ? (
                   <SkeletonLines lines={2} />
                 ) : setupQuery.isError ? (
-                  <p className="text-red-600">
+                  <p className="text-red-700">
                     The ENS and project-handle records could not be read.
                   </p>
                 ) : (

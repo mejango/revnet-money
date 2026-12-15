@@ -175,7 +175,7 @@ export function V6AutoIssuanceSubtab({ projects }: { projects: ProjectItem[] }) 
       {loading ? (
         <TableSkeleton rows={4} columns={6} />
       ) : unavailable ? (
-        <p className="text-center text-red-600">Auto issuance data is unavailable.</p>
+        <p className="text-center text-red-700">Auto issuance data is unavailable.</p>
       ) : rows.length === 0 ? (
         <p className="text-center text-zinc-400">No auto issuances</p>
       ) : null}

@@ -595,7 +595,7 @@ export function WalletButton() {
                 .finally(() => setParaLogoutPending(false));
             }}
             className={cn(
-              "block min-h-11 w-full px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50",
+              "block min-h-11 w-full px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 disabled:opacity-50",
             )}
           >

@@ -112,7 +112,7 @@ function AllLoansCard({ projects, tokenSymbol }: { projects: ProjectItem[]; toke
       {isLoading ? (
         <TableSkeleton rows={4} columns={7} />
       ) : isError ? (
-        <div className="text-red-600">Active loans are unavailable.</div>
+        <div className="text-red-700">Active loans are unavailable.</div>
       ) : rows.length === 0 ? (
         <div className="text-zinc-500">No active loans found.</div>
       ) : (

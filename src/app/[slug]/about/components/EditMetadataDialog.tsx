@@ -482,7 +482,7 @@ export function EditMetadataDialog({
       const message = formatWalletError(e) || "Failed to update metadata";
       if (isSafeProposalPendingError(e)) {
         setProposed(message);
-        toast({ title: "Safe proposal submitted", description: message });
+        toast({ title: "Proposed to Safe", description: message });
         return false;
       }
       setError(message);
@@ -699,7 +699,7 @@ export function EditMetadataDialog({
                           )}
                         </>
                       ) : metadataLoadFailed ? (
-                        <p className="text-sm text-red-500">
+                        <p className="text-sm text-red-700">
                           Could not load the current metadata. Close and reopen this dialog to
                           retry. Saving is blocked so custom fields are not overwritten.
                         </p>
@@ -751,7 +751,7 @@ export function EditMetadataDialog({
                     projects.map((project) => project.chainId),
                     selectedPayment && relayFee
                       ? `Pay ${relayFee} on ${chainDisplayName(selectedPayment.chain)}`
-                      : "Pay the relay fee",
+                      : "Pay the network fee",
                     !!relayrQuote,
                   )
                 : projects.map((project) => ({

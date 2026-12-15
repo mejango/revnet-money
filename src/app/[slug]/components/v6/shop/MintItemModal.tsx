@@ -2,6 +2,8 @@
 
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
+import { EnsAddressInput } from "@/components/EnsAddressInput";
+import { ExternalLink } from "@/components/ExternalLink";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,10 +25,11 @@ import {
   useReviewedAction,
 } from "@/hooks/useReviewedAction";
 import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
-import { jb721TiersHookAbi, type JBChainId } from "@bananapus/nana-sdk-core";
+import { etherscanLink } from "@/lib/utils";
+import { jb721TiersHookAbi, JB_CHAINS, type JBChainId } from "@bananapus/nana-sdk-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { isAddress, zeroAddress, type PublicClient } from "viem";
+import { isAddress, zeroAddress, type Address, type PublicClient } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 import { assertCanMint721Tier } from "./shopPermissions";
 
@@ -61,7 +64,9 @@ export function MintItemModal({
   const publicClient = usePublicClient({ chainId });
   const { address } = useAccount();
   const { run } = useReviewedAction();
-  const [beneficiary, setBeneficiary] = useState(address ?? "");
+  const [beneficiaryInput, setBeneficiaryInput] = useState<string>(address ?? "");
+  const [resolvedBeneficiary, setResolvedBeneficiary] = useState<Address | null>(address ?? null);
+  const beneficiary = resolvedBeneficiary ?? "";
   const [quantity, setQuantity] = useState("1");
   const [phase, setPhase] = useState<
     "form" | "checking" | "sending" | "confirming" | "safe-proposed" | "done"
@@ -80,11 +85,11 @@ export function MintItemModal({
       strong: true,
     },
     { label: "On", value: chainName },
-    { label: "To", value: beneficiary.trim(), mono: true },
+    { label: "To", value: beneficiary, mono: true },
   ];
 
   const validate = () => {
-    const recipient = beneficiary.trim();
+    const recipient = beneficiary;
     const count = Number(quantity);
     if (!isAddress(recipient) || recipient.toLowerCase() === zeroAddress) {
       setError("Enter a valid, non-zero beneficiary address.");
@@ -218,15 +223,20 @@ export function MintItemModal({
         {phase === "done" || phase === "safe-proposed" ? (
           <div className="py-6 text-center">
             <p className="text-sm font-medium text-zinc-900">
-              {phase === "safe-proposed" ? "Safe proposal submitted" : "Items minted"}
+              {phase === "safe-proposed" ? "Proposed to Safe" : "Items minted"}
             </p>
             <p className="mx-auto mt-2 max-w-sm text-sm text-zinc-600">
               {phase === "safe-proposed"
                 ? "The mint is not executed yet. It still needs the Safe’s approvals and onchain execution."
-                : `${quantity} × ${itemName} sent to ${beneficiary.trim()}.`}
+                : `${quantity} × ${itemName} sent to ${beneficiary}.`}
             </p>
-            {txHash ? (
-              <p className="mt-2 break-all font-mono text-xs text-zinc-500">{txHash}</p>
+            {txHash && phase === "done" ? (
+              <ExternalLink
+                href={etherscanLink(txHash, { type: "tx", chain: JB_CHAINS[chainId]?.chain })}
+                className="mt-2 inline-block text-sm underline"
+              >
+                View transaction
+              </ExternalLink>
             ) : null}
             <Button className="mt-5" onClick={onClose}>
               Done
@@ -241,18 +251,16 @@ export function MintItemModal({
             <div className="space-y-4">
               <div>
                 <Label htmlFor="mint-item-beneficiary">Beneficiary address</Label>
-                <Input
+                <EnsAddressInput
                   id="mint-item-beneficiary"
-                  value={beneficiary}
-                  onChange={(event) => {
-                    setBeneficiary(event.target.value.slice(0, 64));
+                  value={beneficiaryInput}
+                  onChange={(value) => {
+                    setBeneficiaryInput(value);
                     setError(null);
                   }}
-                  placeholder="0x…"
-                  autoComplete="off"
-                  spellCheck={false}
+                  onResolved={setResolvedBeneficiary}
+                  placeholder="ENS name or 0x…"
                   disabled={busy}
-                  className="mt-2 h-11 font-mono text-xs"
                 />
               </div>
               <div>

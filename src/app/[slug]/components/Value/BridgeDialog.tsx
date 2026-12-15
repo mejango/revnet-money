@@ -303,7 +303,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
       }
 
       if (!suckerPair) {
-        throw new Error("Could not find a bridge between these networks. Try again.");
+        throw new Error("Could not find a bridge between these chains. Try again.");
       }
 
       // The approval, when one is needed, is the first step of the move's one review.
@@ -411,14 +411,14 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
       if (result.status === "failed") throw new ReviewRefusal(failedLine(result));
       if (result?.status === "proposed") {
         setReview(false);
-        toast({ title: "Safe proposal submitted", description: SAFE_PROPOSAL_PENDING_LINE });
+        toast({ title: "Proposed to Safe", description: SAFE_PROPOSAL_PENDING_LINE });
       }
     } catch (error) {
       console.error(error);
       setApproving(false);
       if (isSafeProposalPendingError(error)) {
         setReview(false);
-        toast({ title: "Safe proposal submitted", description: formatWalletError(error) });
+        toast({ title: "Proposed to Safe", description: formatWalletError(error) });
       } else {
         setError(formatWalletError(error));
         toast({ variant: "destructive", title: "Error", description: formatWalletError(error) });
@@ -463,9 +463,9 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Move between networks</DialogTitle>
+          <DialogTitle>Move between chains</DialogTitle>
           <DialogDescription>
-            Move your tokens and their share of revnet funds to another network. The move takes more
+            Move your tokens and their share of revnet funds to another chain. The move takes more
             than one step.
           </DialogDescription>
         </DialogHeader>
@@ -479,7 +479,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
           <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="sourceChainId" className="text-zinc-900">
-                From network
+                From chain
               </Label>
               <Select
                 value={sourceChainId.toString()}
@@ -491,7 +491,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                 disabled={isDisabled}
               >
                 <SelectTrigger className="w-fit gap-2">
-                  <SelectValue placeholder="Choose network…" id="sourceChainId">
+                  <SelectValue placeholder="Choose chain…" id="sourceChainId">
                     <div className="flex items-center gap-2">
                       <ChainLogo chainId={sourceChainId} />
                       {chainDisplayName(sourceChainId)}
@@ -522,7 +522,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
             </div>
             <div>
               <Label htmlFor="targetChainId" className="text-zinc-900">
-                To network
+                To chain
               </Label>
               <Select
                 value={targetChainId?.toString() ?? ""}
@@ -533,7 +533,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                 disabled={isDisabled}
               >
                 <SelectTrigger className="w-fit gap-2">
-                  <SelectValue placeholder="Choose network…" id="targetChainId">
+                  <SelectValue placeholder="Choose chain…" id="targetChainId">
                     {targetChainId && (
                       <div className="flex items-center gap-2">
                         <ChainLogo chainId={targetChainId} />
@@ -645,10 +645,10 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                   {prepareQuote.error instanceof Error
                     ? prepareQuote.error.message
                     : !targetChainId || amountValue === undefined
-                      ? "Choose both networks and an amount to see the minimum funding moved."
+                      ? "Choose both chains and an amount to see the minimum funding moved."
                       : !viewedAddress
                         ? "Connect a wallet to see the minimum funding moved."
-                        : "Couldn't estimate a move between these networks."}
+                        : "Couldn't estimate a move between these chains."}
                 </span>
               )}
             </div>
@@ -708,7 +708,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
               {
                 key: "prepare",
                 title: "Start the move",
-                detail: "Cashes out here and queues the funds for the other network.",
+                detail: "Cashes out here and queues the funds for the other chain.",
               },
             ]}
             activeIndex={isApproving ? 0 : isSubmitting ? (needsApproval ? 1 : 0) : -1}
