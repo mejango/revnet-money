@@ -223,7 +223,7 @@ export function TierDetailModal({
             {isCommunity && communityRaised > 0n ? (
               <div className="mt-3 border border-zinc-200 bg-white px-3.5 py-2.5">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
-                  Contributed to revnet
+                  Generated for revnet
                 </p>
                 <p className="mt-0.5 text-lg font-medium tabular-nums text-zinc-900">
                   {formatShopAmount(communityRaised, shop.pricing.decimals)} {shop.pricing.symbol}
