@@ -2,6 +2,7 @@
 
 import { ChainLogo } from "@/components/ChainLogo";
 import { CopyAuditPrompt } from "@/components/CopyAuditPrompt";
+import { CopyProjectLink } from "@/components/CopyProjectLink";
 import { EthereumAddress } from "@/components/EthereumAddress";
 import EtherscanLink from "@/components/EtherscanLink";
 import { ImageWithFallback, IpfsImage } from "@/components/IpfsImage";
@@ -38,6 +39,8 @@ interface Props {
   isRevnet: boolean;
   /** Pages without project tabs copy the audit prompt here; revnets show it beside About. */
   auditPrompt?: string;
+  /** A revnet's own path, carrying its card's version so a shared link previews current numbers. */
+  sharePath?: string;
   createdAt: number;
   /** `null` = no operator holds the role; `undefined` = the read failed. */
   operatorPromise: Promise<Profile | null | undefined>;
@@ -50,7 +53,7 @@ interface Props {
 }
 
 export function Header(props: Props) {
-  const { isRevnet, auditPrompt, operatorPromise, projects, createdAt } = props;
+  const { isRevnet, auditPrompt, sharePath, operatorPromise, projects, createdAt } = props;
   const operator = use(operatorPromise);
   const hydrated = useHydrated();
   const chainId = useJBChainId();
@@ -205,6 +208,11 @@ export function Header(props: Props) {
         {auditPrompt ? (
           <div className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
             <CopyAuditPrompt key={auditPrompt} prompt={auditPrompt} />
+          </div>
+        ) : sharePath ? (
+          // Fixed width, pulled past the corner: the icon lines up with the content and a longer answer moves nothing.
+          <div className="col-start-2 row-start-1 -mr-3 -mt-3 flex w-11 justify-end justify-self-end sm:col-start-3">
+            <CopyProjectLink key={sharePath} path={sharePath} />
           </div>
         ) : null}
 

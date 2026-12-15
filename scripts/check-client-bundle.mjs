@@ -122,7 +122,9 @@ const routes = [
   // The re-band net-debit check at send time together with SDK 6.9.0: owners measures 641.1 KiB. Rounded up only.
   // 642 -> 643: Signal mode and the note's picture field in the pay card. Measured 642.5.
   // 643 -> 644: activity share links and the link icon in the feed. Measured 643.6.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 644 },
+  // 644 -> 648: the header share link adds about 0.4 KiB to each revnet route and regroups shared chunks:
+  // owners gains 4.6 KiB (measured 647.3) while extras loses 5.1.
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 648 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.

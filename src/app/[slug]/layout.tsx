@@ -3,7 +3,11 @@ import { ProjectHeaderSkeleton, ProjectPageSkeleton } from "@/components/loading
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { REVNET_ONE_LINER } from "@/lib/one-liner";
 import { routeAuditPrompt } from "@/lib/project-audit-prompt";
-import { projectCardPath, projectPreviewSlogan } from "@/lib/project-link-preview";
+import {
+  projectCardPath,
+  projectCardVersion,
+  projectPreviewSlogan,
+} from "@/lib/project-link-preview";
 import { indexedGroupStatus } from "@/lib/projectIndexStatus";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
 import { REVNET_SOCIAL_IMAGE } from "@/lib/social-image";
@@ -240,6 +244,7 @@ async function ProjectLayoutContent({
   const projects = suckerGroup.projects?.items ?? [];
   // The resolved route, never the requested path: /@handle and every alias name the same project.
   const canonicalSlug = slugFor(chainId, projectId);
+  const pagePath = `/${decodeProjectRouteSlug(slug) ?? slug}`;
 
   return (
     <>
@@ -250,7 +255,7 @@ async function ProjectLayoutContent({
         name={project.name || `Revnet ${projectId}`}
         description={projectPreviewSlogan(project.projectTagline, project.description)}
         logoUri={project.logoUri}
-        path={`/${decodeProjectRouteSlug(slug) ?? slug}`}
+        path={pagePath}
         identifier={canonicalSlug ?? `${chainId}:${projectId}`}
       />
       <ProjectRouteBoundary slug={slug} snapshot={projectRouteSnapshot(route)}>
@@ -295,6 +300,11 @@ async function ProjectLayoutContent({
                   <Header
                     isRevnet={isRevnet}
                     auditPrompt={isRevnet ? undefined : routeAuditPrompt(route, project)}
+                    sharePath={
+                      isRevnet
+                        ? `${pagePath}?v=${projectCardVersion(project, indexedGroup.data)}`
+                        : undefined
+                    }
                     operatorPromise={operatorPromise}
                     projects={projects}
                     createdAt={project.createdAt}
