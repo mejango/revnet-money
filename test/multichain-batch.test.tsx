@@ -95,6 +95,8 @@ const mocks = vi.hoisted(() => ({
   scopeAvailable: vi.fn(),
   scopeSession: vi.fn(),
   releasedUnpaid: vi.fn(),
+  scopeHold: vi.fn(),
+  releaseScope: vi.fn(),
   choose: vi.fn(),
   write: vi.fn(),
   verify: vi.fn(),
@@ -134,6 +136,8 @@ vi.mock("@/hooks/useReviewedRelayr", () => ({
   requireRelayrRecoveryScopeAvailable: mocks.scopeAvailable,
   hasRelayrRecoveryScopeSession: mocks.scopeSession,
   isReleasedUnpaidRelayrBundle: mocks.releasedUnpaid,
+  relayrScopeHold: mocks.scopeHold,
+  releaseRelayrScope: mocks.releaseScope,
   forwardedRequestGas: async (
     _client: unknown,
     _forwarder: unknown,
@@ -240,6 +244,8 @@ beforeEach(() => {
   mocks.scopeAvailable.mockReturnValue(undefined);
   mocks.scopeSession.mockReturnValue(false);
   mocks.releasedUnpaid.mockReturnValue(false);
+  mocks.scopeHold.mockReset().mockReturnValue(null);
+  mocks.releaseScope.mockReset().mockResolvedValue(undefined);
   mocks.estimate.mockResolvedValue(100000n);
   mocks.simulate.mockResolvedValue({ request: {} });
   mocks.rawCall.mockResolvedValue("0x");
@@ -367,6 +373,82 @@ async function lapsingLocks() {
   Object.defineProperty(navigator, "locks", { configurable: true, value: locks });
   return lapse;
 }
+
+describe("starting a saved batch over", () => {
+  const saved = (edit?: (batch: MultichainBatch) => void) => {
+    const batch = createMultichainBatch(
+      ACCOUNT,
+      "payouts",
+      "Send payouts",
+      [call(1), call(10)],
+      "relayr",
+    );
+    edit?.(batch);
+    saveMultichainBatch(batch);
+    return batch;
+  };
+  const startOver = async (id: string) => {
+    const { result } = renderHook(() => useMultichainBatch());
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.startOverBatch(id).catch((error: Error) => error);
+    });
+    return { state: result.current.getPendingBatch("payouts")?.startOver, outcome };
+  };
+
+  it("drops a batch nothing of which can still run, and leaves handled calls handled", async () => {
+    const batch = saved((item) => {
+      item.calls[0].state = "success";
+      item.calls[0].hash = HASH;
+    });
+    const { result } = renderHook(() => useMultichainBatch());
+    expect(result.current.getPendingBatch("payouts")).toMatchObject({
+      startOver: "ready",
+      completed: 1,
+    });
+    await act(() => result.current.startOverBatch(batch.id));
+    expect(readMultichainBatches()).toEqual([]);
+    expect(mocks.releaseScope).toHaveBeenCalledExactlyOnceWith(ACCOUNT, "distribution:10:1", [
+      expect.anything(),
+    ]);
+  });
+
+  it("says when unpaid signatures expire, and keeps the batch until then", async () => {
+    const until = Date.now() + 60_000;
+    mocks.scopeHold.mockReturnValue(until);
+    const batch = saved();
+    const { state, outcome } = await startOver(batch.id);
+    expect(state).toEqual({ until });
+    expect(outcome).toMatchObject({ message: expect.stringMatching(/may still go through/) });
+    expect(mocks.releaseScope).not.toHaveBeenCalled();
+    expect(readMultichainBatches()).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "a wallet send is unresolved",
+      (batch: MultichainBatch) => (batch.calls[0].state = "submitting"),
+    ],
+    ["a call was sent", (batch: MultichainBatch) => (batch.calls[0].hash = HASH)],
+    ["a Safe proposal is saved", (batch: MultichainBatch) => (batch.calls[0].safeNonce = 3)],
+    ["a payment is out", (batch: MultichainBatch) => (batch.rounds[0].state = "funding")],
+    ["a session only its recovery can end", () => mocks.scopeHold.mockReturnValue("held")],
+  ])("is never offered while %s", async (_name, edit) => {
+    const batch = saved(edit);
+    const { state, outcome } = await startOver(batch.id);
+    expect(state).toBeNull();
+    expect(outcome).toMatchObject({ message: expect.stringMatching(/may still go through/) });
+    expect(readMultichainBatches()).toHaveLength(1);
+  });
+
+  it("keeps the batch when a saved session can't be ended yet", async () => {
+    mocks.releaseScope.mockRejectedValue(new Error("still expiring"));
+    const batch = saved();
+    const { outcome } = await startOver(batch.id);
+    expect(outcome).toMatchObject({ message: "still expiring" });
+    expect(readMultichainBatches()).toHaveLength(1);
+  });
+});
 
 describe("a batch whose lock passed to another tab", () => {
   afterEach(() => {

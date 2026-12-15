@@ -1,6 +1,7 @@
 "use client";
 
 import { chainDisplayName } from "@/app/constants";
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { TxError } from "@/components/ui/TxError";
@@ -40,7 +41,7 @@ export function OwnerDistributionBatchButton({
   onSuccess?: () => void;
 }) {
   const { address, chainId } = useAccount();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const saved = getPendingBatch(scope);
   const [snapshots, setSnapshots] = useState<DistributionSnapshot[] | null>(null);
@@ -162,6 +163,19 @@ export function OwnerDistributionBatchButton({
             ? "Resume"
             : label}
       </ButtonWithWallet>
+      <BatchStartOver
+        saved={saved}
+        startOver={startOverBatch}
+        hidden={busy}
+        onDone={() => {
+          setPending(false);
+          setOpen(false);
+          setSnapshots(null);
+          setError(null);
+          setProgress(null);
+          setCallProgress([]);
+        }}
+      />
       {gate.line ? <p className="text-xs text-zinc-600">{gate.line}</p> : null}
       <TxError error={open ? null : error} />
       {snapshots || saved ? (

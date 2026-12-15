@@ -4715,6 +4715,40 @@ describe("Relayr sessions decided from the chain", () => {
     expect(session()).toBeUndefined();
   });
 
+  describe("a batch that starts over", () => {
+    const scoped = { ...GUARDED, recoveryScope: "payouts:1:0" };
+
+    it("waits for unpaid signatures to expire, then ends them once they are dead at a finalized block", async () => {
+      const { hooks, session } = await signedSession(scoped);
+      expect(hooks.relayrScopeHold(ACCOUNT, "payouts:1:0")).toBe(SIGNED_DEADLINE * 1_000);
+      await expect(hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", [])).rejects.toThrow(
+        /earlier signature can still run until/,
+      );
+      expect(session()).toBeDefined();
+      vi.setSystemTime(new Date(PAST_DEADLINE * 1_000));
+      chainAt({ timestamp: PAST_DEADLINE, finalizedNonce: 4n });
+      await hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", []);
+      expect(session()).toBeUndefined();
+      expect(hooks.relayrScopeHold(ACCOUNT, "payouts:1:0")).toBeNull();
+    });
+
+    it("asks before ending signatures that may have run", async () => {
+      const { choice, hooks, session } = await signedSession(scoped);
+      const prompt = vi.fn().mockResolvedValue(false);
+      choice.registerFlowChoiceHandler(prompt);
+      vi.setSystemTime(new Date(PAST_DEADLINE * 1_000));
+      chainAt({ timestamp: PAST_DEADLINE, finalizedNonce: 5n });
+      await expect(hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", [])).rejects.toThrow(
+        /may already have run/,
+      );
+      expect(session()).toMatchObject({ relayrDiscardable: "ran" });
+      prompt.mockResolvedValue(true);
+      await hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", []);
+      expect(session()).toBeUndefined();
+      expect(mocks.signTypedData).toHaveBeenCalledOnce();
+    });
+  });
+
   it("offers Discard inside the flow for a request that may have run, and stops for a fresh review", async () => {
     const { choice, result, session } = await signedSession();
     const prompt = vi.fn().mockResolvedValue(false);
@@ -5295,6 +5329,23 @@ describe("Relayr sessions decided from the chain", () => {
         reads.mock.calls.some(([url]) => String(url).endsWith(`/v1/bundle/${BUNDLE_UUID}`)),
       ).toBe(true);
       expect(row()).toMatchObject({ relayrPaymentStatus: "unfunded" });
+    });
+
+    it("holds a batch that starts over until its quote is past at a finalized block and unpaid", async () => {
+      const { hooks, row } = await rawQuote();
+      expect(hooks.relayrScopeHold(ACCOUNT, "project-payer:1:4")).toBe((NOW + 600) * 1_000);
+      relayrReads({
+        payment_received: true,
+        transactions: [{ tx_uuid: TX_UUIDS[0], status: { state: "Success" } }],
+      });
+      await expect(hooks.releaseRelayrScope(ACCOUNT, "project-payer:1:4", [])).rejects.toThrow(
+        "The earlier quote is still expiring. Try again in a few minutes.",
+      );
+      expect(row()).toMatchObject({ relayrPaymentStatus: "unfunded" });
+      relayrReads();
+      await hooks.releaseRelayrScope(ACCOUNT, "project-payer:1:4", []);
+      expect(row()).toMatchObject({ relayrPaymentStatus: "expired" });
+      expect(hooks.relayrScopeHold(ACCOUNT, "project-payer:1:4")).toBeNull();
     });
 
     it("is released once its deadline is final and Relayr reads it unpaid, and the same call is quoted anew", async () => {

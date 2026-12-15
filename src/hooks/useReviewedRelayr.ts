@@ -785,6 +785,81 @@ export async function requireRelayrRecoveryScopeAvailable(
   }
 }
 
+/** The saved sessions that still reserve `scope`. */
+function scopeSessions(account: Address, scope: string): TransactionActivity[] {
+  return refreshTransactionActivities().filter(
+    (activity) =>
+      activity.relayrCallKeys?.includes(scopeKey(account, scope)) && !sessionReleased(activity),
+  );
+}
+
+/** A never-paid session, outside a Safe: it runs only while its signatures or its quote live. */
+function neverPaid(activity: TransactionActivity): boolean {
+  return (
+    activity.relayrPaymentStatus === "unfunded" &&
+    !activity.hash &&
+    !sentPayments(activity).length &&
+    !safeRelayrSession(activity)
+  );
+}
+
+/**
+ * What still holds `scope`: nothing (null), a never-paid session until its signatures or, for
+ * raw calls, its quote expire (in milliseconds, by the device clock), or a session only its own
+ * recovery can end ("held").
+ */
+export function relayrScopeHold(account: Address, scope: string): number | "held" | null {
+  let until: number | null = null;
+  for (const activity of scopeSessions(account, scope)) {
+    // Proven dead: only its Discard is left.
+    if (activity.relayrDiscardable) continue;
+    if (!neverPaid(activity)) return "held";
+    const requests = relayrSessionRequests(activity);
+    const { bundleUuid, options, destinationChainIds } = relayrSavedQuote(activity);
+    const deadlines = requests
+      ? requests.map(({ deadline }) => Number(deadline))
+      : relayrQuotedOptions(
+          { bundle_uuid: bundleUuid, payment_info: options },
+          destinationChainIds,
+        ).map(({ details }) => Number(details.deadline));
+    if (!deadlines.length) return "held";
+    until = Math.max(until ?? 0, ...deadlines.map((deadline) => deadline * 1_000));
+  }
+  return until;
+}
+
+/**
+ * Ends every session of `scope` for a batch that starts over: signed requests proven dead at a
+ * finalized block (ruling R114), or a quote past its deadlines there and unpaid (R104). Throws
+ * while one can still run. One that may have run asks first.
+ */
+export async function releaseRelayrScope(
+  account: Address,
+  scope: string,
+  locks: TabLocks,
+): Promise<void> {
+  requireTransactionActivityPersistence();
+  const available = () =>
+    requireRelayrRecoveryScopeAvailable(account, scope).catch((cause: unknown) => {
+      throw cause instanceof ReviewRefusal
+        ? new Error("The earlier quote is still expiring. Try again in a few minutes.")
+        : cause;
+    });
+  try {
+    await available();
+  } catch (cause) {
+    if ((await discardInFlow(cause)) === cause) throw cause;
+    await available();
+  }
+  await assertLocksHeld(locks);
+  for (const activity of refreshTransactionActivities())
+    if (
+      activity.relayrCallKeys?.includes(scopeKey(account, scope)) &&
+      isRelayrDiscardReason(activity.relayrDiscardable)
+    )
+      discardRelayrSession(activity.id);
+}
+
 function forwarderNonceKey(key: string): boolean {
   return key.includes(":relayr-scope:forwarder-nonce:");
 }

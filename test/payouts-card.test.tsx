@@ -12,12 +12,17 @@ const mocks = vi.hoisted(() => ({
   account: "0x0000000000000000000000000000000000000001",
   runBatch: vi.fn(),
   getPendingBatch: vi.fn(),
+  startOverBatch: vi.fn(),
   fetchPayoutOptions: vi.fn(),
   readPayoutOptions: vi.fn(),
 }));
 vi.mock("wagmi", () => ({ useAccount: () => ({ address: mocks.account }) }));
 vi.mock("@/hooks/useMultichainBatch", () => ({
-  useMultichainBatch: () => ({ runBatch: mocks.runBatch, getPendingBatch: mocks.getPendingBatch }),
+  useMultichainBatch: () => ({
+    runBatch: mocks.runBatch,
+    getPendingBatch: mocks.getPendingBatch,
+    startOverBatch: mocks.startOverBatch,
+  }),
 }));
 vi.mock("@/lib/wagmiTransports", () => ({
   getViemPublicClient: (chainId: number) => ({ chainId }),
@@ -243,6 +248,40 @@ describe("reachable selected-chain payouts", () => {
       (screen.getByRole("button", { name: "Review selected payouts" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it("starts a saved batch over and opens the form again", async () => {
+    mocks.getPendingBatch.mockReturnValue({
+      id: "saved",
+      label: "Send project payouts",
+      completed: 1,
+      total: 2,
+      startOver: "ready",
+    });
+    mocks.startOverBatch.mockImplementation(async () =>
+      mocks.getPendingBatch.mockReturnValue(undefined),
+    );
+    setup();
+    expect(screen.getByText("1 of 2 steps went through and stay as they are.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Resume" })).toBeNull());
+    expect(mocks.startOverBatch).toHaveBeenCalledExactlyOnceWith("saved");
+    expect(mocks.runBatch).not.toHaveBeenCalled();
+  });
+
+  it("says when a saved batch can start over while its signatures are live", () => {
+    mocks.getPendingBatch.mockReturnValue({
+      id: "saved",
+      label: "Send project payouts",
+      completed: 0,
+      total: 2,
+      startOver: { until: Date.now() + 60_000 },
+    });
+    setup();
+    expect(
+      screen.getByText(/You can start over after .*, when your signatures expire\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
   });
 
   it("keeps pending execution distinct from completed payouts", async () => {

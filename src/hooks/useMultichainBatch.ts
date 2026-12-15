@@ -5,6 +5,8 @@ import {
   forwardedRequestGas,
   hasRelayrRecoveryScopeSession,
   isReleasedUnpaidRelayrBundle,
+  relayrScopeHold,
+  releaseRelayrScope,
   requireRelayrRecoveryScopeAvailable,
   useGetRelayrTxQuote,
   useSendRelayrTx,
@@ -110,6 +112,36 @@ export type BatchCallProgress = {
   funding?: { chainId: number; hash: Hash };
   hash?: Hash;
 };
+
+/** Whether a saved batch can start over: now, once unpaid signatures expire, or not (null). */
+export type BatchStartOver = "ready" | { until: number } | null;
+
+/**
+ * A saved batch starts over once nothing of it can still run: no wallet send, Safe proposal or
+ * payment is unresolved, and no signature it never paid for is live. Handled calls stay handled.
+ */
+function batchStartOver(batch: MultichainBatch): BatchStartOver {
+  const open = batch.calls.flatMap((call, index) =>
+    isBatchCallHandled(call) ? [] : [{ call, index }],
+  );
+  if (
+    !open.length ||
+    open.some(({ call }) => call.state !== "ready" || call.hash || call.safeNonce !== undefined) ||
+    batch.rounds.some((round) => round.state === "funding" || round.state === "pending")
+  )
+    return null;
+  try {
+    let until = 0;
+    for (const { call, index } of open) {
+      const hold = relayrScopeHold(batch.account, batchCallScope(batch, call, index));
+      if (hold === "held") return null;
+      until = Math.max(until, hold ?? 0);
+    }
+    return until > Date.now() ? { until } : "ready";
+  } catch {
+    return null;
+  }
+}
 
 /** A call's gas as Relayr runs it: the call's own bound, or its estimate with headroom. */
 async function callGas(
@@ -371,6 +403,7 @@ export function useMultichainBatch() {
             progress: batch.calls.map(callProgress),
             recoveryReason: routingBatchRecoveryReason(batch),
             refreshable: canRefreshRoutingBatch(batch),
+            startOver: batchStartOver(batch),
             replaceableDraft:
               isReplaceableRoutingDraft(batch) &&
               batch.calls.every(
@@ -438,6 +471,49 @@ export function useMultichainBatch() {
       }
     },
     [config, getPendingBatch],
+  );
+
+  /** Drop a saved batch nothing of which can still run, decided again under the batch lock. */
+  const startOverBatch = useCallback(
+    async (id: string) => {
+      const account = getAccount(config).address;
+      if (!account) throw new Error("Connect a wallet first.");
+      requireNoViewAs();
+      const lock = `revnet:multichain:${account.toLowerCase()}`;
+      if (running.has(lock))
+        throw new Error("Another multichain batch is already being processed.");
+      running.add(lock);
+      setIsPending(true);
+      try {
+        await browserLocks().request(lock, { ifAvailable: true }, async (acquired) => {
+          if (!acquired)
+            throw new Error("Another browser tab is already processing a multichain batch.");
+          const locks = [acquired];
+          const batch = readMultichainBatches().find(
+            (item) => item.id === id && item.status === "pending",
+          );
+          if (!batch) return;
+          if (
+            batch.account.toLowerCase() !== account.toLowerCase() ||
+            batchStartOver(batch) !== "ready"
+          )
+            throw new Error("Part of this action may still go through. Resume it to check.");
+          for (const [index, call] of batch.calls.entries())
+            if (!isBatchCallHandled(call))
+              await releaseRelayrScope(account, batchCallScope(batch, call, index), locks);
+          await fence(locks, removeUnsubmittedBatch)(id);
+          updateTransactionActivity(id, {
+            status: "failed",
+            manualVerificationRequired: false,
+            message: "You started this batch over. Nothing else of it will be sent.",
+          });
+        });
+      } finally {
+        running.delete(lock);
+        setIsPending(false);
+      }
+    },
+    [config],
   );
 
   /**
@@ -1205,5 +1281,5 @@ export function useMultichainBatch() {
     },
     [config, getRelayrTxQuote, sendRelayrTx, sendDirectCalls],
   );
-  return { runBatch, getPendingBatch, recheckPendingRoutingBatch, isPending };
+  return { runBatch, getPendingBatch, recheckPendingRoutingBatch, startOverBatch, isPending };
 }

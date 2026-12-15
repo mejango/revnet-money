@@ -1,5 +1,6 @@
 "use client";
 
+import { BatchStartOver } from "@/components/BatchStartOver";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
@@ -63,7 +64,7 @@ function defaultMinimum(option: PayoutOption, amount: string): string {
 /** Permissionless or ruleset-authorized payouts to each chain's existing recipients. */
 export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
   const { address } = useAccount();
-  const { runBatch, getPendingBatch } = useMultichainBatch();
+  const { runBatch, getPendingBatch, startOverBatch } = useMultichainBatch();
   const [callProgress, setCallProgress] = useBatchCallProgress();
   const scope = `payouts:${chainProjectsKey(chains)}`;
   const pending = getPendingBatch(scope);
@@ -191,6 +192,17 @@ export function PayoutsCard({ chains }: { chains: ChainProject[] }) {
           >
             Resume
           </ButtonWithWallet>
+          <BatchStartOver
+            saved={pending}
+            startOver={startOverBatch}
+            hidden={busy}
+            onDone={() => {
+              setReview(null);
+              setError(null);
+              setStatus(null);
+              setCallProgress([]);
+            }}
+          />
         </div>
       ) : null}
       <div className="mt-3 flex flex-wrap gap-3">
