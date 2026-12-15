@@ -17,7 +17,7 @@
     },
     {
       "file": "src/app/[slug]/components/v6/operator/SafeQueueCard.tsx",
-      "line": 983,
+      "line": 984,
       "api": "sendTransaction",
       "boundary": "The reviewed Safe execution's own wallet send, wrapped so the queue rechecks its live transaction, then the reviewed account, the wallet connection and view-as at the wallet, and journals the send under the reviewed account; core reviews, simulates and holds it first.",
       "test": "test/safe-queue-card.test.tsx"

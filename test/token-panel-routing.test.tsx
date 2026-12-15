@@ -237,8 +237,7 @@ describe("token panel Relayr funding", () => {
         ),
       );
       expect(mocks.writeContractAsync).not.toHaveBeenCalled();
-      fireEvent.click(picker);
-      fireEvent.click(screen.getByRole("option", { name: "Base Sepolia (1 ETH)" }));
+      fireEvent.change(picker, { target: { value: "84532" } });
       fireEvent.click(confirm);
       await waitFor(() =>
         expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
@@ -262,7 +261,7 @@ describe("token panel Relayr funding", () => {
 
     const picker = await screen.findByRole("combobox");
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(confirm).toBeDisabled();
     // Its way back stays open while the funding choice is missing.
     expect(within(confirmPanel()).getByRole("button", { name: "Close" })).toBeEnabled();
@@ -279,8 +278,7 @@ describe("token panel Relayr funding", () => {
       }),
     ]);
 
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     expect(confirm).not.toBeDisabled();
     expect(screen.getByText("Pay 1.00000000 ETH on Base")).toBeInTheDocument();
     fireEvent.click(confirm);
@@ -345,8 +343,7 @@ describe("token panel Relayr funding", () => {
     );
     expect(screen.queryByRole("combobox")).toBeNull();
     await act(async () => ready.resolve());
-    fireEvent.click(await screen.findByRole("combobox"));
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "8453" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay and submit" }));
     expect((await screen.findByText("Confirmed")).closest("li")).toHaveTextContent("Base");
     expect(screen.getByText("Waiting").closest("li")).toHaveTextContent("Ethereum");
@@ -367,10 +364,9 @@ describe("token panel Relayr funding", () => {
     });
     await openConfirmation([1, 8453], true);
     const picker = await screen.findByRole("combobox");
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     fireEvent.click(confirm);
     // The payment names Base, the chain connected before signing moved the wallet.
@@ -388,10 +384,9 @@ describe("token panel Relayr funding", () => {
     mocks.getRelayrTxQuote.mockResolvedValue({ ...QUOTE, payment_info: [PAYMENTS[1]] });
     await openConfirmation([1, 8453]);
     const picker = await screen.findByRole("combobox");
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);

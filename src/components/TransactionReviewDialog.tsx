@@ -797,8 +797,6 @@ function FundingChainSelectionModal({
           </p>
           <div className="mt-5">
             <RelayrPaymentSelect
-              label="Pay on"
-              placeholder="Choose a chain"
               options={pending.options}
               value={selectedOption?.chainId ?? null}
               onValueChange={(chainId) => setSelected(String(chainId))}

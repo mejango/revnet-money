@@ -1246,7 +1246,7 @@ export function PostCommunityItemModal({
             <div
               role="group"
               aria-label="Chains to add item on"
-              className="mt-2.5 flex flex-wrap gap-2"
+              className="mt-2.5 flex flex-wrap gap-x-4"
             >
               {allLinkedEntries.map((entry) => {
                 const isOpen = availableTargets.some((target) => targetKey(target) === entry.key);
@@ -1259,7 +1259,7 @@ export function PostCommunityItemModal({
                 const title = isOpen
                   ? undefined
                   : staleSelected
-                    ? `${chainDisplayName(entry.chainId)} is no longer open. Click to remove.`
+                    ? `${chainDisplayName(entry.chainId)} is no longer open. Untick to remove.`
                     : safeConnected
                       ? "Safe wallets add items one chain at a time."
                       : checkingPeers
@@ -1272,25 +1272,21 @@ export function PostCommunityItemModal({
                               ? `${chainDisplayName(entry.chainId)} uses a different shop currency.`
                               : `Couldn’t read the shop on ${chainDisplayName(entry.chainId)}.`;
                 return (
-                  <button
+                  <label
                     key={entry.key}
-                    type="button"
-                    aria-pressed={active}
                     title={title}
-                    disabled={(!isOpen && !staleSelected) || busy || !!review || !!savedBatch}
-                    onClick={() => toggleTarget(entry.key)}
-                    className={`inline-flex min-h-[44px] items-center gap-2 border px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                      active
-                        ? "border-teal-600 bg-teal-50 text-teal-900"
-                        : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500"
-                    }`}
+                    className="flex min-h-[44px] items-center gap-2 text-sm font-medium has-[:disabled]:opacity-45"
                   >
-                    {hasLogo ? <ChainLogo chainId={entry.chainId} width={20} height={20} /> : null}
-                    <span>
-                      {chainDisplayName(entry.chainId)}
-                      {sameChainCount > 1 ? ` #${entry.projectId}` : ""}
-                    </span>
-                  </button>
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      disabled={(!isOpen && !staleSelected) || busy || !!review || !!savedBatch}
+                      onChange={() => toggleTarget(entry.key)}
+                    />
+                    {hasLogo ? <ChainLogo chainId={entry.chainId} width={16} height={16} /> : null}
+                    {chainDisplayName(entry.chainId)}
+                    {sameChainCount > 1 ? ` #${entry.projectId}` : ""}
+                  </label>
                 );
               })}
             </div>
@@ -2285,7 +2281,7 @@ export function CommunitySettingsModal({
               <div
                 role="group"
                 aria-label="Chains to update community items on"
-                className="mt-2.5 flex flex-wrap gap-2"
+                className="mt-2.5 flex flex-wrap gap-x-4"
               >
                 {allLinkedEntries.map((entry) => {
                   const target = availableTargets.find((item) => targetKey(item) === entry.key);
@@ -2310,22 +2306,20 @@ export function CommunitySettingsModal({
                                 ? `This wallet cannot manage community items on ${chainDisplayName(entry.chainId)}.`
                                 : `Couldn't read the shop on ${chainDisplayName(entry.chainId)}.`;
                   return (
-                    <button
+                    <label
                       key={entry.key}
-                      type="button"
-                      aria-pressed={checked}
                       title={title}
-                      disabled={!manageable || busy || !!runPlan || !!savedBatch}
-                      onClick={() => toggleTarget(entry.key)}
-                      className={`inline-flex min-h-[38px] items-center gap-2 border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        checked
-                          ? "border-teal-600 bg-teal-50 text-teal-950"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
-                      }`}
+                      className="flex min-h-[44px] items-center gap-2 text-sm font-medium has-[:disabled]:opacity-45"
                     >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!manageable || busy || !!runPlan || !!savedBatch}
+                        onChange={() => toggleTarget(entry.key)}
+                      />
                       {logo ? <ChainLogo chainId={entry.chainId} width={16} height={16} /> : null}
-                      <span>{chainDisplayName(entry.chainId)}</span>
-                    </button>
+                      {chainDisplayName(entry.chainId)}
+                    </label>
                   );
                 })}
               </div>

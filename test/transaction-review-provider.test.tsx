@@ -71,10 +71,9 @@ describe("TransactionReviewProvider", () => {
     expect(dialog).toHaveAccessibleDescription(
       "One payment covers every chain. You’ll review it before your wallet sends it.",
     );
-    const picker = screen.getByRole("combobox", { name: "Pay on" });
+    const picker = screen.getByRole("combobox", { name: "Pay network fee on" });
     expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (0.001 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(8453);
   });
@@ -85,21 +84,20 @@ describe("TransactionReviewProvider", () => {
     const choice = chooseRelayrPayment(relayrPayments, 8453).then(selected);
 
     const dialog = await screen.findByRole("dialog", { name: PICKER });
-    const picker = screen.getByRole("combobox", { name: "Pay on" });
-    expect(picker).toHaveTextContent("Choose a chain");
+    const picker = screen.getByRole("combobox", { name: "Pay network fee on" });
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
     expect(selected).not.toHaveBeenCalled();
 
-    fireEvent.click(picker);
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Choose a chain",
       BASE_FEE,
       OPTIMISM_FEE,
     ]);
-    const option = screen.getByRole("option", { name: OPTIMISM_FEE });
-    expect(isBlockedByModalDialog(option)).toBe(false);
-    expect(dialog.contains(option)).toBe(true);
-    fireEvent.click(option);
-    expect(picker).toHaveTextContent(OPTIMISM_FEE);
+    expect(isBlockedByModalDialog(picker)).toBe(false);
+    expect(dialog.contains(picker)).toBe(true);
+    fireEvent.change(picker, { target: { value: "10" } });
+    expect(picker).toHaveDisplayValue(OPTIMISM_FEE);
     expect(selected).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
@@ -112,10 +110,9 @@ describe("TransactionReviewProvider", () => {
     const choice = chooseRelayrPayment([relayrPayments[0]], 42161);
 
     await screen.findByRole("dialog", { name: PICKER });
-    const picker = screen.getByRole("combobox", { name: "Pay on" });
+    const picker = screen.getByRole("combobox", { name: "Pay network fee on" });
     expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: BASE_FEE }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(relayrPayments[0]);
   });
@@ -125,13 +122,12 @@ describe("TransactionReviewProvider", () => {
     const choice = chooseRelayrPayment(relayrPayments, 42161);
 
     await screen.findByRole("dialog", { name: PICKER });
-    const picker = screen.getByRole("combobox", { name: "Pay on" });
+    const picker = screen.getByRole("combobox", { name: "Pay network fee on" });
     const confirm = screen.getByRole("button", { name: "Continue to payment review" });
-    expect(picker).toHaveTextContent("Choose a chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(confirm).toBeDisabled();
 
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: BASE_FEE }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     await expect(choice).resolves.toBe(relayrPayments[0]);
@@ -204,8 +200,9 @@ describe("TransactionReviewProvider", () => {
 
     await screen.findByRole("dialog", { name: PICKER });
     expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
-    fireEvent.click(screen.getByRole("option", { name: OPTIMISM_FEE }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Pay network fee on" }), {
+      target: { value: "10" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(choice).resolves.toBe(relayrPayments[1]);
   });
@@ -217,12 +214,13 @@ describe("TransactionReviewProvider", () => {
     const canceledSecond = expect(second).rejects.toBeInstanceOf(TransactionReviewCancelledError);
 
     await screen.findByRole("dialog", { name: PICKER });
-    fireEvent.click(screen.getByRole("combobox", { name: "Pay on" }));
-    fireEvent.click(screen.getByRole("option", { name: BASE_FEE }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Pay network fee on" }), {
+      target: { value: "8453" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment review" }));
     await expect(first).resolves.toBe(relayrPayments[0]);
 
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent("Choose a chain"));
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveDisplayValue("Choose a chain"));
     expect(screen.getByRole("button", { name: "Continue to payment review" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await canceledSecond;

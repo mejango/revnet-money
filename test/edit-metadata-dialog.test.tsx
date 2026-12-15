@@ -299,8 +299,7 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     );
     expect(mocks.writeContractAsync).not.toHaveBeenCalled();
     expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base Sepolia (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "84532" } });
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(mocks.sendRelayrTx).toHaveBeenCalledExactlyOnceWith(
@@ -348,15 +347,14 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     expect(screen.getByText("Sign the authorization on Ethereum")).toBeInTheDocument();
     expect(screen.getByText("Sign the authorization on Base")).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(confirm).toBeDisabled();
     // Its way back stays open while the funding choice is missing.
     expect(within(confirmPanel()).getByRole("button", { name: "Close" })).toBeEnabled();
     fireEvent.click(confirm);
     expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
 
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     expect(confirm).not.toBeDisabled();
     expect(screen.getByText("Pay 1.00000000 ETH on Base")).toBeInTheDocument();
     fireEvent.click(confirm);
@@ -378,10 +376,9 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
@@ -408,10 +405,9 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     const confirm = screen.getByRole("button", { name: "Pay and submit" });
     expect(confirm).not.toBeDisabled();
     fireEvent.click(confirm);
@@ -434,10 +430,9 @@ describe("EditMetadataDialog Relayr payment choice", () => {
     await save();
 
     const picker = await screen.findByRole("combobox");
-    expect(picker).toHaveTextContent("Select chain");
+    expect(picker).toHaveDisplayValue("Choose a chain");
     expect(screen.getByRole("button", { name: "Pay and submit" })).toBeDisabled();
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole("option", { name: "Base (1 ETH)" }));
+    fireEvent.change(picker, { target: { value: "8453" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay and submit" }));
 
     // Nothing is left to pay from here: Done, not the payment again.
