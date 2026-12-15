@@ -895,6 +895,27 @@ describe("reviewed Relayr authorization hook", () => {
     expect(posts).toHaveLength(3);
   });
 
+  it("says a failed quote cost nothing, and quotes the same signatures again on retry", async () => {
+    const { review, hooks } = await freshHarness();
+    review.answerReviews(async () => true);
+    const posts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        posts.push(String(init?.body));
+        return new Response("InternalServerError", { status: 500 });
+      }),
+    );
+    const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
+    const failed =
+      "Relayr could not quote this (error 500). Nothing was paid. Try again to ask with the same signatures.";
+    await expect(result.current.getRelayrTxQuote([REQUEST])).rejects.toThrow(failed);
+    await expect(result.current.getRelayrTxQuote([REQUEST])).rejects.toThrow(failed);
+    expect(mocks.signTypedData).toHaveBeenCalledOnce();
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toBe(posts[0]);
+  });
+
   it("blocks a newly selected subset of calls from an unresolved bundle", async () => {
     const { review, hooks } = await freshHarness();
     review.answerReviews(async () => true);
