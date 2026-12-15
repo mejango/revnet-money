@@ -50,7 +50,7 @@ export function EnsAddressInput({
         spellCheck={false}
       />
       {isName ? (
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs break-all text-zinc-500">
           {isLoading ? "Looking up…" : data ? `→ ${data}` : "Name not found"}
         </span>
       ) : trimmed && !typed ? (

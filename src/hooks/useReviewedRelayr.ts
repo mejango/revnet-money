@@ -2587,7 +2587,15 @@ export function useGetRelayrTxQuote() {
           options?.signal?.throwIfAborted();
           // Relayr's records must be exactly the signed calls before any payment is offered.
           options?.onMessage?.("Checking the returned network-fee quote.");
-          const bound = await bindRelayrQuote(response, bundleRequest);
+          const bound = await bindRelayrQuote(response, bundleRequest).catch((cause: unknown) => {
+            // Signed requests sent with no quote back are quoted again, never signed again, while they can run.
+            const status = cause instanceof Error && /\bRelayr HTTP (\d+)/.exec(cause.message)?.[1];
+            if (!status) throw cause;
+            throw new Error(
+              `Relayr could not quote this (error ${status}). Nothing was paid. ${unsignedRouting ? "Try again." : "Try again to ask with the same signatures."}`,
+              { cause },
+            );
+          });
           const quote = quoteForDestinationChains(
             { bundle_uuid: bound.bundle_uuid, payment_info: bound.payment_info as ChainPayment[] },
             [...requestChains],
