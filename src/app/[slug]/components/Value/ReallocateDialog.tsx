@@ -25,12 +25,12 @@ import { useBorrowDialog, type LoanStatus, type SelectedLoan } from "./hooks/use
 
 const REALLOCATE_STATUS_TEXT: Record<LoanStatus, string> = {
   idle: "",
-  checking: "Checking permissions...",
-  "granting-permission": "Granting permission...",
-  "waiting-signature": "Waiting for wallet confirmation...",
-  pending: "Refinancing loan...",
+  checking: "Checking permissions…",
+  "granting-permission": "Granting permission…",
+  "waiting-signature": "Waiting for wallet confirmation…",
+  pending: "Refinancing loan…",
   proposed: SAFE_PROPOSAL_PENDING_LINE,
-  "reallocation-pending": "Refinancing loan...",
+  "reallocation-pending": "Refinancing loan…",
   success: "Loan refinanced.",
   "safe-unconfirmed": SAFE_PROPOSAL_UNCONFIRMED_LINE,
   error: "The loan could not be refinanced.",

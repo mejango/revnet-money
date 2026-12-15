@@ -52,7 +52,7 @@ it("keeps inventory usable and retries only unavailable details without a reload
       <V6ShopTab projects={[]} />
     </QueryClientProvider>,
   );
-  const retry = await screen.findByRole("button", { name: "Retry details" });
+  const retry = await screen.findByRole("button", { name: "Try again" });
   expect(screen.getByText("Available")).toBeVisible();
   expect(screen.getByText("Item #2")).toBeVisible();
   expect(screen.getByRole("button", { name: "Add to cart" })).toBeEnabled();
@@ -62,11 +62,11 @@ it("keeps inventory usable and retries only unavailable details without a reload
   });
   fetcher.mockReturnValue(pending);
   fireEvent.click(retry);
-  expect(await screen.findByRole("button", { name: "Retrying details…" })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: "Retrying…" })).toBeDisabled();
   await act(async () => {
     recover({ ok: true, json: async () => ({ name: "Recovered" }) });
   });
   expect(await screen.findByText("Recovered")).toBeVisible();
   expect(screen.getByText("Available")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Retry details" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });

@@ -235,7 +235,7 @@ export function MarkeeRentDialog({
           )}
           {markee.error && !markee.busy && (
             <Button type="button" variant="outline" onClick={() => void markee.refresh()}>
-              Retry checks
+              Try again
             </Button>
           )}
           {hasStream && (

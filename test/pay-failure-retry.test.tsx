@@ -242,7 +242,7 @@ describe("a failed payment's reason and a looser minimum", () => {
     const view = render(card);
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1" } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Retry routes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(mocks.refetchSurface).toHaveBeenCalledOnce();
     mocks.surfaceFetching = true;
     view.rerender(
@@ -412,7 +412,7 @@ describe("a failed payment's reason and a looser minimum", () => {
 
     const calls = mocks.routeCalls.length;
     mocks.routeError = null;
-    fireEvent.click(within(line).getByRole("button", { name: "Retry" }));
+    fireEvent.click(within(line).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Pay" })).toBeEnabled(), {
       timeout: 3_000,
     });

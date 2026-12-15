@@ -138,7 +138,7 @@ function LoanRow({
               <>
                 Loan token context unavailable.{" "}
                 <button type="button" className="underline" onClick={() => void retry()}>
-                  Retry
+                  Try again
                 </button>
               </>
             )}

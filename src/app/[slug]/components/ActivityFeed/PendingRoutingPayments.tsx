@@ -383,7 +383,7 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
       <p role="status" className="mb-4 text-sm text-zinc-500">
         Pending routing payments are temporarily unavailable.{" "}
         <button className="underline" onClick={() => void refresh()}>
-          Retry
+          Try again
         </button>
       </p>
     ) : null;
@@ -407,7 +407,7 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
             Pending payments could not be refreshed. Review is paused until the current state is
             available.{" "}
             <button className="underline" onClick={() => void refresh()}>
-              Retry
+              Try again
             </button>
           </p>
         ) : null}
@@ -430,21 +430,13 @@ export function PendingRoutingPayments({ projects }: { projects: PendingProject[
               targetChainId={chainId as JBChainId | undefined}
               variant="outline"
               aria-label={
-                resume
-                  ? "Resume saved batch"
-                  : checking
-                    ? "Checking pending payments"
-                    : "Retry all payments"
+                resume ? "Resume" : checking ? "Checking pending payments" : "Retry all payments"
               }
               loading={busy}
               disabled={!resume && (!ready.length || checking || unavailable)}
               onClick={() => void review(ready)}
             >
-              {resume
-                ? "Resume saved batch"
-                : checking
-                  ? "Checking pending payments…"
-                  : "Retry all"}
+              {resume ? "Resume" : checking ? "Checking pending payments…" : "Retry all"}
             </ButtonWithWallet>
             {resume ? (
               <p className="mt-1 text-xs text-zinc-500">

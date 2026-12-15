@@ -189,7 +189,7 @@ describe("operator Account and Safe queue loading", () => {
     renderCards([1]);
 
     expect(await screen.findByText("Could not verify", { exact: true })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Retry account checks" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     const retryQueue = await screen.findByRole("button", { name: "Retry Ethereum queue" });
     expect(screen.queryByRole("button", { name: "Execute" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
@@ -243,7 +243,7 @@ describe("operator Account and Safe queue loading", () => {
     expect(
       section("Account").queryByRole("button", { name: "Transfer revnet operator" }),
     ).toBeNull();
-    const retry = section("Account").getByRole("button", { name: "Retry account checks" });
+    const retry = section("Account").getByRole("button", { name: "Try again" });
     expect(retry).toBeEnabled();
 
     ethereum.getCode.mockImplementation(readCode);

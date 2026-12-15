@@ -56,6 +56,7 @@ import {
 } from "@/lib/community-items-calls";
 import { JBCENTER_MAX_IMAGE_BYTES, jbCenterIpfs } from "@/lib/jbcenter-ipfs";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { isSafeConnection } from "@/lib/safe-connector";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
@@ -1072,7 +1073,7 @@ export function PostCommunityItemModal({
                 disabled={busy}
                 onClick={() => void handleResumeSaved()}
               >
-                Resume saved submission ({savedBatch.completed}/{savedBatch.total})
+                Resume ({savedBatch.completed}/{savedBatch.total})
               </Button>
             </div>
           ) : null}
@@ -1488,7 +1489,7 @@ export function PostCommunityItemModal({
               phase === "uploading"
                 ? "Uploading media…"
                 : phase === "confirming"
-                  ? "Waiting for confirmation…"
+                  ? RECEIPT_PENDING_LINE
                   : undefined
             }
             error={failure}
@@ -2256,7 +2257,7 @@ export function CommunitySettingsModal({
                   onClick={() => void handleResumeSaved()}
                   disabled={busy}
                 >
-                  Resume saved update
+                  Resume
                 </Button>
               </div>
             </div>
@@ -2422,7 +2423,7 @@ export function CommunitySettingsModal({
               disabled={busy}
             >
               {savedBatch
-                ? "Resume saved update"
+                ? "Resume"
                 : allSelectedOpen
                   ? "Save"
                   : anySelectedOpen

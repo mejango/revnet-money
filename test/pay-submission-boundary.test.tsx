@@ -317,7 +317,7 @@ describe("the pay card at the real reviewed send's submission boundary", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Track payment" }));
     const tracking = await screen.findByRole("dialog", { name: "Confirm payment" });
-    expect(within(tracking).getByRole("link", { name: "View the transaction" })).toHaveAttribute(
+    expect(within(tracking).getByRole("link", { name: "View transaction" })).toHaveAttribute(
       "href",
       `https://etherscan.io/tx/${HASH}`,
     );
@@ -334,7 +334,7 @@ describe("the pay card at the real reviewed send's submission boundary", () => {
       await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
       // Past every direct read: the run is left at its receipt, unverified, and still pending.
       await vi.advanceTimersByTimeAsync(200_000);
-      await within(confirm).findByText("Transaction submitted, awaiting confirmation…");
+      await within(confirm).findByText("Waiting for onchain confirmation…");
       expect(within(confirm).queryByRole("button", { name: "Pay" })).toBeNull();
 
       // The chain shows the payment mined: its hold settles it, and the run ends done.
@@ -357,7 +357,7 @@ describe("the pay card at the real reviewed send's submission boundary", () => {
       const confirm = await sendFromReadyConfirm(queryClient);
       await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
       await vi.advanceTimersByTimeAsync(200_000);
-      await within(confirm).findByText("Transaction submitted, awaiting confirmation…");
+      await within(confirm).findByText("Waiting for onchain confirmation…");
 
       fireEvent.keyDown(confirm, { key: "Escape" });
       await waitFor(() =>

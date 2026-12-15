@@ -39,12 +39,12 @@ interface Props {
 
 const BORROW_STATUS_TEXT: Record<LoanStatus, string> = {
   idle: "",
-  checking: "Checking permissions...",
-  "granting-permission": "Granting permission...",
-  "waiting-signature": "Waiting for wallet confirmation...",
-  pending: "Creating loan...",
+  checking: "Checking permissions…",
+  "granting-permission": "Granting permission…",
+  "waiting-signature": "Waiting for wallet confirmation…",
+  pending: "Creating loan…",
   proposed: SAFE_PROPOSAL_PENDING_LINE,
-  "reallocation-pending": "Adjusting loan...",
+  "reallocation-pending": "Adjusting loan…",
   success: "Loan opened.",
   "safe-unconfirmed": SAFE_PROPOSAL_UNCONFIRMED_LINE,
   error: "The loan could not be opened.",

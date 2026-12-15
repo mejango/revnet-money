@@ -211,7 +211,7 @@ export function OperatorAccountCard({
                     }
                   }}
                 >
-                  Retry account checks
+                  Try again
                 </button>
               ) : null}
               {group.operator &&

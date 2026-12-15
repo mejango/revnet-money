@@ -45,6 +45,7 @@ import { legacyIntents } from "@/lib/legacy-intents";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import { useJBTokenContext } from "@/lib/nana/project";
 import { useSuckersUserTokenBalance } from "@/lib/nana/suckers";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { SAFE_PROPOSAL_PENDING_LINE, SAFE_PROPOSAL_UNCONFIRMED_LINE } from "@/lib/reviewed-call";
 import { getTokenAddress } from "@/lib/token";
 import { getTokenSymbolFromAddress } from "@/lib/tokenUtils";
@@ -490,7 +491,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                 disabled={isDisabled}
               >
                 <SelectTrigger className="w-fit gap-2">
-                  <SelectValue placeholder="Choose network..." id="sourceChainId">
+                  <SelectValue placeholder="Choose network…" id="sourceChainId">
                     <div className="flex items-center gap-2">
                       <ChainLogo chainId={sourceChainId} />
                       {chainDisplayName(sourceChainId)}
@@ -532,7 +533,7 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                 disabled={isDisabled}
               >
                 <SelectTrigger className="w-fit gap-2">
-                  <SelectValue placeholder="Choose network..." id="targetChainId">
+                  <SelectValue placeholder="Choose network…" id="targetChainId">
                     {targetChainId && (
                       <div className="flex items-center gap-2">
                         <ChainLogo chainId={targetChainId} />
@@ -659,8 +660,8 @@ export function BridgeDialog(props: PropsWithChildren<Props>) {
                 "animate-pulse": isApproving || isLoading,
               })}
             >
-              {isApproving && "Waiting for confirmation..."}
-              {isLoading && "Waiting for confirmation..."}
+              {isApproving && RECEIPT_PENDING_LINE}
+              {isLoading && RECEIPT_PENDING_LINE}
               {isSuccess &&
                 "First step confirmed. Close this window and use the transaction table to finish the move."}
               {isSafeResultUnconfirmed && SAFE_PROPOSAL_UNCONFIRMED_LINE}

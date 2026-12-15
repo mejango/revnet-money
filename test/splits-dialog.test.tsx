@@ -502,7 +502,7 @@ describe("split editor permission availability", () => {
       "Could not verify your project permissions.",
     );
     expect(screen.queryByRole("button", { name: "Change split recipients" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Retry permissions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.retryPermissions).toHaveBeenCalledTimes(1);
   });
 
@@ -515,7 +515,7 @@ describe("split editor permission availability", () => {
     rerender(<ChangeSplitRecipientsDialog stageIdx={0} initialChainId={8453} />);
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Retry permissions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("states who can edit when a panel asks and the account is verified to lack the permission", () => {

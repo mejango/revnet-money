@@ -1987,7 +1987,7 @@ export function V6PayCard() {
                       }}
                       className="font-medium underline underline-offset-2"
                     >
-                      Retry
+                      Try again
                     </button>
                   </>
                 )}
@@ -2175,7 +2175,7 @@ export function V6PayCard() {
             disabled={surfaceFetching}
             onClick={() => void refetchSurface()}
           >
-            {surfaceFetching ? "Checking routes…" : "Retry routes"}
+            {surfaceFetching ? "Checking routes…" : "Try again"}
           </button>
         </p>
       ) : null}

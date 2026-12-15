@@ -7,7 +7,7 @@ describe("the note under the pay form", () => {
   it("offers a retry for a notice that failed to load, and blocks nothing", () => {
     const retry = vi.fn();
     render(<PayNoticeNote view={{ notice: "", failed: true, others: [] }} retry={retry} />);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
 

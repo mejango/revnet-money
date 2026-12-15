@@ -178,7 +178,7 @@ describe("retained project boundary", () => {
     await screen.findByRole("alert");
     await screen.findByRole("alert");
     fetcher.mockImplementation(async () => response());
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Try again"));
     await waitFor(() =>
       expect(screen.getByText("View 0").closest("[aria-busy]")).toHaveAttribute(
         "aria-busy",
@@ -361,9 +361,9 @@ it("releases native modal top layer on failed history proof and restores its dra
   act(() => window.dispatchEvent(new PopStateEvent("popstate")));
   await screen.findByRole("alert");
   expect(openModalDialogs()).toHaveLength(0);
-  expect(isBlockedByModalDialog(screen.getByText("Retry"))).toBe(false);
+  expect(isBlockedByModalDialog(screen.getByText("Try again"))).toBe(false);
   fetcher.mockImplementation(async () => response());
-  fireEvent.click(screen.getByText("Retry"));
+  fireEvent.click(screen.getByText("Try again"));
   await screen.findByRole("dialog", { name: "Edit project" });
   expect(screen.getByLabelText("Draft")).toHaveValue("saved form");
   fireEvent.click(screen.getByText("Close"));

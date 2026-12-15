@@ -56,9 +56,9 @@ type RepayStatus =
   | "safe-unconfirmed";
 
 const REPAY_STATUS_TEXT: Record<Exclude<RepayStatus, "idle">, string> = {
-  "waiting-signature": "Waiting for wallet confirmation...",
-  approving: "Approving token use...",
-  pending: "Repayment pending...",
+  "waiting-signature": "Waiting for wallet confirmation…",
+  approving: "Approving token use…",
+  pending: "Repayment pending…",
   proposed: SAFE_PROPOSAL_PENDING_LINE,
   success: "Repayment confirmed.",
   error: "Repayment failed.",

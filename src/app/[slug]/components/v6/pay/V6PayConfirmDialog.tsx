@@ -13,6 +13,7 @@ import {
 import { useAwaitingReview } from "@/components/ui/reviewOpen";
 import { SummaryRow } from "@/components/ui/TxProgress";
 import { TxSteps } from "@/components/ui/TxSteps";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { shopItemPath } from "@/lib/shop-item-link";
 import { slugFor } from "@/lib/slug";
 import { etherscanLink } from "@/lib/utils";
@@ -115,7 +116,7 @@ const PHASE_LABELS: Record<Exclude<V6PayPhase, "ready" | "safe-proposed" | "succ
     "Confirm token access in your wallet. The payment will continue automatically…",
   simulating: "Checking the transaction…",
   signing: "Confirm in your wallet…",
-  pending: "Transaction submitted, awaiting confirmation…",
+  pending: RECEIPT_PENDING_LINE,
 };
 
 /**
@@ -279,7 +280,7 @@ export function V6PayConfirmDialog({
                       rel="noopener noreferrer"
                       className="mt-2 inline-block text-xs text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
                     >
-                      View the transaction
+                      View transaction
                     </a>
                   ) : null}
                   <div className="mt-4">
@@ -356,7 +357,7 @@ export function V6PayConfirmDialog({
                               rel="noopener noreferrer"
                               className="text-sm underline"
                             >
-                              View the transaction
+                              View transaction
                             </a>
                           ) : null}
                           <Button variant="outline" onClick={() => onOpenChange(false)}>

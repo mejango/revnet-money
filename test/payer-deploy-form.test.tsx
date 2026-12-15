@@ -112,7 +112,7 @@ describe("sucker pairs the payer forwards to", () => {
       ],
     });
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved deployment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(
       await screen.findAllByText("The Arbitrum project listed here isn't linked onchain."),
     ).not.toHaveLength(0);
@@ -220,7 +220,7 @@ describe("multichain deployment form", () => {
     fireEvent.change(screen.getByLabelText("Default memo"), {
       target: { value: "different draft" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Resume saved deployment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await waitFor(() =>
       expect(mocks.runBatch).toHaveBeenCalledWith(
         expect.objectContaining({ scope: "project-payers:42161:99,8453:42", calls: [] }),

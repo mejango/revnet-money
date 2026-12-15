@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { TxError } from "@/components/ui/TxError";
 import { useMultichainBatch } from "@/hooks/useMultichainBatch";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
+import { RECEIPT_PENDING_LINE } from "@/lib/relayr-lines";
 import { reviewClosed } from "@/lib/review-refusal";
 import { splitHookProblem } from "@/lib/split-hook-check";
 import { jb721TiersHookAbi, JBChainId } from "@bananapus/nana-sdk-core";
@@ -311,7 +312,7 @@ export function AddItemsModal({
           : phase === "sending"
             ? "Preparing shop transactions…"
             : phase === "confirming"
-              ? "Confirming…"
+              ? RECEIPT_PENDING_LINE
               : null);
 
   return (
@@ -359,7 +360,7 @@ export function AddItemsModal({
                   again.
                 </p>
                 <Button disabled={busy || gate.blocked} onClick={() => void submit(true)}>
-                  Resume saved shop update
+                  Resume
                 </Button>
               </div>
             ) : null}
@@ -504,7 +505,7 @@ export function AddItemsModal({
                 connectWalletText="Connect Wallet"
                 className="bg-teal-500 text-melon-950 hover:bg-teal-600"
               >
-                {prepared ? "Continue reviewed update" : "Add items"}
+                {prepared ? "Resume" : "Add items"}
               </ButtonWithWallet>
             </div>
           </>

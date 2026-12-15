@@ -48,7 +48,7 @@ describe("liquidity chain row", () => {
     mocks.composition.mockResolvedValue(reserves);
     renderRow();
     expect(await screen.findByText(/Could not load the reserves/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Composition")).toBeInTheDocument();
     expect(screen.queryByText(/Could not load the reserves/)).not.toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe("liquidity chain row", () => {
     renderRow();
     expect(await screen.findByText("Composition")).toBeInTheDocument();
     expect(await screen.findByText(/Could not load the providers/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await vi.waitFor(() => expect(mocks.positions).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
       expect(screen.queryByText(/Could not load the providers/)).not.toBeInTheDocument(),
@@ -73,6 +73,6 @@ describe("liquidity chain row", () => {
     mocks.composition.mockResolvedValue({ pairAmount: 0n, tokenAmount: 0n, ranges: [] });
     renderRow();
     expect(await screen.findByText("The pool has no active reserves.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });

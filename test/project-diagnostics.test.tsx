@@ -134,7 +134,7 @@ describe("project diagnostics", () => {
     const { client } = mount();
     fireEvent.click(screen.getByRole("button", { name: "Check deployment" }));
     await screen.findByText("The hook belongs to another project.");
-    fireEvent.click(screen.getByRole("button", { name: "Retry checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("The hook belongs to another project.");
     expect(mocks.load).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("checkbox", { name: "Check an operator's shop permissions" }));
@@ -242,7 +242,7 @@ describe("project diagnostics", () => {
     mocks.load.mockResolvedValueOnce(degraded).mockResolvedValue(availableReport);
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Check deployment" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Retry checks" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Check deployment" }));
     await screen.findByText("The hook belongs to another project.");
@@ -285,7 +285,7 @@ describe("project diagnostics", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check deployment" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Deployment checks are unavailable");
     expect(document.body.textContent).not.toContain("key-secret");
-    fireEvent.click(screen.getByRole("button", { name: "Retry checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("The hook belongs to another project.")).toBeInTheDocument();
     mocks.copy.mockRejectedValueOnce(new Error("clipboard disabled"));
     fireEvent.click(screen.getByRole("button", { name: "Copy diagnostics" }));
@@ -306,7 +306,7 @@ describe("project diagnostics", () => {
     ];
     for (const key of readKeys) client.setQueryData(key, []);
     expect(screen.queryByText(/hasn't finished indexing/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
     expect(mocks.evict).toHaveBeenCalledWith([{ chainId: 1, projectId: 45, groupId: "group" }]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bendystraw"] });
@@ -317,10 +317,10 @@ describe("project diagnostics", () => {
   it("keeps Retry available when server display eviction fails", async () => {
     mocks.evict.mockRejectedValueOnce(new Error("connection failed"));
     mount(true);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not refresh project data");
     expect(mocks.refresh).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   });
   it("validates optional operators and only switches the report after an explicit check", async () => {
@@ -348,7 +348,7 @@ describe("project diagnostics", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Check deployment" }));
     await screen.findByText("The hook belongs to another project.");
-    fireEvent.click(screen.getByRole("button", { name: "Retry checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Deployment checks are unavailable");
     expect(screen.queryByText("The hook belongs to another project.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy diagnostics" })).toBeDisabled();

@@ -404,7 +404,7 @@ export function PayerDeployForm({
             loading={busy || (unverifiedResume.length > 0 && gate.checking)}
             onClick={() => void submitDeploys(true)}
           >
-            Resume saved deployment
+            Resume
           </ButtonWithWallet>
           {unverifiedLine(unverifiedResume) ? (
             <p className="mt-2 text-sm text-zinc-600">{unverifiedLine(unverifiedResume)}</p>

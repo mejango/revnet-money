@@ -19,7 +19,7 @@ export function PayNoticeNote({ view, retry }: { view: PayNoticeView; retry: () 
           onClick={retry}
           className="underline underline-offset-2 hover:text-black"
         >
-          Retry
+          Try again
         </button>
       </p>
     );

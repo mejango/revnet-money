@@ -553,7 +553,7 @@ export function WalletButton() {
                     disabled={usdcFetching}
                     onClick={() => void refetchUsdc()}
                   >
-                    {usdcFetching ? "Retrying USDC balance…" : "Retry USDC balance"}
+                    {usdcFetching ? "Retrying…" : "Try again"}
                   </button>
                 ) : null}
               </>

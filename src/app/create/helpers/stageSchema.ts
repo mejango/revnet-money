@@ -121,7 +121,7 @@ export function validateStage(
   validateRequiredDecimal(
     input.priceFloorTaxIntensity,
     [...prefix, "priceFloorTaxIntensity"],
-    "Choose a cash-out tax",
+    "Choose a cash out tax",
     issues,
     { max: 100 },
   );

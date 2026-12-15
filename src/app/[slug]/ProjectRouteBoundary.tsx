@@ -203,7 +203,7 @@ export function ProjectRouteBoundary({
               className="ml-3 underline"
               onClick={() => void check(undefined, true)}
             >
-              Retry
+              Try again
             </button>
           ) : null}
           {status === "failed" ? (

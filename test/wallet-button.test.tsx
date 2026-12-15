@@ -245,7 +245,7 @@ describe("local wallet controls", () => {
     expect(screen.getByText("Unavailable")).toBeVisible();
     expect(screen.queryByLabelText("Loading")).toBeNull();
     expect(screen.getByText("1 ETH")).toBeVisible();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Retry USDC balance" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
     wallet.readContract.mockReturnValue({
       data: undefined,
@@ -265,7 +265,7 @@ describe("local wallet controls", () => {
     });
     view.rerender(<WalletButton />);
     expect(screen.getByText("0 USDC")).toBeVisible();
-    expect(screen.queryByRole("menuitem", { name: "Retry USDC balance" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Try again" })).toBeNull();
   });
 
   it.each([false, true])(
