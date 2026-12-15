@@ -1,11 +1,11 @@
 "use client";
 
 import { TierMediaPreview } from "@/app/[slug]/components/v6/shop/TierMediaPreview";
-import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
 import { DateRelative } from "@/components/DateRelative";
 import EtherscanLink from "@/components/EtherscanLink";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { TxChainLogos } from "@/components/TxChainLogos";
 import { StickyRecipient } from "@/components/sticky/StickyRecipient";
 import { LinkIcon } from "@/components/ui/icons";
 import { activityPath, activityQuery } from "@/lib/activity-link";
@@ -510,27 +510,7 @@ export function ActivityItemRow({
               <DateRelative timestamp={event.timestamp} insideLink />
             </EtherscanLink>
             {event.chains ? (
-              <span className="isolate inline-flex items-center">
-                {event.chains.map((entry, index, chains) => (
-                  <span
-                    key={entry.chainId}
-                    className="relative -ml-1.5 inline-flex first:ml-0"
-                    style={{ zIndex: chains.length - index }}
-                  >
-                    <EtherscanLink
-                      type="tx"
-                      value={entry.txHash}
-                      chain={JB_CHAINS[entry.chainId].chain}
-                      className="inline-flex items-center justify-center rounded-full hover:opacity-70"
-                    >
-                      <span className="sr-only">
-                        View transaction on {chainDisplayName(entry.chainId)}
-                      </span>
-                      <ChainLogo chainId={entry.chainId} width={18} height={18} />
-                    </EtherscanLink>
-                  </span>
-                ))}
-              </span>
+              <TxChainLogos chains={event.chains} />
             ) : (
               <ChainLogo chainId={event.chainId} width={18} height={18} standalone />
             )}

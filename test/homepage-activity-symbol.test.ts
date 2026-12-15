@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // the homepage read "bought 23.29 ETH" for a revnet that issues MARKEE.
 describe("homepage activity token labels", () => {
   it("labels project-token counts with the ERC-20 ticker, not the accounting symbol", () => {
-    const feed = readFileSync("src/app/HomepageActivityFeed.tsx", "utf8");
+    const feed = readFileSync("src/app/homepageRows.ts", "utf8");
     expect(feed).toContain("event.tokenTicker");
     expect(feed).not.toMatch(/const symbol = project\.tokenSymbol/);
   });

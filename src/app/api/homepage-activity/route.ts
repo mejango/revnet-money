@@ -1,5 +1,6 @@
 import { getHomepageActivityPage } from "@/app/getHomepageActivity";
 import { readActivityRows } from "@/app/homepageActivityRows";
+import { countHomepageRows } from "@/app/homepageRows";
 import { NextResponse } from "next/server";
 
 function pageParam(value: string | null, fallback: number, min: number, max: number) {
@@ -21,9 +22,12 @@ export async function GET(request: Request) {
   const rows = rawRows ? pageParam(rawRows, 0, 1, 24) : 0;
   try {
     if (rows >= 1) {
-      return NextResponse.json(await readActivityRows(getHomepageActivityPage, rows, offset), {
-        headers: CACHE_HEADERS,
-      });
+      return NextResponse.json(
+        await readActivityRows(getHomepageActivityPage, rows, offset, countHomepageRows),
+        {
+          headers: CACHE_HEADERS,
+        },
+      );
     }
     const events = await getHomepageActivityPage(limit + 1, offset);
     return NextResponse.json(
