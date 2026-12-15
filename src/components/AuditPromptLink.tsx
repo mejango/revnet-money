@@ -1,18 +1,10 @@
 "use client";
 
+import { useCopy } from "@/hooks/useCopy";
 import { REVNET_AUDIT_PROMPT } from "@/lib/audit-prompt";
-import { useEffect, useRef, useState } from "react";
 
 export function AuditPromptLink({ className }: { className?: string }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const { state, copy } = useCopy();
 
   return (
     <p className={className}>
@@ -22,18 +14,13 @@ export function AuditPromptLink({ className }: { className?: string }) {
         // The 44px tap target comes from padding cancelled by negative margins,
         // so a wrapped link keeps the paragraph's own line spacing.
         className="-my-3 inline-block py-3 underline underline-offset-2 hover:text-zinc-900"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(REVNET_AUDIT_PROMPT);
-            setCopied(true);
-            if (timer.current) clearTimeout(timer.current);
-            timer.current = setTimeout(() => setCopied(false), 2000);
-          } catch {
-            setCopied(false);
-          }
-        }}
+        onClick={() => copy(REVNET_AUDIT_PROMPT)}
       >
-        {copied ? "AI prompt copied to clipboard" : "audit or create with your AI"}
+        {state === "copied"
+          ? "AI prompt copied to clipboard"
+          : state === "failed"
+            ? "Couldn’t copy"
+            : "audit or create with your AI"}
       </button>
       .
     </p>

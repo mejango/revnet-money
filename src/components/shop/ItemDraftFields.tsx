@@ -3,11 +3,13 @@
 import { chainDisplayName } from "@/app/constants";
 import { ChainLogo } from "@/components/ChainLogo";
 import type { DraftItem } from "@/components/shop/itemDraft";
+import { SHOP_MEDIA_ACCEPT } from "@/components/shop/itemDraft";
 import { ItemSplitFields } from "@/components/shop/ItemSplitFields";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ipfsUriToGatewayUrl } from "@/lib/ipfs";
 import { type JBChainId } from "@bananapus/nana-sdk-core";
+import { SHOP_ITEM_DESCRIPTION_MAX, SHOP_ITEM_NAME_MAX } from "@bananapus/nana-sdk-core/v6";
 import { type ReactNode, useState } from "react";
 
 /** Sentinel option value; a category id can never be this. */
@@ -133,7 +135,7 @@ export function ItemDraftFields({
             {item.mediaFile || item.mediaUri ? "Change media" : "Upload media"}
             <input
               type="file"
-              accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.markdown"
+              accept={SHOP_MEDIA_ACCEPT}
               disabled={disabled}
               className="sr-only"
               onChange={(event) => onSelectMedia(event.target.files?.[0] ?? null)}
@@ -145,6 +147,7 @@ export function ItemDraftFields({
           <Input
             aria-label={`Item ${index + 1} name`}
             value={item.name}
+            maxLength={SHOP_ITEM_NAME_MAX}
             onChange={(e) => onChange({ name: e.target.value })}
             placeholder="Item name"
             disabled={disabled}
@@ -231,6 +234,7 @@ export function ItemDraftFields({
 
       <Input
         value={item.description}
+        maxLength={SHOP_ITEM_DESCRIPTION_MAX}
         onChange={(e) => onChange({ description: e.target.value })}
         placeholder="Short description (optional)"
         disabled={disabled}

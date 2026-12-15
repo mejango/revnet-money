@@ -4,7 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { pinMediaFile } from "@/app/create/helpers/pinProjectMetaData";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
-import { MAX_MEDIA_BYTES } from "@/components/shop/itemDraft";
+import { mediaProblem, SHOP_MEDIA_ACCEPT } from "@/components/shop/itemDraft";
 import { BatchTxProgress, useBatchCallProgress } from "@/components/ui/BatchTxProgress";
 import { Button } from "@/components/ui/button";
 import {
@@ -182,8 +182,8 @@ export function EditItemMediaModal({
       if (mode === "media") {
         if (!file && !/^(?:ipfs:\/\/|https:\/\/)\S+$/u.test(uri.trim()))
           throw new Error("Upload media or enter an https:// or ipfs:// link.");
-        if (file && file.size > MAX_MEDIA_BYTES)
-          throw new Error("Media must be 500 MB or smaller.");
+        const problem = file ? mediaProblem(file) : null;
+        if (problem) throw new Error(problem);
       }
       // Half a percent is the hook's smallest step.
       const nextUnits = discountUnitsOf(discount) ?? 0;
@@ -386,7 +386,7 @@ export function EditItemMediaModal({
                       <input
                         className="sr-only"
                         type="file"
-                        accept="image/*,video/*,audio/*,application/pdf,text/*"
+                        accept={SHOP_MEDIA_ACCEPT}
                         onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                       />
                     </label>
