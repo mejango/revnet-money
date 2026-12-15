@@ -10,6 +10,8 @@ import {
   jbPermissionsAbi,
   jbPricesAbi,
   NATIVE_TOKEN,
+  RevnetCoreContracts,
+  revOwnerAbi,
   SPLITS_TOTAL_PERCENT,
   type JBChainId,
 } from "@bananapus/nana-sdk-core";
@@ -472,9 +474,10 @@ export async function snapshotPostDuplicatePrecondition(
 }
 
 /**
- * Snapshot what a settings write depends on: the shop's owner, the category's rules (the criteria
- * call rewrites its supply bounds) and the publisher's permission row (the grant replaces it whole).
- * A saved call is refused at signing and on resume once any of them has changed.
+ * Snapshot what a settings write depends on: the revnet's active shop, the shop's owner, the
+ * category's rules (the criteria call rewrites its supply bounds) and the publisher's permission
+ * row (the grant replaces it whole). A saved call is refused at signing and on resume once any of
+ * them has changed.
  */
 export async function snapshotCommunitySettingsPreconditions(
   client: PublicClient,
@@ -490,7 +493,11 @@ export async function snapshotCommunitySettingsPreconditions(
     data,
     expected: (await client.call({ to: address, data })).data ?? ("0x" as Hex),
   });
-  const [ownerOf, rules, permissions] = await Promise.all([
+  const [active, ownerOf, rules, permissions] = await Promise.all([
+    snapshot(
+      getJBContractAddress(RevnetCoreContracts.REVOwner, 6, chainId),
+      encodeFunctionData({ abi: revOwnerAbi, functionName: "tiered721HookOf", args: [projectId] }),
+    ),
     snapshot(hook, encodeFunctionData({ abi: jb721TiersHookAbi, functionName: "owner" })),
     snapshot(
       CT_PUBLISHER,
@@ -509,7 +516,11 @@ export async function snapshotCommunitySettingsPreconditions(
       }),
     ),
   ]);
-  return { owner: ownerOf, rules, permissions };
+  // A revnet that replaced its shop must not have the retired one updated.
+  if (BigInt(active.expected) !== BigInt(hook)) {
+    throw new Error("The live shop changed. Reopen settings to review again.");
+  }
+  return { active, owner: ownerOf, rules, permissions };
 }
 
 /** Open the community category to everyone, or close it again; either keeps the owner's settings readable. */

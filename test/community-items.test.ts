@@ -510,7 +510,10 @@ describe("community items", () => {
     const client = {
       call: async (request: { to: string; data: string }) => {
         asked.push(request);
-        return { data: `0x0${asked.length}` };
+        // The first read is the revnet's active shop: answer with the hook under review.
+        return {
+          data: asked.length === 1 ? `0x${hook.slice(2).padStart(64, "0")}` : `0x0${asked.length}`,
+        };
       },
     } as unknown as PublicClient;
     const conditions = await snapshotCommunitySettingsPreconditions(client, {
@@ -536,9 +539,22 @@ describe("community items", () => {
       }),
     );
     // Each condition keeps the exact bytes its own read returned.
-    for (const condition of Object.values(conditions)) {
+    for (const condition of [conditions.owner, conditions.rules, conditions.permissions]) {
       const index = asked.findIndex((request) => request.data === condition.data);
       expect(condition.expected).toBe(`0x0${index + 1}`);
     }
+    expect(BigInt(conditions.active.expected)).toBe(BigInt(hook));
+    // A revnet whose active shop is another hook is refused before anything is built.
+    const replaced = {
+      call: async () => ({ data: `0x${"9".repeat(40).padStart(64, "0")}` }),
+    } as unknown as PublicClient;
+    await expect(
+      snapshotCommunitySettingsPreconditions(replaced, {
+        chainId: 8453,
+        projectId: 13n,
+        hook,
+        owner,
+      }),
+    ).rejects.toThrow("The live shop changed");
   });
 });

@@ -2087,7 +2087,7 @@ export function CommunitySettingsModal({
             value: 0n,
             contractName: "JBPermissions",
             recoveryScope: `community-settings-grant:${target.chainId}:${target.hook.toLowerCase()}`,
-            preconditions: [conditions.owner, conditions.permissions],
+            preconditions: [conditions.active, conditions.owner, conditions.permissions],
             validate: async () => {
               const fresh = await readCommunityStatus(clientForChain(target.chainId), {
                 chainId: target.chainId,
@@ -2128,8 +2128,8 @@ export function CommunitySettingsModal({
           recoveryScope: `community-settings-criteria:${target.chainId}:${target.hook.toLowerCase()}`,
           // Without its own grant, opening relies on the publisher's row staying as reviewed.
           preconditions: grant
-            ? [conditions.owner, conditions.rules]
-            : [conditions.owner, conditions.rules, conditions.permissions],
+            ? [conditions.active, conditions.owner, conditions.rules]
+            : [conditions.active, conditions.owner, conditions.rules, conditions.permissions],
           validate: async () => {
             const fresh = await readCommunityStatus(clientForChain(target.chainId), {
               chainId: target.chainId,
