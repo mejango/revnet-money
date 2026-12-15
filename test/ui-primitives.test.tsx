@@ -541,3 +541,38 @@ describe("the progress", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("chain-grouped steps", () => {
+  it("lists a chain once with its calls beneath, and its shared transaction's status on the chain", () => {
+    const status = <a href="https://basescan.org/tx/0x1">Confirmed</a>;
+    const { container } = render(
+      <TxSteps
+        activeIndex={-1}
+        steps={[
+          { key: "a", title: "Open community items on Ethereum", chainId: 1, status: "Waiting" },
+          { key: "b", title: "Let Croptop add items on Base", chainId: 8453, chainStatus: status },
+          { key: "c", title: "Open community items on Base", chainId: 8453, chainStatus: status },
+        ]}
+      />,
+    );
+    const text = container.textContent ?? "";
+    expect(text.indexOf("Ethereum")).toBeLessThan(text.indexOf("Base"));
+    expect(text).toContain("Let Croptop add items");
+    expect(text).not.toContain("on Base");
+    expect(container.querySelectorAll('a[href="https://basescan.org/tx/0x1"]')).toHaveLength(1);
+    expect(text).toContain("Waiting");
+  });
+
+  it("keeps a flat list when every chain has one step", () => {
+    const { container } = render(
+      <TxSteps
+        activeIndex={-1}
+        steps={[
+          { key: "a", title: "Deploy on Ethereum", chainId: 1 },
+          { key: "b", title: "Deploy on Base", chainId: 8453 },
+        ]}
+      />,
+    );
+    expect(container.textContent).toContain("Deploy on Base");
+  });
+});

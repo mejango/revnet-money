@@ -67,10 +67,35 @@ export function BatchTxProgress({
       {...props}
       rows={[...(rows ?? []), ...funding]}
       activeIndex={-1}
-      steps={actions.map((step, index) => ({
-        ...step,
-        ...(calls[index] ? states[calls[index].status] : {}),
-      }))}
+      steps={actions.map((step, index) => {
+        const chainId = calls[index]?.chainId ?? saved?.calls[index]?.chainId;
+        return {
+          ...step,
+          ...(calls[index] ? states[calls[index].status] : {}),
+          chainId,
+          chainStatus: chainId === undefined ? undefined : chainStatus(calls, chainId),
+        };
+      })}
     />
   );
+}
+
+/** A chain whose calls ran in one relayed transaction: that transaction's status, linked. */
+function chainStatus(calls: readonly BatchCallProgress[], chainId: number) {
+  const mine = calls.filter((call) => call.chainId === chainId);
+  const hashes = new Set(mine.map((call) => call.hash));
+  const [hash] = hashes;
+  if (mine.length < 2 || hashes.size !== 1 || !hash) return undefined;
+  const status = mine.find((call) => call.status === "reverted")?.status ?? mine[0].status;
+  const label = status in states ? states[status as keyof typeof states].status : undefined;
+  return label ? (
+    <a
+      className="underline"
+      target="_blank"
+      rel="noreferrer"
+      href={etherscanLink(hash, { type: "tx", chainId })}
+    >
+      {label}
+    </a>
+  ) : undefined;
 }
