@@ -21,6 +21,7 @@ import { useState } from "react";
 import type { Address, Chain } from "viem";
 import { formatShopAmount, useShopInventory, useTierMedia } from "../v6/shop/shopLib";
 import { activityTitleParts, activityTitleText, type ActivityTag } from "./activityTitle";
+import type { Flow } from "./mapActivityEvents";
 import { payRoles, type PayAttribution, type RolePart } from "./payRoles";
 
 // Loads when a row is first shared.
@@ -69,6 +70,8 @@ export interface ActivityEvent {
   /** The unabbreviated amount (and raw accounting amount when the headline is USD). */
   exactAmount?: string;
   baseTokenSymbol?: string;
+  /** The amount as indexed: a row folded across chains adds these up. */
+  flow?: Flow;
   tokenCount?: string;
   /** Exact whole-token amount retained when the displayed count is abbreviated. */
   exactTokenCount?: string;

@@ -108,7 +108,8 @@ const routes = [
   // a write): /[slug] measures 603.6 and extras 622.1 KiB. Rounded up only.
   // Cross-chain action folding in the feed and the community "+ Add an item" / "generated" line:
   // /[slug] measures 604.9 KiB. Rounded up only.
-  { route: "/[slug]", path: "/eth:1", kib: 605 },
+  // Folded rows add every chain's amount up: /[slug] measures 605.1 KiB. Rounded up only.
+  { route: "/[slug]", path: "/eth:1", kib: 606 },
   { route: "/[slug]/terms", path: "/eth:1/terms", kib: 603 },
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
