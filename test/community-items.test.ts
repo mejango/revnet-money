@@ -404,13 +404,7 @@ describe("community items", () => {
       () => ({ tokenSymbol: "ETH", decimals: 18 }),
     );
     expect(mapped[0].memo).toBeUndefined();
-    expect(payRoles(mapped[0]).row).toEqual([
-      "Via ",
-      { address: CT_PUBLISHER, label: "Croptop" },
-      ", ",
-      "tokens to ",
-      { address: poster },
-    ]);
+    expect(payRoles(mapped[0]).row).toEqual(["Tokens to ", { address: poster }]);
 
     expect(
       combineCommunityRules([
