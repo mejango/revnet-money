@@ -118,7 +118,8 @@ const routes = [
   // 691 -> 692: a chain's independent calls in one Relayr entry (SDK batch helpers in the shared relay hook). Measured 691.4.
   // 692 -> 693: ENS names in recipient fields and the shared Relayr payment picker. Measured 692.3.
   // 693 -> 694: Start over for saved multichain batches. Measured 693.8.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 694 },
+  // 694 -> 695: Relayr progress grouped by chain. Measured 694.3.
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 695 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:

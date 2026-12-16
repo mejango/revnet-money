@@ -1,3 +1,5 @@
+import { chainDisplayName } from "@/app/constants";
+
 /** Independent on-chain results, rendered consistently in single and batch reviews. */
 export const destinationStepStates = {
   pending: { status: "Waiting", state: "pending" },
@@ -29,6 +31,9 @@ export function TxSteps({
     /** Overrides sequential progress when results arrive out of order. */
     state?: "pending" | "active" | "complete" | "failed";
     detail?: React.ReactNode;
+    /** Steps that share a chain are listed under it; its transaction's status heads the group. */
+    chainId?: number;
+    chainStatus?: React.ReactNode;
   }[];
   activeIndex: number;
   intro?: string;
@@ -44,71 +49,127 @@ export function TxSteps({
             : `Your wallet will ask for ${steps.length} actions. This stays open and advances through each one.`)}
       </p>
       <ol className="mt-3 space-y-2">
-        {steps.map((step, index) => {
-          const state =
-            step.state ??
-            (activeIndex > index ? "complete" : activeIndex === index ? "active" : "pending");
-          const complete = state === "complete";
-          const active = state === "active";
-          const failed = state === "failed";
-          return (
-            <li
+        {chainGroups(steps)?.map(({ chainId, status, indexes }) => (
+          <li key={`chain-${chainId}`} className="text-sm">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <span className="font-medium text-zinc-900">{chainDisplayName(chainId)}</span>
+              {status ? <span className="shrink-0 font-medium text-zinc-900">{status}</span> : null}
+            </span>
+            <ol className="mt-1.5 space-y-1.5 border-l border-melon-200 pl-3">
+              {indexes.map((index) => {
+                const step = steps[index];
+                return (
+                  <StepRow
+                    key={step.key ?? String(step.title)}
+                    step={{
+                      ...step,
+                      title:
+                        typeof step.title === "string"
+                          ? step.title.replace(` on ${chainDisplayName(chainId)}`, "")
+                          : step.title,
+                      status: status ? undefined : step.status,
+                    }}
+                    index={index}
+                    total={steps.length}
+                    activeIndex={activeIndex}
+                  />
+                );
+              })}
+            </ol>
+          </li>
+        )) ??
+          steps.map((step, index) => (
+            <StepRow
               key={step.key ?? String(step.title)}
-              data-state={state}
-              aria-current={active ? "step" : undefined}
-              className={`flex items-start gap-2 text-sm ${step.status ? "border-melon-200 not-first:border-t not-first:pt-3" : ""}`}
-            >
-              <span
-                aria-hidden="true"
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${
-                  failed
-                    ? "border-red-600 bg-red-50 text-red-700"
-                    : complete
-                      ? "border-melon-400 bg-melon-400 text-zinc-900"
-                      : active
-                        ? "border-melon-600 bg-melon-50 text-melon-700"
-                        : "border-zinc-300 text-zinc-500"
-                }`}
-              >
-                {failed ? "×" : complete ? "✓" : index + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span
-                  className={
-                    step.status
-                      ? "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
-                      : undefined
-                  }
-                >
-                  <span
-                    className={
-                      active || step.status
-                        ? "min-w-0 font-medium text-zinc-900"
-                        : "block text-zinc-600"
-                    }
-                  >
-                    <span className="sr-only">
-                      Step {index + 1} of {steps.length}:{" "}
-                    </span>
-                    {step.title}
-                  </span>
-                  {step.status ? (
-                    <span
-                      className={`shrink-0 font-medium ${failed ? "text-red-700" : "text-zinc-900"}`}
-                    >
-                      {step.status}
-                    </span>
-                  ) : null}
-                </span>
-                {step.detail ? (
-                  <span className="mt-0.5 block text-xs text-zinc-500">{step.detail}</span>
-                ) : null}
-              </span>
-            </li>
-          );
-        })}
+              step={step}
+              index={index}
+              total={steps.length}
+              activeIndex={activeIndex}
+            />
+          ))}
       </ol>
     </div>
+  );
+}
+
+type Step = Parameters<typeof TxSteps>[0]["steps"][number];
+
+/** Chains in first-seen order with their steps, when every step names its chain and some chain has several. */
+function chainGroups(steps: readonly Step[]) {
+  if (!steps.length || steps.some((step) => step.chainId === undefined)) return null;
+  const chains = [...new Set(steps.map((step) => step.chainId!))];
+  if (chains.length === steps.length) return null;
+  return chains.map((chainId) => {
+    const indexes = steps.flatMap((step, index) => (step.chainId === chainId ? [index] : []));
+    return { chainId, status: steps[indexes[0]].chainStatus, indexes };
+  });
+}
+
+function StepRow({
+  step,
+  index,
+  total,
+  activeIndex,
+}: {
+  step: Step;
+  index: number;
+  total: number;
+  activeIndex: number;
+}) {
+  const state =
+    step.state ?? (activeIndex > index ? "complete" : activeIndex === index ? "active" : "pending");
+  const complete = state === "complete";
+  const active = state === "active";
+  const failed = state === "failed";
+  return (
+    <li
+      data-state={state}
+      aria-current={active ? "step" : undefined}
+      className={`flex items-start gap-2 text-sm ${step.status ? "border-melon-200 not-first:border-t not-first:pt-3" : ""}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${
+          failed
+            ? "border-red-600 bg-red-50 text-red-700"
+            : complete
+              ? "border-melon-400 bg-melon-400 text-zinc-900"
+              : active
+                ? "border-melon-600 bg-melon-50 text-melon-700"
+                : "border-zinc-300 text-zinc-500"
+        }`}
+      >
+        {failed ? "×" : complete ? "✓" : index + 1}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={
+            step.status
+              ? "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+              : undefined
+          }
+        >
+          <span
+            className={
+              active || step.status ? "min-w-0 font-medium text-zinc-900" : "block text-zinc-600"
+            }
+          >
+            <span className="sr-only">
+              Step {index + 1} of {total}:{" "}
+            </span>
+            {step.title}
+          </span>
+          {step.status ? (
+            <span className={`shrink-0 font-medium ${failed ? "text-red-700" : "text-zinc-900"}`}>
+              {step.status}
+            </span>
+          ) : null}
+        </span>
+        {step.detail ? (
+          <span className="mt-0.5 block text-xs text-zinc-500">{step.detail}</span>
+        ) : null}
+      </span>
+    </li>
   );
 }
 

@@ -2012,8 +2012,8 @@ describe("reviewed selected-call orchestration", () => {
       ).resolves.toMatchObject({ status: "success" });
     });
     expect(onCallProgress).toHaveBeenLastCalledWith([
-      { status: "confirmed", hash: HASH },
-      { status: "reverted", hash: HASH },
+      expect.objectContaining({ status: "confirmed", hash: HASH }),
+      expect.objectContaining({ status: "reverted", hash: HASH }),
     ]);
     expect(mocks.wait).not.toHaveBeenCalled();
     expect(mocks.quote).not.toHaveBeenCalled();
@@ -2369,7 +2369,7 @@ describe("reviewed selected-call orchestration", () => {
         expect(progress).toHaveBeenLastCalledWith(
           "12 of 14 attempts checked. 2 remaining. 1 reverted.",
         );
-        expect(updates.mock.lastCall![0][2]).toEqual({
+        expect(updates.mock.lastCall![0][2]).toMatchObject({
           status: "reverted",
           hash: toHex(3, { size: 32 }),
         });

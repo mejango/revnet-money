@@ -111,6 +111,8 @@ export type BatchCallProgress = {
   /** Attached to the first call of the round that this payment funds. */
   funding?: { chainId: number; hash: Hash };
   hash?: Hash;
+  /** The call's chain: a chain's relayed calls share one transaction. */
+  chainId?: number;
 };
 
 /** Whether a saved batch can start over: now, once unpaid signatures expire, or not (null). */
@@ -165,9 +167,10 @@ async function callGas(
 }
 
 function callProgress(call: FrozenBatchCall): BatchCallProgress {
-  if (call.state === "submitting") return { status: "submitting" };
-  if (call.state === "safe") return { status: "proposed", hash: call.hash };
+  if (call.state === "submitting") return { status: "submitting", chainId: call.chainId };
+  if (call.state === "safe") return { status: "proposed", hash: call.hash, chainId: call.chainId };
   return {
+    chainId: call.chainId,
     status:
       call.state === "success"
         ? "confirmed"
