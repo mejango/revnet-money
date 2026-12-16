@@ -680,6 +680,7 @@ const graphqlHandlers = {
             swapEvent: null,
             buybackPoolEvent: null,
             mintNftEvent: null,
+            addNftTierEvent: null,
             sendPayoutsEvent: null,
             sendReservedTokensToSplitsEvent: null,
             sendReservedTokensToSplitEvent: null,
