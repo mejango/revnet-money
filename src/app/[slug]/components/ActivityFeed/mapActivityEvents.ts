@@ -110,9 +110,8 @@ function payAttribution(
     };
   }
   if (!caller) return { recipient, issued };
-  if (caller.toLowerCase() === CT_PUBLISHER.toLowerCase()) {
-    return { lead: { kind: "croptop", address: caller }, recipient, issued };
-  }
+  // Croptop is how a community item gets added, not who paid: the row's other lines say what happened.
+  if (caller.toLowerCase() === CT_PUBLISHER.toLowerCase()) return { recipient, issued };
   if (routerEntriesFor(chainId, [caller]).length) {
     return { lead: { kind: "router", address: caller }, recipient, issued };
   }
