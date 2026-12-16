@@ -209,6 +209,70 @@ export function groupSameTxEvents(events: ActivityEvent[]): ActivityEvent[] {
   return order.map(foldSameTxActivities);
 }
 
+/** An amount as indexed, kept so rows folded across chains can add theirs up. */
+export type Flow = {
+  raw: string;
+  usd?: string;
+  decimals: number | null;
+  symbol?: string;
+  inUsd: boolean;
+};
+
+function formatFlow({ raw, usd: usdAmount, decimals, symbol, inUsd }: Flow) {
+  const usd = inUsd ? usdFromScaled(usdAmount) : null;
+  if (usd) {
+    // USD is the headline; the raw accounting amount is what a hover reveals. It can
+    // only be shown when the context's decimals are known.
+    const exact =
+      decimals == null
+        ? undefined
+        : `${exactNumber(formatUnits(BigInt(raw), decimals))}${symbol ? ` ${symbol}` : ""}`;
+    return { baseAmount: formatUsd(usd), baseTokenSymbol: undefined, exactAmount: exact };
+  }
+  // Without the accounting context's decimals the raw amount cannot be scaled — showing
+  // it at an assumed 18 would be off by 1e12 on a 6-decimal token. Keep the row and omit
+  // the amount rather than invent a magnitude.
+  if (decimals == null) {
+    return { baseAmount: undefined, baseTokenSymbol: undefined, exactAmount: undefined };
+  }
+  const whole = formatUnits(BigInt(raw), decimals);
+  return {
+    baseAmount: formatCompact(whole),
+    baseTokenSymbol: symbol,
+    exactAmount: `${exactNumber(whole)}${symbol ? ` ${symbol}` : ""}`,
+  };
+}
+
+/**
+ * The amount of one action folded across chains: each chain's added up. Unchanged when a chain's
+ * amount is missing or the chains count in different units.
+ */
+export function crossChainAmount<T extends ActivityEvent>(row: T, folded: ActivityEvent[]): T {
+  const flows = folded.map((event) => event.flow);
+  const [first] = flows;
+  const same = (flow: Flow | undefined): flow is Flow =>
+    !!flow &&
+    !!first &&
+    flow.decimals === first.decimals &&
+    flow.symbol === first.symbol &&
+    flow.inUsd === first.inUsd;
+  if (folded.length < 2 || !flows.every(same)) return row;
+  try {
+    const sum = (values: (string | undefined)[]) =>
+      values.every((value) => value != null)
+        ? values.reduce((total, value) => total + BigInt(value!), 0n).toString()
+        : undefined;
+    const flow = {
+      ...first!,
+      raw: sum(flows.map((f) => f!.raw))!,
+      usd: sum(flows.map((f) => f!.usd)),
+    };
+    return { ...row, ...formatFlow(flow), flow };
+  } catch {
+    return row;
+  }
+}
+
 /** What one row entry says, in terms that match across chains. */
 function entrySignature(event: ActivityEvent): string {
   // Payouts link to chain-local destinations, fees and amounts.
@@ -240,6 +304,7 @@ function entrySignature(event: ActivityEvent): string {
  * add) folds into one row that keeps every chain's transaction.
  */
 export function groupCrossChainEvents(events: ActivityEvent[]): ActivityEvent[] {
+  const byTx = new Map(events.map((event) => [`${event.chainId}:${event.txHash}`, event]));
   return mergeCrossChainActivityGroups(
     events.map((event) => ({
       value: event,
@@ -251,7 +316,10 @@ export function groupCrossChainEvents(events: ActivityEvent[]): ActivityEvent[] 
   ).map(({ value, chains }) =>
     chains.length > 1
       ? {
-          ...value,
+          ...crossChainAmount(
+            value,
+            chains.map((chain) => byTx.get(`${chain.chainId}:${chain.txHash}`) ?? value),
+          ),
           chains: chains.map((chain) => ({ ...chain, chainId: chain.chainId as JBChainId })),
         }
       : value,
@@ -275,6 +343,7 @@ export function foldSameTxActivities(group: ActivityEvent[]): ActivityEvent {
     baseAmount: amountSource.baseAmount,
     exactAmount: amountSource.exactAmount,
     baseTokenSymbol: amountSource.baseTokenSymbol,
+    flow: amountSource.flow,
     memo: ordered.find((entry) => entry.memo)?.memo,
     also: ordered.slice(1),
   };
@@ -423,38 +492,16 @@ export function mapActivityEvents(
       asset?: EventToken,
     ) => {
       const own = asset && ownToken(asset);
-      const baseTokenSymbol =
-        own === undefined ? (tokenContext.tokenSymbol ?? undefined) : own?.symbol;
-      const contextDecimals = own === undefined ? tokenContext.decimals : (own?.decimals ?? null);
-      const baseTokenDecimals = contextDecimals ?? 18;
-      // An event that names a known token is shown in it; USD is for the rest.
-      const usd =
-        !own && (tokenContext.denominateInUsd || contextDecimals == null)
-          ? usdFromScaled(usdAmount)
-          : null;
-      if (usd) {
-        // USD is the headline; the raw accounting amount is what a hover reveals. It can
-        // only be shown when the context's decimals are known.
-        const exact =
-          contextDecimals == null
-            ? undefined
-            : `${exactNumber(formatUnits(BigInt(tokenAmount), baseTokenDecimals))}${
-                baseTokenSymbol ? ` ${baseTokenSymbol}` : ""
-              }`;
-        return { baseAmount: formatUsd(usd), baseTokenSymbol: undefined, exactAmount: exact };
-      }
-      // Without the accounting context's decimals the raw amount cannot be scaled — showing
-      // it at an assumed 18 would be off by 1e12 on a 6-decimal token. Keep the row and omit
-      // the amount rather than invent a magnitude.
-      if (contextDecimals == null) {
-        return { baseAmount: undefined, baseTokenSymbol: undefined, exactAmount: undefined };
-      }
-      const whole = formatUnits(BigInt(tokenAmount), baseTokenDecimals);
-      return {
-        baseAmount: formatCompact(whole),
-        baseTokenSymbol,
-        exactAmount: `${exactNumber(whole)}${baseTokenSymbol ? ` ${baseTokenSymbol}` : ""}`,
+      const decimals = own === undefined ? tokenContext.decimals : (own?.decimals ?? null);
+      const flow: Flow = {
+        raw: String(tokenAmount),
+        usd: usdAmount == null ? undefined : String(usdAmount),
+        decimals: decimals ?? null,
+        symbol: own === undefined ? (tokenContext.tokenSymbol ?? undefined) : own?.symbol,
+        // An event that names a known token is shown in it; USD is for the rest.
+        inUsd: !own && (tokenContext.denominateInUsd || decimals == null),
       };
+      return { ...formatFlow(flow), flow };
     };
 
     if (event.payEvent) {

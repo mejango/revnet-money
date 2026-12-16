@@ -336,6 +336,20 @@ describe("project cross-chain actions", () => {
     expect(rows[0].chains).toHaveLength(4);
   });
 
+  it("shows the total of an amount folded across chains", () => {
+    const rows = group(
+      [0, 1, 2, 3].map((index) => {
+        const source = balanceEvent(index);
+        return {
+          ...source,
+          addToBalanceEvent: { ...source.addToBalanceEvent!, amount: "10000000000000000" },
+        };
+      }),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].exactAmount).toBe("0.04 ETH");
+  });
+
   it("keeps a bare purchase and adds of different items on their own chains", () => {
     expect(group([0, 1].flatMap((index) => mint(index, false)))).toHaveLength(2);
     expect(group([...mint(0, true), ...mint(1, true, "20000000000000000")])).toHaveLength(2);

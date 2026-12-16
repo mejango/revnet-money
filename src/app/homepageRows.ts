@@ -1,5 +1,6 @@
 import { mergeCrossChainActivityGroups } from "@bananapus/nana-sdk-core";
 import {
+  crossChainAmount,
   foldSameTxActivities,
   mapActivityEvents,
   type ActivityEventItem,
@@ -115,8 +116,10 @@ export function homepageRows(events: HomepageRawActivity[]) {
     }
   }
 
-  // One row per action: the same action on a revnet's other chains folds in, every transaction kept.
-  return mergeCrossChainActivityGroups(
+  // One row per action: the same action on a revnet's other chains folds in, every transaction kept,
+  // and its amount is every chain's added up.
+  const byTx = new Map<string, HomepageActivity>();
+  const rows = mergeCrossChainActivityGroups(
     eventGroups.flatMap((group) => {
       const event = group[0];
       const project = event.project;
@@ -125,6 +128,7 @@ export function homepageRows(events: HomepageRawActivity[]) {
         .filter((activity): activity is HomepageActivity => !!activity);
       if (!project || !activities.length) return [];
       const activity = foldSameTxActivities(activities);
+      byTx.set(`${event.chainId}:${event.txHash}`, activity);
       // The project ERC-20's ticker. `project.tokenSymbol` names the ACCOUNTING
       // token (ETH, USDC) — labelling a project-token count with it reads as
       // "bought 23.29 ETH" for a revnet that issues MARKEE.
@@ -155,6 +159,22 @@ export function homepageRows(events: HomepageRawActivity[]) {
         },
       ];
     }),
+  );
+  return rows.map((row) =>
+    row.chains.length > 1
+      ? {
+          ...row,
+          value: {
+            ...row.value,
+            activity: crossChainAmount(
+              row.value.activity,
+              row.chains.map(
+                (chain) => byTx.get(`${chain.chainId}:${chain.txHash}`) ?? row.value.activity,
+              ),
+            ),
+          },
+        }
+      : row,
   );
 }
 
