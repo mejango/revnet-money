@@ -526,7 +526,7 @@ function TierCard({
             <span>#{communityRank}</span>
             {raised > 0n ? (
               <span className="truncate">
-                {formatShopAmount(raised, shop.pricing.decimals)} {shop.pricing.symbol} raised
+                {formatShopAmount(raised, shop.pricing.decimals)} {shop.pricing.symbol} generated
               </span>
             ) : null}
           </div>

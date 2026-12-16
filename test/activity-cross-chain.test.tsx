@@ -1,7 +1,7 @@
 import { ActivityFeed } from "@/app/[slug]/components/ActivityFeed/ActivityFeed";
 import { ActivityItemRow } from "@/app/[slug]/components/ActivityFeed/ActivityItem";
 import {
-  groupCrossChainPoolEvents,
+  groupCrossChainEvents,
   groupSameTxEvents,
   mapActivityEvents,
   type ActivityEventItem,
@@ -90,7 +90,7 @@ function balanceEvent(index: number, txHash?: string): ActivityEventItem {
 const map = (events: ActivityEventItem[]) =>
   mapActivityEvents(events, () => ({ tokenSymbol: "ETH", decimals: 18 }));
 const group = (events: ActivityEventItem[]) =>
-  groupCrossChainPoolEvents(groupSameTxEvents(map(events)));
+  groupCrossChainEvents(groupSameTxEvents(map(events)));
 const projects = poolUpdates.map(([chainId]) => ({
   chainId,
   projectId: 3,
@@ -275,5 +275,69 @@ describe("project cross-chain pool activity", () => {
     expect(screen.getAllByText("set the buyback pool")).toHaveLength(1);
     expect(screen.getAllByRole("link", { name: /View transaction on/ })).toHaveLength(4);
     expect(screen.queryByRole("button", { name: "More activity" })).not.toBeInTheDocument();
+  });
+});
+
+describe("project cross-chain actions", () => {
+  const at = (index: number, extra: Partial<ActivityEventItem>, txHash?: string) => {
+    const source = poolEvent(index, { txHash });
+    const project = {
+      id: `${source.chainId}-3`,
+      projectId: 3,
+      chainId: source.chainId,
+      version: 6,
+    };
+    return {
+      ...source,
+      project,
+      id: `${Object.keys(extra)[0]}:${source.id}`,
+      buybackPoolEvent: null,
+      ...extra,
+    } as ActivityEventItem;
+  };
+  const created = (index: number) => {
+    const { txHash, timestamp } = poolEvent(index);
+    return at(index, {
+      projectCreateEvent: { txHash, timestamp, from: actor },
+    } as Partial<ActivityEventItem>);
+  };
+  const mint = (index: number, added: boolean, price = "10000000000000000") => {
+    const { txHash, timestamp } = poolEvent(index);
+    const mintNft = at(index, {
+      mintNftEvent: {
+        txHash,
+        timestamp,
+        from: actor,
+        beneficiary: actor,
+        hook: "0x62d31e021649e0bd229df1699a6a7058e0cfb705",
+        tierId: 6,
+        tokenId: "6000000001",
+        totalAmountPaid: "10000000000000000",
+      },
+    } as Partial<ActivityEventItem>);
+    if (!added) return [mintNft];
+    return [
+      mintNft,
+      at(index, {
+        addNftTierEvent: { txHash, timestamp, from: actor, tierId: 6, price, category: 100 },
+      } as Partial<ActivityEventItem>),
+    ];
+  };
+
+  it("folds a launch on every chain into one row with each chain's transaction", () => {
+    const rows = group([0, 1, 2, 3].map(created));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].chains?.map((chain) => chain.chainId)).toEqual([1, 8453, 10, 42161]);
+  });
+
+  it("folds a community add on every chain: the item it buys was added in the same transaction", () => {
+    const rows = group([0, 1, 2, 3].flatMap((index) => mint(index, true)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].chains).toHaveLength(4);
+  });
+
+  it("keeps a bare purchase and adds of different items on their own chains", () => {
+    expect(group([0, 1].flatMap((index) => mint(index, false)))).toHaveLength(2);
+    expect(group([...mint(0, true), ...mint(1, true, "20000000000000000")])).toHaveLength(2);
   });
 });

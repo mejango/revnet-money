@@ -216,7 +216,7 @@ export function TierDetailModal({
           <div className="bg-melon-50 p-5">
             {isCommunity ? (
               <p className="mb-1 pr-8 text-xs font-medium tabular-nums text-zinc-600">
-                {communityRank != null ? `#${communityRank} in Community added` : "Community added"}
+                {communityRank != null ? `#${communityRank} in Community items` : "Community items"}
               </p>
             ) : null}
             <DialogTitle className="pr-8 text-xl font-medium text-zinc-900">{name}</DialogTitle>
@@ -226,13 +226,13 @@ export function TierDetailModal({
                   Contributed to revnet
                 </p>
                 <p className="mt-0.5 text-lg font-medium tabular-nums text-zinc-900">
-                  {formatShopAmount(communityRaised, shop.pricing.decimals)} {shop.pricing.symbol}
-                  {communitySold > 0 ? (
-                    <span className="ml-2 text-xs font-normal text-zinc-500">
-                      from {communitySold.toLocaleString("en-US")}{" "}
-                      {communitySold === 1 ? "sale" : "sales"}
-                    </span>
-                  ) : null}
+                  {/* Every paid copy contributes the same net amount. */}
+                  {formatShopAmount(
+                    communityRaised / BigInt(Math.max(communitySold, 1)),
+                    shop.pricing.decimals,
+                  )}{" "}
+                  {shop.pricing.symbol}
+                  <span className="ml-2 text-xs font-normal text-zinc-500">from each sale</span>
                 </p>
               </div>
             ) : null}
