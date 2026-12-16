@@ -119,6 +119,18 @@ function postPaymentSummary(quote: PostQuote) {
   return `${exactEth(quote.value)} (${parts.join(", ")})`;
 }
 
+/** The first copy on each chain: one row when every chain's costs the same. */
+function firstCopyRows(entries: readonly { target: { chainId: number }; quote: PostQuote }[]) {
+  const summaries = entries.map(({ quote }) => postPaymentSummary(quote));
+  if (new Set(summaries).size === 1) {
+    return [{ label: "First copy on each chain", value: summaries[0] }];
+  }
+  return entries.map(({ target }, index) => ({
+    label: `${chainDisplayName(target.chainId as JBChainId)} first copy`,
+    value: summaries[index],
+  }));
+}
+
 function mediaEmoji(type: string): string {
   if (type.startsWith("video/")) return "🎬";
   if (type.startsWith("audio/")) return "🎵";
@@ -730,7 +742,7 @@ export function PostCommunityItemModal({
           image: isImage ? `ipfs://${media.cid}` : undefined,
           animation_url: isImage ? undefined : `ipfs://${media.cid}`,
           mediaType: file!.type || undefined,
-          categoryName: "Community added",
+          categoryName: "Community items",
         });
         pinned.current = encodeIpfsCid(metadata.cid);
       }
@@ -915,10 +927,7 @@ export function PostCommunityItemModal({
             value: review.supply >= TIER_UNLIMITED_SUPPLY ? "Unlimited" : String(review.supply),
           },
           { label: "Sale splits", value: review.splitSummary },
-          ...review.entries.map(({ target, quote: entryQuote }) => ({
-            label: `${chainDisplayName(target.chainId)} first copy`,
-            value: postPaymentSummary(entryQuote),
-          })),
+          ...firstCopyRows(review.entries),
           { label: "Total (before network fee)", value: exactEth(totalValue), strong: true },
         ],
         calls: batchCalls,
@@ -1406,10 +1415,7 @@ export function PostCommunityItemModal({
                   .map(({ target }) => chainDisplayName(target.chainId))
                   .join(", "),
               },
-              ...review.entries.map(({ target, quote: entryQuote }) => ({
-                label: `${chainDisplayName(target.chainId)} first copy`,
-                value: postPaymentSummary(entryQuote),
-              })),
+              ...firstCopyRows(review.entries),
               {
                 label: "Total (before network fee)",
                 value: exactEth(totalEthValue),

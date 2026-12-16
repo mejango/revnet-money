@@ -82,7 +82,14 @@ export interface ActivityEvent {
   /** A pay's funding and recipient roles, as far as the indexed evidence shows. */
   attribution?: PayAttribution;
   /** A 721 mint: which item, what was paid for it, and for which project. */
-  item?: { projectId: number; tierId: number; amountPaid: string; hook: Address };
+  item?: {
+    projectId: number;
+    tierId: number;
+    amountPaid: string;
+    hook: Address;
+    /** The same transaction added this tier (a community add): the same add on each chain is one action. */
+    added?: { price: string; category: number };
+  };
   /** A reserved-split receipt paid to Sticky holders: the group and the Sticky token. */
   sticky?: { projectId: bigint; beneficiary: Address };
 }

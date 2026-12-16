@@ -210,17 +210,41 @@ export function groupSameTxEvents(events: ActivityEvent[]): ActivityEvent[] {
   return order.map(foldSameTxActivities);
 }
 
-/** Project-feed pool setup repeats across chains, with every original tx retained. */
-export function groupCrossChainPoolEvents(events: ActivityEvent[]): ActivityEvent[] {
+/** What one row entry says, in terms that match across chains. */
+function entrySignature(event: ActivityEvent): string {
+  // Payouts link to chain-local destinations, fees and amounts.
+  if (event.type === "payout") return `payout:${event.chainId}:${event.id}`;
+  if (event.type === "mintNft") {
+    if (!event.item) return `mintNft:${event.chainId}:${event.id}`;
+    const { tierId, added, amountPaid } = event.item;
+    // A tier number names one chain's item, unless the transaction added that tier: then the
+    // same add on each chain is the same item.
+    return added
+      ? JSON.stringify(["mintNft:added", tierId, added.price, added.category, amountPaid])
+      : `mintNft:${event.chainId}:${tierId}`;
+  }
+  return JSON.stringify([
+    event.type,
+    event.beneficiary.toLowerCase(),
+    // Exact amounts: two rows that only share an abbreviated display stay apart.
+    event.exactAmount ?? event.baseAmount,
+    event.baseTokenSymbol,
+    event.rawTokenCount ?? event.exactTokenCount ?? event.tokenCount,
+    event.memo,
+    event.detail,
+    event.attribution,
+  ]);
+}
+
+/**
+ * One row per action: the same action on a project's other chains (a launch, setup, a community
+ * add) folds into one row that keeps every chain's transaction.
+ */
+export function groupCrossChainEvents(events: ActivityEvent[]): ActivityEvent[] {
   return mergeCrossChainActivityGroups(
     events.map((event) => ({
       value: event,
-      // Group standalone pool setup only. Financial and mixed-action rows keep
-      // their own amounts and descriptions rather than a representative.
-      signature:
-        event.type === "buybackPool" && !event.also?.length
-          ? `buybackPool:${event.beneficiary.toLowerCase()}`
-          : `transaction:${event.chainId}:${event.txHash}`,
+      signature: [event, ...(event.also ?? [])].map(entrySignature).sort().join("||"),
       chainId: event.chainId,
       txHash: event.txHash,
       timestamp: event.timestamp,
@@ -309,9 +333,15 @@ export function mapActivityEvents(
     string,
     { count: number; amount: bigint; usd: bigint; asset: EventToken }
   >();
+  // Tiers added in a transaction: buying one of them is part of adding it (a community add).
+  const addedTiers = new Map<string, { price: string; category: number }>();
   for (const event of items) {
     if (!event) continue;
     const key = projectTxKey(event);
+    if (event.addNftTierEvent) {
+      const { tierId, price, category } = event.addNftTierEvent;
+      addedTiers.set(`${key}:${tierId}`, { price: String(price), category: Number(category) });
+    }
     if (event.payEvent) {
       const { token, decimals, tokenSymbol } = event.payEvent;
       const total = payTotalsByTx.get(key) ?? {
@@ -579,6 +609,7 @@ export function mapActivityEvents(
               tierId: e.tierId,
               amountPaid: String(e.totalAmountPaid),
               hook: e.hook as Address,
+              added: addedTiers.get(`${projectTxKey(event)}:${e.tierId}`),
             }
           : undefined,
       });

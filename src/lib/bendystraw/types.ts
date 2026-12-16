@@ -377,6 +377,9 @@ export type ActivityEventsQuery = {
             totalAmountPaid: BigNumberish;
           })
         | null;
+      /** A tier added in this transaction, e.g. a community item added through Croptop. */
+      addNftTierEvent?:
+        (ActivityBase & { tierId: number; price: BigNumberish; category: number }) | null;
       sendPayoutsEvent?:
         | (ActivityBase & {
             caller: string;

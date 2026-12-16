@@ -110,6 +110,7 @@ const ACTIVITY_EVENT_FIELDS = `
   }
   buybackPoolEvent { txHash timestamp from caller }
   mintNftEvent { txHash timestamp from beneficiary hook tierId tokenId totalAmountPaid }
+  addNftTierEvent { txHash timestamp from tierId price category }
   sendPayoutsEvent {
     txHash timestamp from caller amount amountPaidOut amountPaidOutUsd token decimals tokenSymbol
   }
