@@ -21,6 +21,7 @@ import { useState } from "react";
 import type { Address, Chain } from "viem";
 import { formatShopAmount, useShopInventory, useTierMedia } from "../v6/shop/shopLib";
 import { activityTitleParts, activityTitleText, type ActivityTag } from "./activityTitle";
+import type { Flow } from "./mapActivityEvents";
 import { payRoles, type PayAttribution, type RolePart } from "./payRoles";
 
 // Loads when a row is first shared.
@@ -69,6 +70,8 @@ export interface ActivityEvent {
   /** The unabbreviated amount (and raw accounting amount when the headline is USD). */
   exactAmount?: string;
   baseTokenSymbol?: string;
+  /** The amount as indexed: a row folded across chains adds these up. */
+  flow?: Flow;
   tokenCount?: string;
   /** Exact whole-token amount retained when the displayed count is abbreviated. */
   exactTokenCount?: string;
@@ -82,7 +85,14 @@ export interface ActivityEvent {
   /** A pay's funding and recipient roles, as far as the indexed evidence shows. */
   attribution?: PayAttribution;
   /** A 721 mint: which item, what was paid for it, and for which project. */
-  item?: { projectId: number; tierId: number; amountPaid: string; hook: Address };
+  item?: {
+    projectId: number;
+    tierId: number;
+    amountPaid: string;
+    hook: Address;
+    /** The same transaction added this tier (a community add): the same add on each chain is one action. */
+    added?: { price: string; category: number };
+  };
   /** A reserved-split receipt paid to Sticky holders: the group and the Sticky token. */
   sticky?: { projectId: bigint; beneficiary: Address };
 }

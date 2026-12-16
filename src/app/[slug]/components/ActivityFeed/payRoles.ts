@@ -11,7 +11,7 @@ import type { Address } from "viem";
  */
 export type PayAttribution = {
   lead?:
-    | { kind: "payer" | "via" | "router" | "croptop"; address: Address }
+    | { kind: "payer" | "via" | "router"; address: Address }
     | { kind: "fee" | "payout"; projectId: number };
   recipient?: Address;
   /** The pay's raw issued count was positive, even when it formats to 0. */
@@ -36,8 +36,6 @@ function leadParts(lead: PayAttribution["lead"]): RolePart[] {
       return ["via ", { address: lead.address }];
     case "router":
       return ["via ", { address: lead.address, label: "Juicebox Router" }];
-    case "croptop":
-      return ["via ", { address: lead.address, label: "Croptop" }];
     case "fee":
       return [`fee from project #${lead.projectId}`];
     case "payout":

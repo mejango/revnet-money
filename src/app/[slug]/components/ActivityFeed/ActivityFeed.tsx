@@ -14,7 +14,7 @@ import { ProjectTabIcon } from "../ProjectTabIcon";
 import { ActivityItem, type ActivityEvent } from "./ActivityItem";
 import { PendingRoutingPayments } from "./PendingRoutingPayments";
 import {
-  groupCrossChainPoolEvents,
+  groupCrossChainEvents,
   groupSameTxEvents,
   isProjectFeedActivityEvent,
   mapActivityEvents,
@@ -254,7 +254,7 @@ export function ActivityFeed({ suckerGroupId, projects }: Props) {
   });
   // Filter by category first, then collapse same-tx rows — filtering to one
   // category still surfaces that category's own fragment on its own row.
-  const filteredEvents = groupCrossChainPoolEvents(
+  const filteredEvents = groupCrossChainEvents(
     groupSameTxEvents(
       events.filter((event) => {
         const category = activityCategory(event);

@@ -4,7 +4,7 @@ import { COMMUNITY_STATUS_KEY, communityOpen, communitySwitchable } from "@/lib/
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Address, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 
@@ -65,6 +65,15 @@ export function CommunityShopSection<T extends { id: number }>({
       }),
   });
   const [dialog, setDialog] = useState<"post" | "settings" | null>(null);
+  // Overview's "+ Add an item" lands here with ?add=item. The request is spent once read, so a
+  // reload or Back doesn't open the dialog again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("add") !== "item") return;
+    url.searchParams.delete("add");
+    window.history.replaceState(window.history.state, "", url);
+    setDialog("post");
+  }, []);
   const open = communityOpen(status);
   const postable = open && canPost;
   const switchable = communitySwitchable(status, isRevnet);
@@ -75,7 +84,7 @@ export function CommunityShopSection<T extends { id: number }>({
     <section aria-label="Community items" className="bg-melon-50 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-          Community added
+          Community items
         </h2>
         <div className="flex gap-x-5">
           {postable ? (
@@ -97,7 +106,7 @@ export function CommunityShopSection<T extends { id: number }>({
           {postable ? "Anyone can add an item here." : "Let anyone add items to this shop."}
         </p>
       )}
-      {dialog === "post" && status ? (
+      {dialog === "post" && status && postable ? (
         <PostCommunityItemModal
           shop={ref}
           status={status}

@@ -1,6 +1,6 @@
 "use client";
 
-import { splitCommunityTiers } from "@/lib/community-items";
+import { communityItemContribution, splitCommunityTiers } from "@/lib/community-items";
 import { useJBChainId } from "@/lib/nana/project";
 import { shopItemPath } from "@/lib/shop-item-link";
 import { decodeProjectRouteSlug, slugFor } from "@/lib/slug";
@@ -79,6 +79,7 @@ export function V6PayShopStrip({
     const media = mediaById?.[tier.id];
     const name = media?.name ?? `Item #${tier.id}`;
     const itemHref = shopItemPath(chainId, projectId, tier.id, shop.hook);
+    const generated = rank != null ? communityItemContribution(tier) : 0n;
     return (
       <div
         key={tier.id}
@@ -155,6 +156,14 @@ export function V6PayShopStrip({
             </button>
           </div>
         )}
+        {generated > 0n ? (
+          <>
+            <hr aria-hidden className="mx-auto w-1/3 border-zinc-100" />
+            <p className="truncate px-2 pb-2 pt-1.5 text-[11px] tabular-nums text-zinc-500">
+              {formatPayAmount(generated, shop.pricingDecimals)} {pricingSymbol} generated
+            </p>
+          </>
+        ) : null}
       </div>
     );
   };
@@ -185,7 +194,23 @@ export function V6PayShopStrip({
       ) : null}
       {shopRows.community.length > 0 ? (
         <>
-          <h4 className="mb-2 mt-2 text-sm font-medium text-zinc-600">Community added</h4>
+          <div className="mb-2 mt-2 flex items-center justify-between">
+            <h4 className="text-sm font-medium text-zinc-600">Community items</h4>
+            {shopHref && (
+              <Link
+                href={`${shopHref}?add=item`}
+                prefetch={false}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  const href = `${shopHref}?add=item`;
+                  navigate(() => router.push(href, { scroll: false }), href);
+                }}
+                className="text-sm underline underline-offset-2"
+              >
+                + Add an item
+              </Link>
+            )}
+          </div>
           <div className="flex gap-2 overflow-x-auto pb-2">
             {shopRows.community.slice(0, 12).map((tier, index) => renderCard(tier, index + 1))}
           </div>
