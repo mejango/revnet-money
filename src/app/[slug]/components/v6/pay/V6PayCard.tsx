@@ -1,5 +1,6 @@
 "use client";
 
+import { usePayPublicClient } from "@/hooks/usePayPublicClient";
 import dynamic from "next/dynamic";
 
 import { chainDisplayName, chainSortIndex } from "@/app/constants";
@@ -170,7 +171,7 @@ export function V6PayCard() {
   const { address, isConnected } = useAccount();
   const { viewAs } = useViewAs();
   const wagmiConfig = useConfig();
-  const publicClient = usePublicClient({ chainId });
+  const publicClient = usePayPublicClient(chainId);
   // Every wallet action confirms through the one transaction safety check —
   // the same shell every multi-step flow uses. The confirm dialog only shows
   // the intent summary and the step queue.

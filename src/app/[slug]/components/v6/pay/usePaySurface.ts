@@ -1,5 +1,6 @@
 "use client";
 
+import { usePayPublicClient } from "@/hooks/usePayPublicClient";
 import { routerEntriesFor } from "@/lib/protocol-rollout";
 import { payTokenCurrencyId, routerPayRouteWorks, V6PayTokenOption } from "@/lib/v6/pay";
 import {
@@ -13,7 +14,6 @@ import {
 import { getAccountingContexts, getCurrentRuleset } from "@bananapus/nana-sdk-core/v6";
 import { useQuery } from "@tanstack/react-query";
 import { Address, erc20Abi, PublicClient } from "viem";
-import { usePublicClient } from "wagmi";
 
 export interface V6PaySurface {
   /** Directly accepted tokens first, then live-probed via-router options. */
@@ -39,7 +39,7 @@ export interface V6PaySurface {
  * when an additional route cannot be checked.
  */
 export function usePaySurface(chainId: JBChainId, projectId: bigint) {
-  const publicClient = usePublicClient({ chainId });
+  const publicClient = usePayPublicClient(chainId);
 
   return useQuery({
     queryKey: ["v6PaySurface", chainId, projectId.toString()],
