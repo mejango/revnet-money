@@ -19,8 +19,13 @@ function payClient(chain: Chain): PublicClient {
   return client;
 }
 
+/** `client`'s chain, read ahead of the page's other reads. */
+export function payPublicClient(client: PublicClient): PublicClient {
+  return client.chain ? payClient(client.chain) : client;
+}
+
 /** The client for the reads a payer waits on: the same RPC, ahead of the page's other reads. */
 export function usePayPublicClient(chainId: number | undefined): PublicClient | undefined {
   const client = usePublicClient({ chainId }) as PublicClient | undefined;
-  return client?.chain ? payClient(client.chain) : client;
+  return client && payPublicClient(client);
 }
