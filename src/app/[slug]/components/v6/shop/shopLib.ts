@@ -1,5 +1,6 @@
 "use client";
 
+import { usePayPublicClient } from "@/hooks/usePayPublicClient";
 import { cidFromIpfsUri } from "@/lib/ipfs";
 import { readAllProjectRulesets } from "@/lib/nana/rulesets";
 import { resolveTierMedia, type TierMediaSource } from "@/lib/tier-media";
@@ -230,7 +231,8 @@ async function readAllActiveTiers(
  * they surface as errors, never as a false "no shop".
  */
 export function useShopInventory(chainId: JBChainId | undefined, projectId: bigint) {
-  const publicClient = usePublicClient({ chainId });
+  // The pay card shares this read: it goes first, whichever surface asks first.
+  const publicClient = usePayPublicClient(chainId);
 
   return useQuery({
     queryKey: ["v6Shop721", chainId, projectId.toString()],
