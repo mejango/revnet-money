@@ -29,7 +29,7 @@ export function DescriptionSection({ projects }: Props) {
         <div className="text-gray-600 text-base">
           <RichPreview source={description} />
         </div>
-      ) : links.length ? null : (
+      ) : (
         <p className="text-base text-zinc-500">Nothing written yet</p>
       )}
       {links.length > 0 && <ProjectLinks links={links} />}
