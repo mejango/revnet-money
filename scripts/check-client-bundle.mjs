@@ -130,7 +130,8 @@ const routes = [
   // 644 -> 648: the header share link adds about 0.4 KiB to each revnet route and regroups shared chunks:
   // owners gains 4.6 KiB (measured 647.3) while extras loses 5.1.
   // 648 -> 649: Start over for saved multichain batches. Measured 648.4.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 649 },
+  // 649 -> 650: the payer's priority client for the shared shop reads. Measured 649.1.
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 650 },
   { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.

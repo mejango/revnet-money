@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("Juicebox Center RPC transport", () => {
-  it("paces browser egress across chain clients without waiting for responses", async () => {
+  it("shares the browser slots across chain clients while responses remain pending", async () => {
     vi.resetModules();
     const { jbCenterRpcTransport: pacedTransport } = await import("@/lib/jbcenter-rpc");
     vi.useFakeTimers();
@@ -36,7 +36,7 @@ describe("Juicebox Center RPC transport", () => {
     );
     vi.stubGlobal("window", { fetch: fetchMock });
     const chains = Array.from(
-      { length: 12 },
+      { length: 18 },
       (_, index) => [mainnet, optimism, base, arbitrum][index % 4]!,
     );
     const requests = chains.map((chain) =>
@@ -46,15 +46,25 @@ describe("Juicebox Center RPC transport", () => {
       }).getChainId(),
     );
     await vi.advanceTimersByTimeAsync(0);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(374);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(fetchMock).toHaveBeenCalledTimes(12);
-    finish.forEach((resolve) => resolve());
+    expect(fetchMock).toHaveBeenCalledTimes(16);
+    // A payer's read starts past the full slots, ahead of the waiting reads.
+    const payer = createPublicClient({
+      chain: base,
+      transport: pacedTransport(base.id, "first"),
+    }).getChainId();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(17);
+    expect(String(fetchMock.mock.calls[16]![0])).toMatch(/8453$/);
+    // The payer holds a slot until it ends, so two freed slots start one waiting read.
+    finish.splice(0, 2).forEach((resolve) => resolve());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(18);
+    finish.splice(0).forEach((resolve) => resolve());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(19);
+    finish.splice(0).forEach((resolve) => resolve());
     await expect(Promise.all(requests)).resolves.toEqual(chains.map(({ id }) => id));
+    await expect(payer).resolves.toBe(base.id);
   });
 
   it("does not treat other localhost ports as trusted dev clients", () => {
@@ -149,7 +159,7 @@ it("waits through a 60-second browser cooldown before starting request timeouts"
   });
   vi.stubGlobal("window", { fetch: fetchMock });
   const outcomes: unknown[] = [];
-  const requests = [1, 1].map(() =>
+  const read = () =>
     createPublicClient({ transport: transport(1) })
       .getChainId()
       .then(
@@ -159,8 +169,10 @@ it("waits through a 60-second browser cooldown before starting request timeouts"
         (error) => {
           outcomes.push(error);
         },
-      ),
-  );
+      );
+  const first = read();
+  await vi.advanceTimersByTimeAsync(0);
+  const requests = [first, read()];
   await vi.advanceTimersByTimeAsync(59_999);
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(outcomes).toEqual([]);

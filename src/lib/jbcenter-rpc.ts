@@ -20,8 +20,9 @@ const browserFetch: typeof fetch = (input, init) => window.fetch(input, init);
  * that has not, which answers JSON-RPC -32001 ("Requested resource not found." in viem). The
  * SDK's provider asks again after 250, 500, 1,000, 2,000 and 2,000 ms: reading `latest` instead
  * would read state older than the block the read pins. The read's signal goes with every try, and
- * a wait between tries ends the moment it aborts. */
-export function jbCenterRpcTransport(chainId: number): Transport {
+ * a wait between tries ends the moment it aborts. `lane` is "first" only for the reads a payer
+ * waits on: the SDK limiter starts them ahead of the page's other reads. */
+export function jbCenterRpcTransport(chainId: number, lane: "first" | "rest" = "rest"): Transport {
   if (
     process.env.NEXT_PUBLIC_DETERMINISTIC_BROWSER === "true" &&
     process.env.NEXT_PUBLIC_RPC_FIXTURE_URL
@@ -33,6 +34,7 @@ export function jbCenterRpcTransport(chainId: number): Transport {
       baseUrl: jbCenterBaseUrl(),
       fetch: typeof window === "undefined" ? serverFetch : browserFetch,
       limiter: typeof window === "undefined" ? undefined : browserLimiter,
+      priority: lane === "first",
     }),
     { retryCount: 1 },
   );

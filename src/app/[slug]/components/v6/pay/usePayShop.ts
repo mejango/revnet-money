@@ -1,5 +1,6 @@
 "use client";
 
+import { usePayPublicClient } from "@/hooks/usePayPublicClient";
 import { useViewedAccount } from "@/hooks/useViewedAccount";
 import { chainRevert } from "@/lib/contract-revert";
 import { payTokenKey, V6PayTokenOption } from "@/lib/v6/pay";
@@ -7,7 +8,6 @@ import { jb721TiersHookAbi, JBChainId, jbPricesAbi } from "@bananapus/nana-sdk-c
 import { BASE_CURRENCY_ETH, BASE_CURRENCY_USD } from "@bananapus/nana-sdk-core/v6";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Address, PublicClient, zeroAddress } from "viem";
-import { usePublicClient } from "wagmi";
 import { loadShopInventory } from "../shop/shopLib";
 
 export interface V6PayShopTier {
@@ -60,7 +60,7 @@ export interface V6ShopPayRoute {
 
 /** The project's 721 shop (hook + tiers) on the selected chain, or null. */
 export function usePayShop(chainId: JBChainId, projectId: bigint) {
-  const publicClient = usePublicClient({ chainId });
+  const publicClient = usePayPublicClient(chainId);
   const queryClient = useQueryClient();
 
   return useQuery({
@@ -113,7 +113,7 @@ export function usePayShop(chainId: JBChainId, projectId: bigint) {
 
 /** The connected wallet's shop credits (`payCreditsOf`) on the hook. */
 export function usePayShopCredits(chainId: JBChainId, hook: Address | undefined) {
-  const publicClient = usePublicClient({ chainId });
+  const publicClient = usePayPublicClient(chainId);
   const { address } = useViewedAccount();
 
   return useQuery({
@@ -142,7 +142,7 @@ export function usePayShopRoutes(
   shop: V6PayShop | null | undefined,
   tokens: V6PayTokenOption[],
 ) {
-  const publicClient = usePublicClient({ chainId });
+  const publicClient = usePayPublicClient(chainId);
 
   return useQuery({
     queryKey: [

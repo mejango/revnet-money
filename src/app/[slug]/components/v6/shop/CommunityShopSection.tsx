@@ -1,12 +1,12 @@
 "use client";
 
+import { usePayPublicClient } from "@/hooks/usePayPublicClient";
 import { COMMUNITY_STATUS_KEY, communityOpen, communitySwitchable } from "@/lib/community-items";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
-import type { Address, PublicClient } from "viem";
-import { usePublicClient } from "wagmi";
+import type { Address } from "viem";
 
 import type { ProjectItem } from "../shared";
 
@@ -51,7 +51,7 @@ export function CommunityShopSection<T extends { id: number }>({
   viewer: Address | undefined;
   renderTier: (tier: T, index: number) => ReactNode;
 }) {
-  const publicClient = usePublicClient({ chainId }) as PublicClient | undefined;
+  const publicClient = usePayPublicClient(chainId);
   const { data: status } = useQuery({
     queryKey: [COMMUNITY_STATUS_KEY, chainId, shop.hook, viewer],
     enabled: !!publicClient,

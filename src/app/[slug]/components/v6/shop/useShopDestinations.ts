@@ -1,5 +1,6 @@
 "use client";
 
+import { payPublicClient } from "@/hooks/usePayPublicClient";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
 import { useQueries } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -43,8 +44,13 @@ export function useShopDestinations(
       queryKey: ["v6Shop721", project.chainId, project.projectId.toString()],
       staleTime: 15_000,
       retry: 1,
+      // The pay card shares this read: it goes first, whichever surface asks first.
       queryFn: () =>
-        loadShopInventory(clientFor(project.chainId), project.chainId, project.projectId),
+        loadShopInventory(
+          payPublicClient(clientFor(project.chainId)),
+          project.chainId,
+          project.projectId,
+        ),
     })),
   });
   return {
