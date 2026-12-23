@@ -77,7 +77,12 @@ export async function relayrUnaffordable(
   // With the send engine, which every flow that pays has loaded.
   const { unaffordableRelayrPayments } = await import("@bananapus/nana-sdk-core/review");
   return unaffordableRelayrPayments(
-    payments.map((payment) => ({ chain: payment.chain, amount: BigInt(payment.amount) })),
+    // The first quote on a chain is the one offered and paid.
+    payments
+      .filter(
+        (payment, index) => payments.findIndex(({ chain }) => chain === payment.chain) === index,
+      )
+      .map((payment) => ({ chain: payment.chain, amount: BigInt(payment.amount) })),
     account,
     (chainId) => {
       const client = getPublicClient(config, { chainId: chainId as JBChainId });
