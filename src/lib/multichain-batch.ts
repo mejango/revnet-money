@@ -275,7 +275,7 @@ export function resetUnsubmittedBatchCall(expected: MultichainBatch, index: numb
   call.state = "ready";
   writeMultichainBatches(batches);
 }
-/** Only callers that prove no signature/publication/submission occurred may remove a draft. */
+/** Only callers that prove nothing was submitted or paid for, or can still be, may remove a draft. */
 export function removeUnsubmittedBatch(id: string) {
   if (typeof window === "undefined") throw new Error("Browser recovery storage is required.");
   window.localStorage.setItem(

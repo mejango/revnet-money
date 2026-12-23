@@ -804,10 +804,16 @@ function neverPaid(activity: TransactionActivity): boolean {
   );
 }
 
-/** A never-paid session that published signed requests: Start over ends it at any time. */
+/**
+ * A never-paid session that published signed requests: Start over ends it at any time. One saved
+ * without its nonces waits for them to expire, since its action still continues it once ended.
+ */
 function neverPaidSigned(activity: TransactionActivity): boolean {
   return (
-    !activity.relayrDiscardable && neverPaid(activity) && !!relayrSessionRequests(activity)?.length
+    !activity.relayrDiscardable &&
+    neverPaid(activity) &&
+    !!activity.relayrNonces?.length &&
+    !!relayrSessionRequests(activity)?.length
   );
 }
 
@@ -2557,7 +2563,7 @@ export function useGetRelayrTxQuote() {
             title: "Authorization publication",
             status: "pending",
             message:
-              "Signed calls were published. If the quote response is lost, do not authorize the same action again until the existing signed calls have been reconciled onchain.",
+              "Signed calls were published. If the quote response is lost, resume this action to ask again with the same signatures, or start it over.",
             account: address,
             callKey,
             relayrCallKeys: callKeys,
@@ -2624,7 +2630,7 @@ export function useGetRelayrTxQuote() {
           // Relayr's records must be exactly the signed calls before any payment is offered.
           options?.onMessage?.("Checking the returned network-fee quote.");
           const bound = await bindRelayrQuote(response, bundleRequest).catch((cause: unknown) => {
-            // Signed requests sent with no quote back are quoted again, never signed again, while they can run.
+            // Signed requests sent with no quote back are quoted again with the same signatures, unless the user starts over.
             const status = cause instanceof Error && /\bRelayr HTTP (\d+)/.exec(cause.message)?.[1];
             if (!status) throw cause;
             throw new Error(

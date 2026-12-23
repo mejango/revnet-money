@@ -7,7 +7,8 @@ import { formatWalletError } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
 /**
- * Drops a saved batch nothing of which was paid for or can still run, so its form opens again.
+ * Drops a saved batch with no payment, wallet send or Safe proposal unresolved, so its form
+ * opens again. Signatures that were never paid for do not hold it.
  * Until an unpaid quote for raw calls expires it says when. `startOver` decides again under the
  * batch lock.
  */
