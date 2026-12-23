@@ -4767,13 +4767,19 @@ describe("Relayr sessions decided from the chain", () => {
   describe("a batch that starts over", () => {
     const scoped = { ...GUARDED, recoveryScope: "payouts:1:0" };
 
-    it("waits for unpaid signatures to expire, then ends them once they are dead at a finalized block", async () => {
+    it("ends signatures that were never paid for while they can still run, without waiting", async () => {
       const { hooks, session } = await signedSession(scoped);
-      expect(hooks.relayrScopeHold(ACCOUNT, "payouts:1:0")).toBe(SIGNED_DEADLINE * 1_000);
-      await expect(hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", [])).rejects.toThrow(
-        /earlier signature can still run until/,
-      );
-      expect(session()).toBeDefined();
+      expect(hooks.relayrScopeHold(ACCOUNT, "payouts:1:0")).toBeNull();
+      await hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", []);
+      expect(session()).toMatchObject({
+        relayrPaymentStatus: "expired",
+        message: "You started this action over. Nothing was paid.",
+      });
+      expect(hooks.hasRelayrRecoveryScopeSession(ACCOUNT, "payouts:1:0")).toBe(false);
+    });
+
+    it("ends unpaid signatures once they are dead at a finalized block", async () => {
+      const { hooks, session } = await signedSession(scoped);
       vi.setSystemTime(new Date(PAST_DEADLINE * 1_000));
       chainAt({ timestamp: PAST_DEADLINE, finalizedNonce: 4n });
       await hooks.releaseRelayrScope(ACCOUNT, "payouts:1:0", []);

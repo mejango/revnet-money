@@ -115,12 +115,13 @@ export type BatchCallProgress = {
   chainId?: number;
 };
 
-/** Whether a saved batch can start over: now, once unpaid signatures expire, or not (null). */
+/** Whether a saved batch can start over: now, once an unpaid quote for raw calls expires, or not (null). */
 export type BatchStartOver = "ready" | { until: number } | null;
 
 /**
- * A saved batch starts over once nothing of it can still run: no wallet send, Safe proposal or
- * payment is unresolved, and no signature it never paid for is live. Handled calls stay handled.
+ * A saved batch starts over once no wallet send, Safe proposal or payment is unresolved, and no
+ * unpaid quote for raw calls is live. Signatures that were never paid for do not hold it.
+ * Handled calls stay handled.
  */
 function batchStartOver(batch: MultichainBatch): BatchStartOver {
   const open = batch.calls.flatMap((call, index) =>
@@ -476,7 +477,7 @@ export function useMultichainBatch() {
     [config, getPendingBatch],
   );
 
-  /** Drop a saved batch nothing of which can still run, decided again under the batch lock. */
+  /** Drop a saved batch that {@link batchStartOver} clears, decided again under the batch lock. */
   const startOverBatch = useCallback(
     async (id: string) => {
       const account = getAccount(config).address;

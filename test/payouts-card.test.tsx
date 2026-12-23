@@ -269,7 +269,7 @@ describe("reachable selected-chain payouts", () => {
     expect(mocks.runBatch).not.toHaveBeenCalled();
   });
 
-  it("says when a saved batch can start over while its signatures are live", () => {
+  it("says when a saved batch can start over while its unpaid quote is live", () => {
     mocks.getPendingBatch.mockReturnValue({
       id: "saved",
       label: "Send project payouts",
@@ -278,9 +278,7 @@ describe("reachable selected-chain payouts", () => {
       startOver: { until: Date.now() + 60_000 },
     });
     setup();
-    expect(
-      screen.getByText(/You can start over after .*, when your signatures expire\./),
-    ).toBeTruthy();
+    expect(screen.getByText(/You can start over after .*, when the quote expires\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
   });
 
