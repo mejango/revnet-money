@@ -7,8 +7,9 @@ import { formatWalletError } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
 /**
- * Drops a saved batch nothing of which can still run, so its form opens again. Until unpaid
- * signatures expire it says when. `startOver` decides again under the batch lock.
+ * Drops a saved batch nothing of which was paid for or can still run, so its form opens again.
+ * Until an unpaid quote for raw calls expires it says when. `startOver` decides again under the
+ * batch lock.
  */
 export function BatchStartOver({
   saved,
@@ -25,7 +26,7 @@ export function BatchStartOver({
   const [error, setError] = useState<string | null>(null);
   const state = saved?.startOver ?? null;
   const until = state && state !== "ready" ? state.until : null;
-  // A form left open offers the button as soon as its signatures expire.
+  // A form left open offers the button as soon as its quote expires.
   const [expired, setExpired] = useState<number | null>(null);
   useEffect(() => {
     if (until === null) return;
@@ -36,7 +37,7 @@ export function BatchStartOver({
   if (until !== null && expired !== until)
     return (
       <p className="mt-2 text-xs text-zinc-600">
-        You can start over after {formatShortDateTime(until)}, when your signatures expire.
+        You can start over after {formatShortDateTime(until)}, when the quote expires.
       </p>
     );
   return (

@@ -434,6 +434,7 @@ const FUNDED_ELSEWHERE =
   "Another payment funded this quote. Check again once its calls have run; do not pay again.";
 const REPLACED_UNPAID = "This unpaid quote was replaced by a new one. Nothing was paid.";
 const REPLACED = "A new quote replaced this one. Pay only the new quote.";
+const STARTED_OVER = "You started this action over. Nothing was paid.";
 /** A quote whose latest payment reverted: only the SDK's retry rule lets it be paid again. */
 const PAYMENT_REVERTED = {
   status: "failed",
@@ -803,10 +804,17 @@ function neverPaid(activity: TransactionActivity): boolean {
   );
 }
 
+/** A never-paid session that published signed requests: Start over ends it at any time. */
+function neverPaidSigned(activity: TransactionActivity): boolean {
+  return (
+    !activity.relayrDiscardable && neverPaid(activity) && !!relayrSessionRequests(activity)?.length
+  );
+}
+
 /**
- * What still holds `scope`: nothing (null), a never-paid session until its signatures or, for
- * raw calls, its quote expire (in milliseconds, by the device clock), or a session only its own
- * recovery can end ("held").
+ * What still holds `scope`: nothing (null), a never-paid quote for raw calls until it expires
+ * (in milliseconds, by the device clock), or a session only its own recovery can end ("held").
+ * Never-paid signed requests hold nothing.
  */
 export function relayrScopeHold(account: Address, scope: string): number | "held" | null {
   let until: number | null = null;
@@ -814,14 +822,12 @@ export function relayrScopeHold(account: Address, scope: string): number | "held
     // Proven dead: only its Discard is left.
     if (activity.relayrDiscardable) continue;
     if (!neverPaid(activity)) return "held";
-    const requests = relayrSessionRequests(activity);
+    if (neverPaidSigned(activity)) continue;
     const { bundleUuid, options, destinationChainIds } = relayrSavedQuote(activity);
-    const deadlines = requests
-      ? requests.map(({ deadline }) => Number(deadline))
-      : relayrQuotedOptions(
-          { bundle_uuid: bundleUuid, payment_info: options },
-          destinationChainIds,
-        ).map(({ details }) => Number(details.deadline));
+    const deadlines = relayrQuotedOptions(
+      { bundle_uuid: bundleUuid, payment_info: options },
+      destinationChainIds,
+    ).map(({ details }) => Number(details.deadline));
     if (!deadlines.length) return "held";
     until = Math.max(until ?? 0, ...deadlines.map((deadline) => deadline * 1_000));
   }
@@ -829,9 +835,12 @@ export function relayrScopeHold(account: Address, scope: string): number | "held
 }
 
 /**
- * Ends every session of `scope` for a batch that starts over: signed requests proven dead at a
- * finalized block (ruling R114), or a quote past its deadlines there and unpaid (R104). Throws
- * while one can still run. One that may have run asks first.
+ * Ends every session of `scope` for a batch that starts over: signed requests that were never
+ * paid for, at any time, or proven dead at a finalized block (ruling R114), or a quote past its
+ * deadlines there and unpaid (R104). Throws while another can still run. One that may have run
+ * asks first. A fresh review signs at the forwarder's current nonces. Where a never-paid request
+ * is still unused that is its own nonce, and the forwarder runs one request per nonce, so it and
+ * its replacement never both run.
  */
 export async function releaseRelayrScope(
   account: Address,
@@ -839,6 +848,19 @@ export async function releaseRelayrScope(
   locks: TabLocks,
 ): Promise<void> {
   requireTransactionActivityPersistence();
+  const { wagmiConfig } = await import("@/lib/wagmiConfig");
+  for (const activity of scopeSessions(account, scope).filter(neverPaidSigned)) {
+    // Once every request is dead the rules below decide: one that may have run asks first.
+    if (!(await savedRequestsVerdict(wagmiConfig, activity))?.live) continue;
+    await assertLocksHeld(locks);
+    updateTransactionActivity(activity.id, {
+      status: "failed",
+      relayrPaymentStatus: "expired",
+      manualVerificationRequired: false,
+      message: STARTED_OVER,
+    });
+    forgetQuote(activity.bundleUuid);
+  }
   const available = () =>
     requireRelayrRecoveryScopeAvailable(account, scope).catch((cause: unknown) => {
       throw cause instanceof ReviewRefusal
