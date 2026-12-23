@@ -1,6 +1,6 @@
 "use client";
 
-import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
+import { RelayrQuotePaymentSelect } from "@/components/RelayrPaymentSelect";
 import { useGroupWriteGate } from "@/lib/nana/groupWriteGate";
 import {
   sameSafeRelayrIntents,
@@ -63,7 +63,6 @@ import {
 } from "@/lib/safe-service-config";
 import { queueUnavailableMessage, REFUND_REFUSAL } from "@/lib/safe-transactions";
 import { refreshTransactionActivities } from "@/lib/transaction-activity";
-import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { etherscanLink, formatWalletError } from "@/lib/utils";
 import { requireNoViewAs } from "@/lib/view-as";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
@@ -1339,8 +1338,8 @@ export function SafeQueueCard({
             batch.done ? null : (
               <div className="space-y-3">
                 {batch.quote && !batch.done ? (
-                  <RelayrPaymentSelect
-                    options={relayrPaymentOptions(batch.quote.payment_info)}
+                  <RelayrQuotePaymentSelect
+                    payments={batch.quote.payment_info}
                     value={batch.paymentChainId ?? null}
                     onValueChange={(paymentChainId) =>
                       setBatch((current) => (current ? { ...current, paymentChainId } : current))

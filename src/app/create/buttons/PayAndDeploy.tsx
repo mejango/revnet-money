@@ -1,7 +1,7 @@
 import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import EtherscanLink from "@/components/EtherscanLink";
-import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
+import { RelayrQuotePaymentSelect } from "@/components/RelayrPaymentSelect";
 import { Button } from "@/components/ui/button";
 import {
   CheckCircle,
@@ -17,7 +17,6 @@ import { formatClockWithSeconds } from "@/lib/date";
 import { submittedViaSafe } from "@/lib/held-rows";
 import type { ChainPayment, RelayrPostBundleResponse } from "@/lib/nana/types";
 import { reviewClosed } from "@/lib/review-refusal";
-import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatHexEther, formatWalletError } from "@/lib/utils";
 import { JB_CHAINS, JBChainId } from "@bananapus/nana-sdk-core";
 import { useState } from "react";
@@ -148,8 +147,8 @@ export function PayAndDeploy({
           </Button>
         )}
       </div>
-      <RelayrPaymentSelect
-        options={relayrPaymentOptions(relayrResponse.payment_info)}
+      <RelayrQuotePaymentSelect
+        payments={relayrResponse.payment_info}
         value={selectedPayment?.chain ?? null}
         onValueChange={(chainId) =>
           selectPayment(

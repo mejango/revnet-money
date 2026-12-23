@@ -296,7 +296,7 @@ export function useOperatorWrites() {
     if (!quote) throw new Error("No payment options are available.");
 
     onProgress("Choose the chain for your payment…");
-    const payment = await chooseRelayrPayment(quote.payment_info);
+    const payment = await chooseRelayrPayment(quote.payment_info, undefined, config);
     onProgress("Confirm the payment in your wallet…");
     const hash = await sendRelayrTx(payment, { onMessage: onProgress });
     if (submittedViaSafe(hash)) {

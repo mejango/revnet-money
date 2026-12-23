@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+// The payment select reads the connected wallet; none is connected here, so it checks nothing.
+vi.mock("wagmi", () => ({ useAccount: () => ({}), useConfig: () => ({}) }));
 vi.mock("@/hooks/useReviewedRelayr", () => ({
   useSendRelayrTx: () => ({ sendRelayrTx: mocks.sendRelayrTx, data: mocks.paymentHash }),
   useGetRelayrTxBundle: () => ({ ...mocks.bundle, startPolling: mocks.startPolling }),

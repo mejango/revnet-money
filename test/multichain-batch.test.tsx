@@ -1806,7 +1806,7 @@ describe("reviewed selected-call orchestration", () => {
     expect(mocks.quote.mock.calls[0][0].map((request: MultichainCall) => request.chainId)).toEqual(
       chainIds,
     );
-    expect(mocks.choose).toHaveBeenCalledWith([{ chain: 11155111 }], 1);
+    expect(mocks.choose).toHaveBeenCalledWith([{ chain: 11155111 }], 1, {});
     expect(mocks.pay).toHaveBeenCalledOnce();
     expect(mocks.write).not.toHaveBeenCalled();
     expect(readMultichainBatches()[0].route).toBe("relayr");
@@ -1882,7 +1882,7 @@ describe("reviewed selected-call orchestration", () => {
         calls: [call(11155111), call(84532)],
       });
     });
-    expect(mocks.choose).toHaveBeenCalledExactlyOnceWith([{ chain: 11155111 }], 11155420);
+    expect(mocks.choose).toHaveBeenCalledExactlyOnceWith([{ chain: 11155111 }], 11155420, {});
   });
 
   it("rejects a fresh mixed mainnet/testnet EOA batch before review, publication, or saving", async () => {

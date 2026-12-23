@@ -89,6 +89,13 @@ describe("Relayr funding selection", () => {
     ]);
   });
 
+  it("marks the chains the wallet is known not to afford", () => {
+    expect(relayrPaymentOptions([base, optimism], new Set([10]))).toEqual([
+      { chainId: 8453, label: "Base (1 ETH)" },
+      { chainId: 10, label: "Optimism (~0.000123 ETH)", unaffordable: true },
+    ]);
+  });
+
   it("rejects an empty quote before asking", async () => {
     const asked = answer(8453);
 
