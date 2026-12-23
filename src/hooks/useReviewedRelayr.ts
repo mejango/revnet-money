@@ -2564,25 +2564,39 @@ export function useGetRelayrTxQuote() {
               : "Requesting the network-fee quote.",
           );
           let response: Response;
-          try {
-            // The public 14-call routing quote takes about 154 seconds. Unsigned
-            // routing can wait longer without extending any signed authorization.
-            const timeout = AbortSignal.timeout(unsignedRouting ? 300_000 : 45_000);
-            response = await fetch(`${RELAYR_API}/v1/bundle/prepaid`, {
-              method: "POST",
-              signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(bundleRequest),
-            });
-          } catch (cause) {
-            if ((cause as { name?: string } | undefined)?.name === "TimeoutError")
-              throw new Error(
-                unsignedRouting
-                  ? "The network-fee quote timed out. No payment was sent. Review again to request a fresh quote."
-                  : "The network-fee quote timed out. Check the saved authorization in account activity before trying again.",
-                { cause },
+          // The public 14-call routing quote takes about 154 seconds. Unsigned
+          // routing can wait longer without extending any signed authorization.
+          const quoteBudget = unsignedRouting ? 300_000 : 90_000;
+          const quoteDeadline = Date.now() + quoteBudget;
+          // Relayr's server fails some quotes (500, 502) of a bundle it quotes on the next ask: an unpaid
+          // quote binds nothing, so the same request is asked again, all within the one deadline.
+          for (let ask = 1; ; ask++) {
+            try {
+              const timeout = AbortSignal.timeout(
+                ask === 1 ? quoteBudget : Math.max(1, quoteDeadline - Date.now()),
               );
-            throw cause;
+              response = await fetch(`${RELAYR_API}/v1/bundle/prepaid`, {
+                method: "POST",
+                signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(bundleRequest),
+              });
+            } catch (cause) {
+              if ((cause as { name?: string } | undefined)?.name === "TimeoutError")
+                throw new Error(
+                  unsignedRouting
+                    ? "The network-fee quote timed out. No payment was sent. Review again to request a fresh quote."
+                    : "The network-fee quote timed out. Check the saved authorization in account activity before trying again.",
+                  { cause },
+                );
+              throw cause;
+            }
+            const wait = 500 * ask;
+            if (response.status < 500 || ask >= 3 || Date.now() + wait >= quoteDeadline) break;
+            await new Promise((resolve) => setTimeout(resolve, wait));
+            options?.signal?.throwIfAborted();
+            // A suspended tab can wake past the deadline: the failure stands.
+            if (Date.now() >= quoteDeadline) break;
           }
           options?.signal?.throwIfAborted();
           // Relayr's records must be exactly the signed calls before any payment is offered.

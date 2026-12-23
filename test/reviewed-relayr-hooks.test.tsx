@@ -912,8 +912,36 @@ describe("reviewed Relayr authorization hook", () => {
     await expect(result.current.getRelayrTxQuote([REQUEST])).rejects.toThrow(failed);
     await expect(result.current.getRelayrTxQuote([REQUEST])).rejects.toThrow(failed);
     expect(mocks.signTypedData).toHaveBeenCalledOnce();
-    expect(posts).toHaveLength(2);
-    expect(posts[1]).toBe(posts[0]);
+    // Each try asks Relayr three times before it reports its server's failure.
+    expect(posts).toHaveLength(6);
+    expect(new Set(posts).size).toBe(1);
+  });
+
+  it("asks again when Relayr's server fails a quote", async () => {
+    const { review, hooks } = await freshHarness();
+    review.answerReviews(async () => true);
+    const api = relayrApi();
+    const failing = [500, 502];
+    const ask = vi.fn(async (...args: Parameters<typeof fetch>) => {
+      const status = failing.shift();
+      return status ? new Response("InternalServerError", { status }) : api(...args);
+    });
+    vi.stubGlobal("fetch", ask);
+    const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
+    await act(async () => {
+      await result.current.getRelayrTxQuote([REQUEST]);
+    });
+    expect(ask.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(3);
+  });
+
+  it("reports Relayr's refusal of a quote at once", async () => {
+    const { review, hooks } = await freshHarness();
+    review.answerReviews(async () => true);
+    const refused = vi.fn(async () => new Response("SimulationReverted", { status: 406 }));
+    vi.stubGlobal("fetch", refused);
+    const { result } = renderHook(() => hooks.useGetRelayrTxQuote());
+    await expect(result.current.getRelayrTxQuote([REQUEST])).rejects.toThrow(/error 406/);
+    expect(refused).toHaveBeenCalledOnce();
   });
 
   it("blocks a newly selected subset of calls from an unresolved bundle", async () => {
@@ -1039,7 +1067,7 @@ describe("reviewed Relayr authorization hook", () => {
     expect(mocks.signTypedData).toHaveBeenCalledOnce();
   });
 
-  it("keeps the 45-second signed-publication timeout and its authorization reservation", async () => {
+  it("keeps the 90-second signed-publication timeout and its authorization reservation", async () => {
     const { hooks, review, activity } = await freshHarness();
     review.answerReviews(async () => true);
     const deadline = vi.spyOn(AbortSignal, "timeout");
@@ -1052,7 +1080,7 @@ describe("reviewed Relayr authorization hook", () => {
     await expect(quoter.result.current.getRelayrTxQuote([scoped])).rejects.toThrow(
       "The network-fee quote timed out. Check the saved authorization in account activity before trying again.",
     );
-    expect(deadline).toHaveBeenCalledWith(45_000);
+    expect(deadline).toHaveBeenCalledWith(90_000);
     expect(deadline).not.toHaveBeenCalledWith(300_000);
     expect(activity.transactionActivitySnapshot()[0].relayrNonces).toEqual(["4"]);
     expect(hooks.hasRelayrRecoveryScopeSession(ACCOUNT, scoped.recoveryScope)).toBe(true);
