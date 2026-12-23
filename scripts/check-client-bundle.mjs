@@ -93,7 +93,9 @@ const routes = [
   // 573 -> 574: hook and add-to-balance rows on shop item splits. Measured 573.5.
   // 574 -> 575: project, Market maker and custom hook rows on reserved splits. Measured 574.7.
   // 575 -> 576: the shop item dialog and its summary. Measured 575.1.
-  { route: "/create", path: "/create", kib: 576 },
+  // 576 -> 578: SDK not-enough-ETH checks, read from the wallet's balance before signing, and the payment
+  // select that marks the chains a wallet cannot pay on. Measured 577.1.
+  { route: "/create", path: "/create", kib: 578 },
   // Removing the credits UI regrouped shared chunks: all route JavaScript fell 3.7 KiB, while /[slug]
   // measures just over 596 KiB and /[slug]/extras 613.7 KiB. Round only those two up.
   // The cash out dialog reads its token from the chain's terminal (the SDK reader and the shared picker):
@@ -109,8 +111,10 @@ const routes = [
   // Cross-chain action folding in the feed and the community "+ Add an item" / "generated" line:
   // /[slug] measures 604.9 KiB. Rounded up only.
   // Folded rows add every chain's amount up: /[slug] measures 605.1 KiB. Rounded up only.
-  { route: "/[slug]", path: "/eth:1", kib: 606 },
-  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 603 },
+  // The SDK's not-enough-ETH checks and the payment select that marks unaffordable chains: /[slug] measures
+  // 607.4, terms 605.8, operator 700.0, owners 655.0, shop 611.1 and /account/[id] 434.2 KiB. Rounded up only.
+  { route: "/[slug]", path: "/eth:1", kib: 608 },
+  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 606 },
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
   // 688 -> 690: Signal mode and the note's picture field in the pay card. Measured 689.2.
@@ -119,7 +123,7 @@ const routes = [
   // 692 -> 693: ENS names in recipient fields and the shared Relayr payment picker. Measured 692.3.
   // 693 -> 694: Start over for saved multichain batches. Measured 693.8.
   // 694 -> 695: Relayr progress grouped by chain. Measured 694.3.
-  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 695 },
+  { route: "/[slug]/operator", path: "/eth:1/operator", kib: 701 },
   // Configured Safe service boundary with SDK 6.7.0 measures owners 637.7 and extras 618.3 KiB.
   // Round only these two incremental route costs up; static and aggregate ceilings stay unchanged.
   // Loans, bridge sends and claims in the shared activity rows, and the pay review's notice and beneficiary:
@@ -131,12 +135,12 @@ const routes = [
   // owners gains 4.6 KiB (measured 647.3) while extras loses 5.1.
   // 648 -> 649: Start over for saved multichain batches. Measured 648.4.
   // 649 -> 650: the payer's priority client for the shared shop reads. Measured 649.1.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 650 },
-  { route: "/[slug]/shop", path: "/eth:1/shop", kib: 610 },
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 656 },
+  { route: "/[slug]/shop", path: "/eth:1/shop", kib: 612 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.
   { route: "/[slug]/extras", path: "/eth:1/extras", kib: 625 },
-  { route: "/account/[id]", path: `/account/${account}`, kib: 433 },
+  { route: "/account/[id]", path: `/account/${account}`, kib: 435 },
   { route: "/account/[id]/holdings", path: `/account/${account}/holdings`, kib: 422 },
   { route: "/account/[id]/projects", path: `/account/${account}/projects`, kib: 435 },
   { route: "/account/[id]/roles", path: `/account/${account}/roles`, kib: 394 },
