@@ -60,6 +60,22 @@ describe("RelayrPaymentSelect", () => {
     await vi.waitFor(() => expect(onValueChange).toHaveBeenCalledExactlyOnceWith(null));
   });
 
+  it("keeps a locked choice, whose payment may already be sent", async () => {
+    mocks.unaffordable.mockResolvedValue(new Set([10]));
+    const onValueChange = vi.fn();
+    render(
+      <RelayrQuotePaymentSelect
+        payments={payments}
+        value={10}
+        onValueChange={onValueChange}
+        disabled
+      />,
+    );
+
+    await screen.findByRole("option", { name: /, not enough ETH$/ });
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it("says so when the wallet can pay on none of the quoted chains", async () => {
     mocks.unaffordable.mockRejectedValue(new Error("Not enough ETH to pay."));
     render(<RelayrQuotePaymentSelect payments={payments} value={null} onValueChange={vi.fn()} />);

@@ -83,9 +83,9 @@ export function RelayrQuotePaymentSelect({
     // The quote's chains and prices and the wallet, not the identity of an array or of the app's one config.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoted, address]);
-  // A chain chosen before its balance was read is let go.
-  const { value, onValueChange } = choice;
-  const chosenShort = value !== null && funds.short.has(value);
+  // A chain chosen before its balance was read is let go, unless the choice is locked: a payment already sent keeps its chain.
+  const { value, onValueChange, disabled } = choice;
+  const chosenShort = !disabled && value !== null && funds.short.has(value);
   useEffect(() => {
     if (chosenShort) onValueChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
