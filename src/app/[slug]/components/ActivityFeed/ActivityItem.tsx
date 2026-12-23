@@ -14,11 +14,12 @@ import { memoMedia } from "@/lib/memo-media";
 import { useJBChainId, useJBProject, useJBTokenContext } from "@/lib/nana/project";
 import type { JBChainId } from "@/lib/nana/types";
 import { stickyRecipientLabel } from "@/lib/sticky";
-import { formatTokenSymbol } from "@/lib/utils";
+import { cn, formatTokenSymbol } from "@/lib/utils";
 import { JB_CHAINS, SPLITS_TOTAL_PERCENT } from "@bananapus/nana-sdk-core";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Address, Chain } from "viem";
+import { ShopItemLink } from "../v6/shop/ShopItemHere";
 import { formatShopAmount, useShopInventory, useTierMedia } from "../v6/shop/shopLib";
 import { activityTitleParts, activityTitleText, type ActivityTag } from "./activityTitle";
 import type { Flow } from "./mapActivityEvents";
@@ -321,6 +322,9 @@ function ItemMintBullets({
   );
   const tierMedia = media.data[item.tierId];
   const name = tierMedia?.name;
+  const itemLink = useRef<HTMLAnchorElement>(null);
+  // Tier ids repeat across collections: only an item of the shop's current collection has a page to open.
+  const inShop = !!tier && shop.data?.hook.toLowerCase() === item.hook.toLowerCase();
   const split =
     tier && shop.data && tier.splitPercent > 0
       ? {
@@ -336,7 +340,16 @@ function ItemMintBullets({
       {/* The item's art, at the size of a note's picture. */}
       <li className="pt-1">
         <figure className="flex w-40 max-w-full flex-col items-center text-center">
-          <div className="mb-1 h-40 w-40 max-w-full overflow-hidden border border-zinc-300">
+          {/* The picture opens the item through its name's link, without wrapping the preview's own controls in one. */}
+          <div
+            className={cn(
+              "mb-1 h-40 w-40 max-w-full overflow-hidden border border-zinc-300",
+              inShop && "cursor-pointer",
+            )}
+            onClick={(event) => {
+              if (!(event.target as Element).closest("button, a")) itemLink.current?.click();
+            }}
+          >
             <TierMediaPreview
               media={tierMedia}
               tierId={item.tierId}
@@ -344,7 +357,20 @@ function ItemMintBullets({
             />
           </div>
           <figcaption className="break-words text-xs font-medium leading-snug text-zinc-900">
-            {name ?? `Item #${item.tierId}`}
+            {inShop ? (
+              <ShopItemLink
+                ref={itemLink}
+                chainId={chainId}
+                projectId={item.projectId}
+                tierId={item.tierId}
+                hook={item.hook}
+                className="hover:underline"
+              >
+                {name ?? `Item #${item.tierId}`}
+              </ShopItemLink>
+            ) : (
+              (name ?? `Item #${item.tierId}`)
+            )}
           </figcaption>
         </figure>
       </li>
