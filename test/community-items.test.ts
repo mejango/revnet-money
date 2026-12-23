@@ -4,6 +4,7 @@ import { payContext } from "@/app/[slug]/components/v6/pay/payContext";
 import { encodeShopSplits } from "@/components/shop/itemDraft";
 import {
   COMMUNITY_CATEGORY,
+  communityItemAuthor,
   communityItemContribution,
   communityItemPaidCopies,
   communityItemsScope,
@@ -550,5 +551,46 @@ describe("community items", () => {
         owner,
       }),
     ).rejects.toThrow("The live shop changed");
+  });
+});
+
+describe("communityItemAuthor", () => {
+  const HOOK = "0x62d31e021649e0bd229df1699a6a7058e0cfb705";
+  const AUTHOR = "823b92d6a4b2aed4b15675c7917c9f922ea8adad";
+  const word = (hex: string) => hex.padStart(64, "0");
+  // Mainnet 0x7b58…6399: relayed, so the sender is a relayer and only this log names who added the item.
+  const log = {
+    address: CT_PUBLISHER.toLowerCase(),
+    topics: [
+      "0x5aaf5ac36e1f6782fd36df62c9e8e9e222d60ffbbb1e72a55615f8b5c5524c73",
+      `0x${word("d")}`,
+      `0x${word(HOOK.slice(2))}`,
+      `0x${word(AUTHOR)}`,
+    ],
+    data: `0x${[word("eeee"), word(AUTHOR), word("c0"), word("1"), word("2"), word(AUTHOR), word("1")].join("")}`,
+  };
+
+  it("reads the publisher's logged caller for the collection", () => {
+    expect(communityItemAuthor([{ ...log, address: HOOK }, log], HOOK)).toBe(
+      "0x823b92d6a4b2AED4b15675c7917c9f922ea8ADAD",
+    );
+  });
+
+  it.each([
+    ["another collection", [log], `0x${"11".repeat(20)}`],
+    ["another contract", [{ ...log, address: HOOK }], HOOK],
+    ["another event", [{ ...log, topics: [`0x${word("1")}`, ...log.topics.slice(1)] }], HOOK],
+    ["cut-off data", [{ ...log, data: log.data.slice(0, 2 + 5 * 64 + 10) }], HOOK],
+    [
+      "two callers in one transaction",
+      [
+        log,
+        { ...log, data: log.data.replace(new RegExp(`${AUTHOR}(?=0{63}1$)`), "11".repeat(20)) },
+      ],
+      HOOK,
+    ],
+    ["no logs", [], HOOK],
+  ])("names no one for %s", (_name, logs, hook) => {
+    expect(communityItemAuthor(logs, hook)).toBeUndefined();
   });
 });

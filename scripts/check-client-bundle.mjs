@@ -114,7 +114,9 @@ const routes = [
   // The SDK's not-enough-ETH checks and the payment select that marks unaffordable chains: /[slug] measures
   // 607.4, terms 605.8, operator 700.0, owners 655.0, shop 611.1 and /account/[id] 434.2 KiB. Rounded up only.
   { route: "/[slug]", path: "/eth:1", kib: 608 },
-  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 606 },
+  // Shop item links that open the item over the current tab (pay card, feed) measure terms 607.0, owners 656.3,
+  // shop 612.5 and /account/[id] 435.6 KiB. Rounded up only.
+  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 608 },
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
   // 688 -> 690: Signal mode and the note's picture field in the pay card. Measured 689.2.
@@ -135,12 +137,12 @@ const routes = [
   // owners gains 4.6 KiB (measured 647.3) while extras loses 5.1.
   // 648 -> 649: Start over for saved multichain batches. Measured 648.4.
   // 649 -> 650: the payer's priority client for the shared shop reads. Measured 649.1.
-  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 656 },
-  { route: "/[slug]/shop", path: "/eth:1/shop", kib: 612 },
+  { route: "/[slug]/owners", path: "/eth:1/owners", kib: 657 },
+  { route: "/[slug]/shop", path: "/eth:1/shop", kib: 613 },
   // 623 -> 624: the draft export maps the new reserved split rows. Measured 623.3.
   // The project-header audit action brings Extras to 624.5 KiB.
   { route: "/[slug]/extras", path: "/eth:1/extras", kib: 625 },
-  { route: "/account/[id]", path: `/account/${account}`, kib: 435 },
+  { route: "/account/[id]", path: `/account/${account}`, kib: 436 },
   { route: "/account/[id]/holdings", path: `/account/${account}/holdings`, kib: 422 },
   { route: "/account/[id]/projects", path: `/account/${account}/projects`, kib: 435 },
   { route: "/account/[id]/roles", path: `/account/${account}/roles`, kib: 394 },

@@ -12,6 +12,7 @@ import { queryBendystrawFromBrowser } from "@/lib/bendystraw/client";
 import { TierCreationEventOperation } from "@/lib/bendystraw/operations";
 import {
   COMMUNITY_CATEGORY,
+  communityItemAuthor,
   communityItemContribution,
   communityItemPaidCopies,
 } from "@/lib/community-items";
@@ -116,26 +117,42 @@ export function TierDetailModal({
   const communityRaised = isCommunity ? communityItemContribution(tier) : 0n;
   const communitySold = isCommunity ? communityItemPaidCopies(tier) : 0;
 
+  // The receipt of the transaction that added the item, as the indexer names it.
+  const creationReceipt = async () => {
+    const client = getPublicClient(config, { chainId });
+    if (!client) return null;
+    const { addNftTierEvents } = await queryBendystrawFromBrowser(
+      TierCreationEventOperation,
+      { chainId, hook: shop.hook.toLowerCase(), tierId: tier.id },
+      chainId,
+    );
+    const hash = addNftTierEvents.items[0]?.txHash;
+    return hash && isHash(hash) ? client.getTransactionReceipt({ hash }) : null;
+  };
   const votingEvidence = useQuery({
     queryKey: ["v6TierVotingMode", chainId, shop.hook, tier.id],
     enabled: nftTierVotingUnitsMode(tier) === "unknown",
     staleTime: 60_000,
     retry: false,
     queryFn: async () => {
-      const client = getPublicClient(config, { chainId });
-      if (!client) return null;
-      const { addNftTierEvents } = await queryBendystrawFromBrowser(
-        TierCreationEventOperation,
-        { chainId, hook: shop.hook.toLowerCase(), tierId: tier.id },
-        chainId,
+      const receipt = await creationReceipt();
+      return (
+        (receipt && nftTierUseVotingUnitsFromReceipt(receipt.logs, shop.hook, tier.id)) ?? null
       );
-      const hash = addNftTierEvents.items[0]?.txHash;
-      if (!hash || !isHash(hash)) return null;
-      const receipt = await client.getTransactionReceipt({ hash });
-      return nftTierUseVotingUnitsFromReceipt(receipt.logs, shop.hook, tier.id) ?? null;
     },
   });
   const votingMode = nftTierVotingUnitsMode(tier, votingEvidence.data ?? undefined);
+  // A community item's author. Left out when it cannot be read.
+  const author = useQuery({
+    queryKey: ["v6CommunityItemAuthor", chainId, shop.hook, tier.id],
+    enabled: isCommunity,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const receipt = await creationReceipt();
+      return (receipt && communityItemAuthor(receipt.logs, shop.hook)) ?? null;
+    },
+  }).data;
 
   // Remaining supply for this tier id on every linked deployment. Per-chain
   // failures stay local so one flaky RPC never hides the chains that read.
@@ -207,13 +224,13 @@ export function TierDetailModal({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl p-0 gap-0">
-        <div className="grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="flex min-h-56 items-center justify-center bg-white p-4">
+      <DialogContent className="max-w-4xl p-0 gap-0">
+        <div className="grid md:grid-cols-2">
+          <div className="flex min-h-56 items-center justify-center bg-white p-4 md:p-6">
             <TierMediaPreview media={media} tierId={tier.id} alt={name} detail />
           </div>
 
-          <div className="bg-melon-50 p-5">
+          <div className="bg-melon-50 p-5 sm:p-8">
             {isCommunity ? (
               <p className="mb-1 pr-8 text-xs font-medium tabular-nums text-zinc-600">
                 {communityRank != null ? `#${communityRank} in Community items` : "Community items"}
@@ -354,6 +371,19 @@ export function TierDetailModal({
               <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500">Info</h3>
               <dl className="mt-2 space-y-1.5 text-xs">
                 <Fact label="Item ID" value={`#${tier.id}`} />
+                {author ? (
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="text-zinc-500">Author</dt>
+                    <dd className="min-w-0 text-right text-zinc-900">
+                      <EthereumAddress
+                        address={author}
+                        chain={JB_CHAINS[chainId].chain}
+                        short
+                        withEnsName
+                      />
+                    </dd>
+                  </div>
+                ) : null}
                 <Fact label="Transfers" value={transferability} />
                 <Fact
                   label="Category"

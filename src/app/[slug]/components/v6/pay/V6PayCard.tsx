@@ -96,6 +96,7 @@ import {
 } from "viem";
 import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { useSelectedSucker } from "../../PayCard/SelectedSuckerContext";
+import { ShopItemLink } from "../shop/ShopItemHere";
 import { useShopCart } from "../ShopCartContext";
 import { MemoCount } from "./MemoCount";
 import { payTokenLabels, pickedTokenIndex, type PickedPayToken } from "./payCardLayout";
@@ -1838,7 +1839,11 @@ export function V6PayCard() {
 
                         return (
                           <div key={item.tierId.toString()} className="flex items-center gap-3">
-                            <div
+                            <ShopItemLink
+                              chainId={item.chainId}
+                              tierId={Number(item.tierId)}
+                              hook={item.hook}
+                              aria-label={`View ${itemName}`}
                               className={`${PAY_ITEM_ART_FRAME} bg-zinc-100 text-xs text-zinc-500`}
                             >
                               <ImageWithFallback
@@ -1847,9 +1852,18 @@ export function V6PayCard() {
                                 className="h-full w-full object-contain"
                                 fallback={<span>#{item.tierId.toString()}</span>}
                               />
-                            </div>
+                            </ShopItemLink>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate font-medium text-zinc-900">{itemName}</p>
+                              <p className="truncate font-medium text-zinc-900">
+                                <ShopItemLink
+                                  chainId={item.chainId}
+                                  tierId={Number(item.tierId)}
+                                  hook={item.hook}
+                                  className="hover:underline"
+                                >
+                                  {itemName}
+                                </ShopItemLink>
+                              </p>
                               {tier && !shopError ? (
                                 <ShopUnitPrice
                                   price={effectiveTierPrice(tier.price, tier.discountPercent)}
