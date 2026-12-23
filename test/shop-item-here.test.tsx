@@ -15,7 +15,7 @@ vi.mock("next/dynamic", () => ({
   ),
 }));
 vi.mock("@/app/[slug]/components/v6/shop/shopLib", () => ({
-  useShopInventory: () => ({ data: shop }),
+  useShopInventory: () => ({ data: shop, isLoading: false }),
   useTierMedia: () => ({ data: {} }),
 }));
 
@@ -85,12 +85,20 @@ describe("a shop item link on its project's page", () => {
     ["the Shop tab's inventory, which shows its own", "shop", `item=7&hook=${HOOK}`],
     ["an item of another collection", null, `item=7&hook=0x${"11".repeat(20)}`],
     ["an unknown item", null, `item=9&hook=${HOOK}`],
+    ["two items", null, `item=7&item=8&hook=${HOOK}`],
     ["no item", null, ""],
   ])("shows nothing over %s", (_name, segment, search) => {
     mocks.segment = segment;
     mocks.search = search;
     page({ chainId: 1 });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("drops an item the shop no longer lists from the address", () => {
+    mocks.search = `tab=all&item=9&hook=${HOOK}`;
+    window.history.replaceState(null, "", `/eth:13/activity?${mocks.search}`);
+    page({ chainId: 1 });
+    expect(window.location.search).toBe("?tab=all");
   });
 
   it("shows over the Shop tab's customers, where the inventory is not showing", () => {

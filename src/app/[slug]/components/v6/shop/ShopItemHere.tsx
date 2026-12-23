@@ -11,6 +11,7 @@ import {
   Suspense,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   type ComponentProps,
   type MouseEvent,
@@ -95,11 +96,21 @@ export function ShopItemHere({
 function LinkedItem(props: { chainId: JBChainId; projectId: bigint; projects: ProjectItem[] }) {
   const searchParams = useSearchParams();
   const segment = useSelectedLayoutSegment();
-  const tierId = parseShopItemId(searchParams.get("item"));
-  const hook = parseShopItemHook(searchParams.get("hook"));
+  // One item and one collection, as the Shop tab reads them: a repeated value names nothing.
+  const one = (name: string) =>
+    searchParams.getAll(name).length === 1 ? searchParams.get(name) : null;
+  const tierId = parseShopItemId(one("item"));
+  const hook = parseShopItemHook(one("hook"));
   const inventory = segment === "shop" && searchParams.get("subtab") !== "customers";
   if (inventory || tierId === null || !hook) return null;
   return <LinkedItemDetail {...props} tierId={tierId} hook={hook} />;
+}
+
+function closeItemHere() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("item");
+  url.searchParams.delete("hook");
+  window.history.replaceState(null, "", url);
 }
 
 function LinkedItemDetail({
@@ -115,10 +126,16 @@ function LinkedItemDetail({
   tierId: number;
   hook: string;
 }) {
-  const shop = useShopInventory(chainId, projectId).data;
+  const inventory = useShopInventory(chainId, projectId);
+  const shop = inventory.data;
   const media = useTierMedia(chainId, shop).data;
   const tier =
     shop?.hook.toLowerCase() === hook ? shop.tiers.find((entry) => entry.id === tierId) : undefined;
+  // An item the shop no longer lists (a kept cart row, an old link) leaves the address as it was.
+  const missing = !tier && !inventory.isLoading;
+  useEffect(() => {
+    if (missing) closeItemHere();
+  }, [missing]);
   if (!shop || !tier) return null;
   return (
     <TierDetailModal
@@ -134,12 +151,7 @@ function LinkedItemDetail({
           : undefined
       }
       media={media?.[tier.id]}
-      onClose={() => {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("item");
-        url.searchParams.delete("hook");
-        window.history.replaceState(null, "", url);
-      }}
+      onClose={closeItemHere}
     />
   );
 }
