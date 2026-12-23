@@ -2,6 +2,7 @@
 
 import { ImageWithFallback } from "@/components/IpfsImage";
 import type { JBChainId } from "@bananapus/nana-sdk-core";
+import { ShopItemLink } from "../shop/ShopItemHere";
 import { formatShopAmount, tierDisplayName, useTierMedia } from "../shop/shopLib";
 import type { ShopCartItem } from "../ShopCartContext";
 import type { suggestShopCart } from "./shopCartSuggestion";
@@ -62,8 +63,11 @@ export function ShopCartOffer({
     };
     return (
       <li key={item.tierId.toString()} className="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
+        <ShopItemLink
+          chainId={chainId}
+          tierId={row.tierId}
+          hook={shop.hook}
+          aria-label={`View ${item.name}`}
           className={`${PAY_ITEM_ART_FRAME} rounded-sm bg-white text-[10px] text-zinc-500`}
         >
           <ImageWithFallback
@@ -73,11 +77,16 @@ export function ShopCartOffer({
             className="size-full object-contain"
             fallback={`#${item.tierId}`}
           />
-        </span>
+        </ShopItemLink>
         <span className="min-w-0 flex-1">
-          <span className="block wrap-anywhere">
+          <ShopItemLink
+            chainId={chainId}
+            tierId={row.tierId}
+            hook={shop.hook}
+            className="block wrap-anywhere hover:underline"
+          >
             {row.quantity} × {item.name}
-          </span>
+          </ShopItemLink>
           <ShopUnitPrice price={row.price} quantity={row.quantity} shop={shop} />
         </span>
         <button

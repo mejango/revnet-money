@@ -71,7 +71,7 @@ export function TierMediaPreview({
         loading={detail ? "eager" : "lazy"}
         decoding="async"
         onError={() => setFailedSource(source)}
-        className={detail ? "max-h-96 w-full object-contain" : "h-full w-full object-contain"}
+        className={detail ? "max-h-[34rem] w-full object-contain" : "h-full w-full object-contain"}
       />
     );
   }
@@ -89,7 +89,7 @@ export function TierMediaPreview({
         playsInline
         preload={detail ? "metadata" : "none"}
         onError={() => setFailedSource(source)}
-        className={detail ? "max-h-96 w-full object-contain" : "h-full w-full object-contain"}
+        className={detail ? "max-h-[34rem] w-full object-contain" : "h-full w-full object-contain"}
       />
     );
   }

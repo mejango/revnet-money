@@ -581,7 +581,7 @@ describe("shop suggestions for a typed payment", () => {
     // Only that tier's whole offered quantity is in the cart; the other row is still offered.
     await pressed("Remove one Print");
     // The selected row frames the same artwork, and its fallback, at the same size.
-    const cartArt = screen.getByText("Print").parentElement!.previousElementSibling!;
+    const cartArt = screen.getByText("Print").closest("p")!.parentElement!.previousElementSibling!;
     expectArtFrame(cartArt);
     const cartImage = cartArt.querySelector("img")!;
     expect(cartImage).toHaveAttribute("src", `https://juicebox.center/ipfs/${cid}`);

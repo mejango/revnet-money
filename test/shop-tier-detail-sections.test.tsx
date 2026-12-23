@@ -30,6 +30,9 @@ vi.mock("@/app/[slug]/components/v6/shop/TierMediaPreview", () => ({
   TierMediaPreview: () => null,
 }));
 vi.mock("@/components/ChainLogo", () => ({ ChainLogo: () => null }));
+vi.mock("@/components/EthereumAddress", () => ({
+  EthereumAddress: ({ address }: { address: string }) => <span>{address}</span>,
+}));
 // The modal renders inline here; the section order is what is under test.
 vi.mock("@/components/ui/dialog", () => ({
   Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -297,5 +300,41 @@ describe("item detail quantity and supply", () => {
     expect(await screen.findByText("Unlimited")).toBeInTheDocument();
     expect(screen.queryByText("Unlimited inventory")).toBeNull();
     expect(screen.getByRole("button", { name: "Add one Item #7" })).toBeEnabled();
+  });
+
+  it("names a community item's author after Item ID, and no one when it is not known", () => {
+    const author = "0x823b92d6a4b2AED4b15675c7917c9f922ea8ADAD";
+    const shown = { ...tier, category: 100 };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: 0, staleTime: Infinity } },
+    });
+    client.setQueryData(["v6CommunityItemAuthor", 1, shop.hook, shown.id], author);
+    const item = (queries: QueryClient, of: ShopTier) =>
+      render(
+        <QueryClientProvider client={queries}>
+          <ShopCartsProvider>
+            <ShopCartProvider scope="group">
+              <TierDetailModal
+                shop={{ ...shop, tiers: [of] }}
+                chainId={1}
+                projects={[]}
+                sharePath=""
+                tier={of}
+                media={undefined}
+                onClose={() => {}}
+              />
+            </ShopCartProvider>
+          </ShopCartsProvider>
+        </QueryClientProvider>,
+      );
+    const { unmount } = item(client, shown);
+    const term = screen.getByText("Author");
+    expect(term.nextElementSibling).toHaveTextContent(/0x823b/i);
+    expect(term.parentElement!.previousElementSibling).toHaveTextContent("Item ID");
+    unmount();
+
+    // Not a community item: nothing is read and no row shows.
+    item(client, { ...tier, id: 8 });
+    expect(screen.queryByText("Author")).toBeNull();
   });
 });

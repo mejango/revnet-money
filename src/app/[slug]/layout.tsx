@@ -24,6 +24,8 @@ import { ProjectContractWarning } from "./components/ProjectContractWarning";
 import { ProjectDataNotice, ProjectDiagnosticsProvider } from "./components/ProjectDiagnostics";
 import { PROJECT_SECTIONS_ID } from "./components/projectSections";
 import { ResponsiveProjectLayout } from "./components/ResponsiveProjectLayout";
+import { projectItemsWithFallback } from "./components/v6/shared";
+import { ShopItemHere } from "./components/v6/shop/ShopItemHere";
 import { ShopCartProvider } from "./components/v6/ShopCartContext";
 import { getProject } from "./getProject";
 import { getProjectWithFallback } from "./getProjectFallback";
@@ -312,27 +314,33 @@ async function ProjectLayoutContent({
                 </Suspense>
               </div>
               {isRevnet ? (
-                <ResponsiveProjectLayout
-                  sidebar={
-                    <>
-                      <Suspense
-                        fallback={
-                          <p role="status" className="text-sm text-zinc-500">
-                            Loading start time…
-                          </p>
-                        }
-                      >
-                        <ProjectStartNotice rulesets={rulesetsPromise} />
-                      </Suspense>
-                      <div className="mt-1 mb-4">
-                        <PayCard />
-                      </div>
-                    </>
-                  }
-                  activity={<ActivityFeed suckerGroupId={suckerGroup.id} projects={projects} />}
+                <ShopItemHere
+                  chainId={chainId}
+                  projectId={projectId}
+                  projects={projectItemsWithFallback(projects, project, chainId, projectId)}
                 >
-                  {children}
-                </ResponsiveProjectLayout>
+                  <ResponsiveProjectLayout
+                    sidebar={
+                      <>
+                        <Suspense
+                          fallback={
+                            <p role="status" className="text-sm text-zinc-500">
+                              Loading start time…
+                            </p>
+                          }
+                        >
+                          <ProjectStartNotice rulesets={rulesetsPromise} />
+                        </Suspense>
+                        <div className="mt-1 mb-4">
+                          <PayCard />
+                        </div>
+                      </>
+                    }
+                    activity={<ActivityFeed suckerGroupId={suckerGroup.id} projects={projects} />}
+                  >
+                    {children}
+                  </ResponsiveProjectLayout>
+                </ShopItemHere>
               ) : null}
             </ShopCartProvider>
           </ProjectDiagnosticsProvider>
