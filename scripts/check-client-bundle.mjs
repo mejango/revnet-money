@@ -114,7 +114,8 @@ const routes = [
   // The SDK's not-enough-ETH checks and the payment select that marks unaffordable chains: /[slug] measures
   // 607.4, terms 605.8, operator 700.0, owners 655.0, shop 611.1 and /account/[id] 434.2 KiB. Rounded up only.
   { route: "/[slug]", path: "/eth:1", kib: 608 },
-  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 606 },
+  // Start over for never-paid signatures measures terms 606.0 KiB, a few bytes over. Rounded up only.
+  { route: "/[slug]/terms", path: "/eth:1/terms", kib: 607 },
   // 686 -> 687: the description formatting buttons and preview. Measured 686.3.
   // 687 -> 688: the same reserved split rows in the operator dialog. Measured 687.7.
   // 688 -> 690: Signal mode and the note's picture field in the pay card. Measured 689.2.
