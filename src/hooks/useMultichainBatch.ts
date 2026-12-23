@@ -1066,7 +1066,7 @@ export function useMultichainBatch() {
                 await saveBatch(batch);
                 input.onBeforePayment?.();
                 progress("Choose a network for the fee payment.");
-                const payment = await chooseRelayrPayment(quote.payment_info, startChainId);
+                const payment = await chooseRelayrPayment(quote.payment_info, startChainId, config);
                 requireAccount();
                 round.state = "funding";
                 await saveBatch(batch);

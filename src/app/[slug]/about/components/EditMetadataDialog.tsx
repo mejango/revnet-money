@@ -10,7 +10,7 @@ import { MarkdownFieldGroup } from "@/app/create/form/MarkdownFieldGroup";
 import { pinProjectMetadata } from "@/app/create/helpers/pinProjectMetaData";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { IpfsImageUploader } from "@/components/IpfsFileUploader";
-import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
+import { RelayrQuotePaymentSelect } from "@/components/RelayrPaymentSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,7 +55,6 @@ import {
 } from "@/lib/project-metadata-write";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { useSafeConnection } from "@/lib/safe-connector";
-import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatHexEther, formatWalletError } from "@/lib/utils";
 import { wagmiConfig } from "@/lib/wagmiConfig";
 import { JBChainId, jbControllerAbi, JBCoreContracts } from "@bananapus/nana-sdk-core";
@@ -770,8 +769,8 @@ export function EditMetadataDialog({
             footerContent={
               relayrQuote ? (
                 <>
-                  <RelayrPaymentSelect
-                    options={relayrPaymentOptions(relayrQuote.payment_info)}
+                  <RelayrQuotePaymentSelect
+                    payments={relayrQuote.payment_info}
                     value={selectedPayment?.chain ?? null}
                     onValueChange={(chainId) =>
                       selectPayment(

@@ -125,6 +125,7 @@ vi.mock("@/lib/waitForReceipt", () => ({
   waitForReceiptWithRetry: mocks.waitForReceiptWithRetry,
 }));
 vi.mock("wagmi", () => ({
+  useConfig: () => ({}),
   useAccount: () => ({ address: ACCOUNT, chainId: mocks.chainId }),
   useSwitchChain: () => ({ switchChainAsync: mocks.switchChainAsync }),
 }));

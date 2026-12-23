@@ -4,7 +4,7 @@ import { chainDisplayName } from "@/app/constants";
 import { ButtonWithWallet } from "@/components/ButtonWithWallet";
 import { ChainLogo } from "@/components/ChainLogo";
 import EtherscanLink from "@/components/EtherscanLink";
-import { RelayrPaymentSelect } from "@/components/RelayrPaymentSelect";
+import { RelayrQuotePaymentSelect } from "@/components/RelayrPaymentSelect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,7 +47,6 @@ import { PERSIST } from "@/lib/query-persist";
 import { areRelayrChainsCompatible } from "@/lib/relayr-chains";
 import { RELAYR_SIGNING_INTRO } from "@/lib/relayr-lines";
 import { useSafeConnection } from "@/lib/safe-connector";
-import { relayrPaymentOptions } from "@/lib/transaction-review";
 import { formatEthAddress, formatHexEther, formatWalletError } from "@/lib/utils";
 import { wagmiConfig } from "@/lib/wagmiConfig";
 import {
@@ -631,8 +630,8 @@ function TokenEditDialog({
           footerContent={
             quote ? (
               <>
-                <RelayrPaymentSelect
-                  options={relayrPaymentOptions(quote.payment_info)}
+                <RelayrQuotePaymentSelect
+                  payments={quote.payment_info}
                   value={selectedPayment?.chain ?? null}
                   onValueChange={(chainId) =>
                     setSelectedPayment(

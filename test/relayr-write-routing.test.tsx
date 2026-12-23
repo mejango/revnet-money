@@ -228,7 +228,9 @@ describe("operator Relayr routing", () => {
       });
       const { result } = renderHook(useOperatorWrites);
       const pending = run(result.current.runWrites, chains);
-      await vi.waitFor(() => expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments));
+      await vi.waitFor(() =>
+        expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments, undefined, mocks.config),
+      );
       expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
       expect(
         mocks.getRelayrTxQuote.mock.calls[0][0].map((call: { chainId: number }) => call.chainId),
@@ -420,7 +422,7 @@ describe("reserved token split routing", () => {
       await act(async () => {
         pending = result.current.submitSplits(splitChains(chains));
       });
-      expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments);
+      expect(mocks.chooseRelayrPayment).toHaveBeenCalledWith(payments, undefined, mocks.config);
       expect(mocks.sendRelayrTx).not.toHaveBeenCalled();
       expect(onSuccess).not.toHaveBeenCalled();
       expect(

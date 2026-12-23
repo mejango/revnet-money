@@ -140,7 +140,7 @@ export function useSetSplitGroups(props: { onSuccess: (txHash: string) => void }
         if (!quote) throw new Error("Failed to get relayr tx quote");
 
         setRelayrMessage("Choose a funding chain.");
-        const payment = await chooseRelayrPayment(quote.payment_info);
+        const payment = await chooseRelayrPayment(quote.payment_info, undefined, config);
         const hash = await sendRelayrTx?.(payment, { onMessage: setRelayrMessage });
         if (!hash) throw new Error("Payment was not submitted.");
         if (submittedViaSafe(hash)) {

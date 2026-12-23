@@ -96,6 +96,7 @@ vi.mock("@/hooks/useReviewedRelayr", async (importOriginal) => ({
 vi.mock("@/lib/transaction-review", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/transaction-review")>()),
   chooseRelayrPayment: async (payments: unknown[]) => payments[0],
+  relayrUnaffordable: async () => new Set(),
 }));
 vi.mock("@/lib/waitForReceipt", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/waitForReceipt")>()),
