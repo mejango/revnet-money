@@ -11,7 +11,7 @@ import { useAccount, useConfig } from "wagmi";
 
 type Choice = {
   value: number | null;
-  onValueChange: (chainId: number) => void;
+  onValueChange: (chainId: number | null) => void;
   disabled?: boolean;
 };
 
@@ -83,6 +83,13 @@ export function RelayrQuotePaymentSelect({
     // The quote's chains and prices and the wallet, not the identity of an array or of the app's one config.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoted, address]);
+  // A chain chosen before its balance was read is let go.
+  const { value, onValueChange } = choice;
+  const chosenShort = value !== null && funds.short.has(value);
+  useEffect(() => {
+    if (chosenShort) onValueChange(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosenShort]);
   return (
     <RelayrPaymentSelect options={relayrPaymentOptions(payments, funds.short)} {...choice}>
       {funds.line ? (
